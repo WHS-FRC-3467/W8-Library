@@ -15,18 +15,24 @@
 
 package frc.robot;
 
+import frc.lib.util.AutoFactory;
 import frc.lib.util.GamePieceVisualizer;
 import frc.lib.util.PowerProfiler;
 import frc.robot.commands.DriveCommands;
+import frc.robot.commands.autos.Auto.AutoCtx;
 import frc.robot.subsystems.drive.Drive;
 import frc.robot.subsystems.drive.DriveConstants;
 import frc.robot.subsystems.vision.VisionConstants;
+
 import org.wpilib.command3.button.CommandXboxController;
 import org.wpilib.driverstation.GenericHID;
 import org.wpilib.driverstation.XboxController;
 import org.wpilib.math.geometry.Pose3d;
 import org.wpilib.math.geometry.Rotation3d;
 import org.wpilib.math.geometry.Translation3d;
+import org.wpilib.smartdashboard.Field2d;
+import org.wpilib.tunable.Selectable;
+import org.wpilib.tunable.Tunables;
 
 /**
  * This class is where the bulk of the robot should be declared. Since Command-based is a
@@ -38,6 +44,8 @@ import org.wpilib.math.geometry.Translation3d;
 public class RobotContainer {
     private final GlobalPoseEstimator robotState = GlobalPoseEstimator.getInstance();
     private final PowerProfiler powerProfiler = PowerProfiler.getInstance();
+    private final Selectable<AutoFactory> select = new Selectable<>();
+    private final Field2d field = new Field2d();
 
     // Subsystems
     public final Drive drive;
@@ -53,10 +61,17 @@ public class RobotContainer {
         // Configure the button bindings
         configureButtonBindings();
         // Register mechanisms and generic power channels with the power profiler for logging
-        registerMechanismsAndGenerics();
+        //  registerMechanismsAndGenerics();
+
+        // AutoUtil.foo(select);
+        new frc.robot.commands.autos.AutoUtil().createAutos(select, field, new AutoCtx(drive));
+        select.onChange(a -> a.addPath(field));
+        Tunables.publish("AutoOptions", select);
+        Tunables.publish("AutoPreview", field);
 
         GamePieceVisualizer algae =
-                new GamePieceVisualizer("Algae", new Pose3d(new Translation3d(3, 3, 1), new Rotation3d(0, 0, 0)));
+                new GamePieceVisualizer(
+                        "Algae", new Pose3d(new Translation3d(3, 3, 1), new Rotation3d(0, 0, 0)));
     }
 
     /**
@@ -66,8 +81,12 @@ public class RobotContainer {
      * {@link org.wpilib.command2.button.JoystickButton}.
      */
     private void configureButtonBindings() {
-        drive.setDefaultCommand(DriveCommands.joystickDrive(
-                drive, () -> -controller.getLeftY(), () -> -controller.getLeftX(), () -> -controller.getRightX()));
+        drive.setDefaultCommand(
+                DriveCommands.joystickDrive(
+                        drive,
+                        () -> -controller.getLeftY(),
+                        () -> -controller.getLeftX(),
+                        () -> -controller.getRightX()));
     }
 
     /** Register all of the subsystems' mechanisms and generic power channels. */
