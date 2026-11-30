@@ -1,14 +1,15 @@
 > **Scope:** A living document summarizing the strategy and mathematics behind our pose estimation strategies. 
 
-    Note that all vector components that are angles are in radians unless expressed otherwise.
+## 0. How to use this document
+
+This markdown will provide a simplified mathematical derivation of various pose estimators. Additionally, numerous engineering concepts stemming from the derivations will be explained conversationally. For most use cases, understanding the step-by-step mathematics is not nearly as important as developing a broader intuition for how the system works and how the salient tuning terms affect the algorithm's predictions. To this end, it's recommended that one briefly reviews the mathematics, develops a directional understanding of what's going on, and then spends most of their time reading through the numerical example that's included with each pose estimator. 
 
 ## 1. The estimation problem and notation
 
-The overall goal is to estimate the robot's field-relative pose using two imperfect sources: wheel/gyro odometry and vision. Odometry can estimate where the robot is through tracking wheel spin/direction and time; vision can estimate where the robot is through capturing images of fiducials installed at known locations around the field. The strategy will be to fuse the readings from these two sources in some coherent way. Before we start, we'll review some fundamental notation and definitions. It's not important to understand all of these parameters immediately -- we'll elaborate as they come up in the review.
-
+The overall goal is to estimate the robot's field-relative pose using two imperfect sources: wheel/gyro odometry and vision. Odometry can estimate where the robot is through tracking wheel spin/direction and time; vision can estimate where the robot is through capturing images of fiducials installed at known locations around the field. The strategy will be to fuse the readings from these two sources in some coherent way. To begin, we'll review some fundamental notation and definitions. 
 | Symbol | Meaning |
 | --- | --- |
-| $\hat{\mathbf{x}}=[\hat x,\hat y,\hat\theta]^T$ | Estimated field-relative robot pose. <br><br> **Notes:** <br>(1) The subscript **k** represents the _current_ robot loop. <br>(2) The subscript **k+1** represents the _next_ robot loop. <br>(3) The superscript **-** represents _before_ a vision correction. <br>(4) The superscript **+** represents _after_ a vision correction.
+| $\hat{\mathbf{x}}=[\hat x,\hat y,\hat\theta]^T$ | Estimated field-relative robot pose. <br><br> **Notes:** <br>(1) The subscript **k** represents the _current_ robot loop. <br>(2) The subscript **k+1** represents the _next_ robot loop. <br>(3) The superscript **-** represents _before_ a vision correction. <br>(4) The superscript **+** represents _after_ a vision correction. 
 | $\mathbf{z}=[x_v,y_v,\theta_v]^T$ | Field-relative pose reported by vision |
 | $\mathbf{u}=[dx, dy, d\theta]^T$ | Body-fixed frame odometry twist (i.e. twist coordinates) |
 | $P$ | Estimated covariance of the pose error; a $3\times3$ matrix |
@@ -19,7 +20,11 @@ The overall goal is to estimate the robot's field-relative pose using two imperf
 | $H$ | Observation matrix selecting the vision-measured state components |
 | $K$ | Kalman gain: maps the innovation into a pose correction |
 
-Covariance is a **model of estimation error (also referred to as uncertainty or noise)**. Fundamentally, this matrix is tracking what it believes its error bounds and error covariances to be based on the estimator's calibrated inputs provided at construction and hardware measurements over the course of the match. Note that this is fundamentally different from the error measured against "pose ground truth" during a match, because pose ground truth during a match is not known. For an error vector $\mathbf e=\hat{\mathbf x}-\mathbf x_{\mathrm{true}}$ with approximately zero mean (i.e. the error is unbiased):
+Note that all vector components that are angles are in radians unless expressed otherwise.
+
+A covariance matrix (e.g. $P$, $R$, or $Q$) is a **model of estimation error** (where _error_ is also referred to as _uncertainty_ or _noise_). In the context of pose estimation, this type of matrix tracks what the estimator believes its current error _bounds_ (found in the matrix diagonals) and _associations_ (found in the matrix off-diagonals) are based on the estimator's calibrated inputs provided at construction (e.g. the value of _VariancePerMeter_ in the process-noise matrix $Q$ or $\sigma_{xy_{min}}$ in the vision matrix $R$) and hardware measurements over the course of the match. The accuracy of these error metrics is limited by the quality of the aforementioned calibrated inputs, referred to as the _estimator's construction quality_, and hardware measurements.
+
+We should develop a mathematical intuition for a covariance matrix. Let's do this by examining $P$, which is the robot's fused pose uncertainty covariance; fused pose refers to the pose resulting from a combination of our odometry and vision measurements and serves as our _best source of truth_ for where we _think_ the robot is on the field. Starting with an error vector $\mathbf e=\hat{\mathbf x}-\mathbf x_{\mathrm{true}}$ with approximately zero mean (i.e. the error is unbiased):
 
 $$
 P=\mathrm{Cov}(\mathbf e)=\mathbb E[\mathbf e\mathbf e^T]
@@ -30,7 +35,7 @@ P_{x\theta}&P_{y\theta}&\sigma_\theta^2
 \end{bmatrix}.
 $$
 
-The diagonals are variances, so their square roots are standard deviations. Assuming approximately Gaussian, unbiased estimation errors and a properly calibrated covariance model, each diagonal variance defines a marginal three-sigma confidence interval:
+The diagonals are variances representing **predicted fused pose error bounds**, so their square roots are standard deviations representing the same. Assuming approximately Gaussian, unbiased estimation errors and a properly calibrated covariance model, each diagonal variance defines a marginal three-sigma confidence interval:
 
 $$
 \begin{aligned}
@@ -40,10 +45,10 @@ y_{\text{true}} &\in [\hat{y}_k - 3\sqrt{\sigma_y^2},\ \hat{y}_k + 3\sqrt{\sigma
 \end{aligned}
 $$
 
-As the diagonal variances approach zero, the estimator reports increasing confidence in its pose. This confidence is meaningful only to the extent that the underlying process and measurement uncertainty models are properly calibrated.
+As the diagonal variances approach zero, the estimator reports increasing confidence in its pose. Therefore, as the variances approach zero, it's likely our reported fused pose is close to the _true pose_ (subject to the estimator construction quality).
 
 
-The off-diagonal elements of $P_k$ represent **covariance between estimation errors**. For example, assuming unbiased (zero-mean) errors:
+The off-diagonal elements of $P_k$ represent **covariance between estimation errors**. Fundamentally, these terms are just tracking if error in one coordinate direction statistically occurs with another (e.g. $\theta$ & Y), indicating a cross-linking in noise that needs to be xplicitly accounted for. For example, assuming unbiased (zero-mean) errors:
 
 $$
 P_{y\theta} = \mathrm{Cov}(\delta y,\delta\theta)
@@ -51,9 +56,11 @@ P_{y\theta} = \mathrm{Cov}(\delta y,\delta\theta)
 \approx \frac{1}{N}\sum_{i=1}^{N}\delta y_i\,\delta\theta_i
 $$
 
-Here, $\mathbb{E}$ is the expected-value operator (the probability-weighted population mean), and $\delta y$ and $\delta\theta$ are the unknown errors in estimated Y position and heading. A positive covariance indicates that these errors tend to have the same sign; a negative covariance indicates opposite signs. This off-diagonal covariance relationship is important because it indicates that degree to which errors are correlated. This will be important when we later combine measurements (specifically, these off-diagonals feed _additional_ corrections into the various independent state variables during the Kalman Gain calculation step -- more on this later).
+Here, $\mathbb{E}$ is the expected-value operator (the probability-weighted population mean), and $\delta y$ and $\delta\theta$ are the unknown errors in estimated Y position and heading. A positive covariance indicates that these errors tend to have the same sign; a negative covariance indicates opposite signs. This off-diagonal covariance relationship is important because it indicates that degree to which errors are correlated. This will be important when we later combine measurements (specifically, these off-diagonals feed _additional_ corrections into the various independent state variables during the Kalman Gain calculation step). 
 
- Now we'll examine two methods for estimating our robot pose: a _Simplified Kalman Filter (SKF)_ and an _Extended Kalman Filter (EKF)_. We begin with the SKF.
+Note that the other covariance matrices follow a similar pattern as $P$ and their explanations will be delayed until later portions of the write-up. 
+
+Now we'll examine two methods for estimating our robot pose: a _Simplified Kalman Filter (SKF)_ and an _Extended Kalman Filter (EKF)_. We begin with the SKF.
 
 ## 2. Simplified Kalman Filter (SKF)
 
@@ -77,13 +84,14 @@ $$
 e_{\mathrm{fused}}=(1-k)e_o+ke_v.
 $$
 
-For **unbiased, mutually independent** errors with _constant_ variances $P=\mathrm{Var}(e_o)=\sigma_o^2$ and $R=\mathrm{Var}(e_v)=\sigma_v^2$, the covariance cross-term is zero:
+For **unbiased, mutually independent** errors with _constant_ variances $\hat{P}=\mathrm{Var}(e_o)=\sigma_o^2$ and $\hat{R}=\mathrm{Var}(e_v)=\sigma_v^2$, the covariance cross-term is zero:
+
 $$
 \begin{aligned}
 \mathrm{Var}(e_{\mathrm{fused}})
-&=(1-k)^2P+k^2R\\
+&=(1-k)^2\hat{P}+k^2\hat{R}\\
 &\quad+2k(1-k)\mathrm{Cov}(e_o,e_v)\\
-&=(1-k)^2P+k^2R.
+&=(1-k)^2\hat{P}+k^2\hat{R}.
 \end{aligned}
 $$
 
@@ -91,16 +99,18 @@ To find the local minimum in error, differentiate with respect to $k$ and set th
 
 $$
 \frac{d\mathrm{Var}(e_{\mathrm{fused}})}{dk}
-=-2(1-k)P+2kR=0.
+=-2(1-k)\hat{P}+2k\hat{R}=0.
 $$
 
 Thus:
 
 $$
-\boxed{k=\frac{P}{P+R}.}
+\boxed{k=\frac{\hat{P}}{\hat{P}+\hat{R}}.}
 $$
 
-This **scalar Kalman gain** is an uncertainty-weighted average and represents the mathematically optimal weighting to minimize uncertainty within the SKF framework. A larger odometry variance gives vision more influence; a larger vision variance gives it less. Within this approach, $P$ is usually assumed constant and its diagonal equals the numerical _odometry error_ variance. In EKF, this will generalize to the _fused pose covariance_. $R$ is also usually assumed constant and its diagonal equals of the numerical _vision error_ variance. Both are measured under representative driving conditions. The off-diagonal terms of $P$ and $R$ are zeroed in this approach, however, the matrices themselves are still technically referred to as covariance matrices. 
+This **scalar Kalman gain** is an uncertainty-weighted average and represents the mathematically optimal weighting to minimize uncertainty within the SKF framework. A larger odometry variance gives vision more influence; a larger vision variance gives it less. Within this approach, $P$ is usually assumed constant and its diagonals equal $\hat{P_i}$ (i.e. the numerical _odometry error_ variance in each coordinate direction). $R$ is often _seeded_ from a baseline covariance matrix $R_{baseline}$, which is usually assumed constant and has diagonals equal to $\hat{R_i}$ (i.e. the numerical _vision error_ variance). $R$ is generated from $R_{baseline}$ using heuristic scaling equations, which attempt to account for the confidence of the fiducial detection (e.g. a vision observation taken right next to a fiducial is assumed to be more certain than one taken far away). This scaling will be covered in more detail within the numerical example.
+
+The diagonals of both matrices are measured under representative driving conditions, most precisely by collecting error spreads in each coordinate direction and calculating the corresponding variances. However, one can also manually tune both factors until the pose appears "correct". Note that this last approach is commonly utilized because, with only two factors, it's most timely. It's also worth noting that this manual approach is not necessarily "incorrect" because if performed under representative driving conditions it can produce a similar solution to the statistical approach. Finally, the off-diagonal terms of both $P$ and $R$ are zeroed in this method.
 
 ### 2.2 Numerical Example
 
@@ -109,7 +119,7 @@ We'll baseline the application of the SKF through the following numerical exampl
 - Initial robot pose: $(2.00\ \mathrm m,\,3.00\ \mathrm m,\,0^\circ)$.
 - Wheel/gyro odometry reports $0.06\ \mathrm m$ forward in $\Delta t=0.020\ \mathrm s$, with no heading change, so the predicted pose is $(2.06,3.00,0^\circ)$ and speed is $3\ \mathrm{m/s}$.
 - A two-tag camera observation at the same timestamp reports $(2.16\ \mathrm m,3.04\ \mathrm m,10^\circ)$. Average tag distance is $d=3\ \mathrm m$.
-- Slightly anisotropic odometry variances are as follows (however, note that it's very common to assume complete isotropy such that $\sigma_x^2 = \sigma_y^2$):
+- Slightly anisotropic odometry variances are as follows:
 
 $$
 P_{\mathrm{fixed}}=\mathrm{diag}(0.0037002,\ 0.00370164,\ 0.0004002).
@@ -122,6 +132,7 @@ R_{\mathrm{baseline}}=\mathrm{diag}(0.0004,\ 0.0004,\ 0.0036).
 $$
 
 - Vision observations that utilize numerous tags at a short distance are taken as more reliable than the inverse. Therefore, we'll trust high-quality measurements (and distrust low-quality measurements) more according to the following scaling rule:
+
 $$
 \sigma_{xy,v}=\frac{\sigma_{xy,v,baseline}d^2}{n},
 \qquad
@@ -175,11 +186,12 @@ Fundamentally, SKF uses a blanket **representative uncertainty** rather than dyn
 
 This is a more advanced approach that initially seeds and evolves $P$ recursively through prediction and correction and generates $R$ independently for each vision observation. 
 
-### 3.1 Robot Motion Model
+### 3.1 Derivation
+#### 3.1.1 Robot Motion Model
 
-To begin, we should review the robot's motion model. The most general motion the robot can execute is an odometry **twist**. A twist occurs when the robot simultaneously translates and rotates. After one of these profiles, the robot swerve drive returns a $[dx,dy,d\theta]^T$ in the form of WPILib's `Twist2d`. These components don't represent a field-relative displacement -- they represent transform coordinates in robot's time-varying body-fixed frame over the course of the motion from $t_0$ to $t_f$ quantified through drive and steer-encoder readings from all four modules. However, because the body-fixed frame is rotating while it's translating, these components aren't expressed in the $t_0$ robot-frame either. 
+To begin, we should review the robot's motion model. The most general motion the robot can execute is an odometry **twist**. A twist occurs when the robot simultaneously translates and rotates. After a twist, the robot swerve drive returns a $[dx,dy,d\theta]^T$ in the form of WPILib's `Twist2d` to indicate its measured displacement since the last report. However, these components represent neither a field-relative displacement nor a $t_0$ robot-relative displacement. Instead, they represent accumulated displacements along each coordinate direction with respect to the robot's _time-varying body-fixed frame_ over the course of the twist. These values are said to be expressed in _twist coordinates_ and they're generated through drive and steer-encoder readings from all four modules.
 
-To express this twist in the $t_0$ robot frame, we essentially need to play back all of the rotation matrices for each state variable at every given time $t \in [t_0, t_f]$ and sum the results together. This is done automatically by applying an integration matrix $V$. Let $\phi=\Delta\theta$ and:
+To express this twist in the **$t_0$ robot frame**, we essentially need to play back all of the rotation matrices for each state variable at every given time $t \in [t_0, t_f]$ and sum the results together. This is done automatically by applying an integration matrix $V$. Let $\phi=\Delta\theta$ and:
 
 $$
 R(\theta)=\begin{bmatrix}\cos\theta&-\sin\theta\\\sin\theta&\cos\theta\end{bmatrix},
@@ -215,7 +227,7 @@ $$
 
 This is the planar rigid-body exponential mapping implemented through WPILib's `Pose2d.exp(twist)`. To see why this matters, imagine moving the robot forward by a body twist of $1\ \mathrm m$ while turning $90^\circ$, starting at $\theta=0$ -- the equations above predict a field displacement $(2/\pi,2/\pi)\ \mathrm m$, not $(1,0)\ \mathrm m$.
 
-### 3.2 Deriving the State Jacobian $F$
+#### 3.1.2 Deriving the State Jacobian $F$
 
 A covariance requires a model of how small existing pose errors influence the next pose. To determine this sensitivity, differentiate the motion model with respect to the prior state $[x,y,\theta]^T$, holding the measured twist fixed:
 
@@ -236,24 +248,25 @@ $$
 \end{bmatrix}.}
 $$
 
-For example, $F_{y\theta}=\Delta x_f$ means an uncertain heading produces uncertain lateral position when driving in field X such that $\partial y_{k+1} \approx \Delta x_f\partial\theta_k$. Even with a zero-mean heading error, its **variance** can generate lateral position variance and a Y/heading covariance.
+For example, $F_{y\theta}=\Delta x_f$ means an uncertain heading produces uncertain lateral position when driving in field X such that $\delta y_{k+1} \approx \Delta x_f\delta\theta_k$. Even with a zero-mean heading error, its **variance** can generate lateral position variance and a Y/heading covariance.
 
-### 3.3 Generating the Covariance Matrix $P$
+#### 3.1.3 Generating the Covariance Matrix $P$
 
 Linearize the evolution of state-estimation error about the estimated pose:
 
 $$
-\delta\mathbf x_{k+1}\approx F_k\mathbf \delta\mathbf x_k+G_k\mathbf w_k,
+\delta\mathbf{x}_{k+1}
+\approx F_k\delta\mathbf{x}_k+G_k\mathbf{w}_k,
 $$
 
-where $\mathbf w_k$ is the current-step zero-mean, independent process noise with covariance $Q_k=\mathbb E[\mathbf w_k\mathbf w_k^T]$. The _total_ predicted pose error at the next time step consists of the existing estimation error, propagated through the motion model by $F_k$, plus new process noise introduced during the latest odometry interval and mapped into field coordinates by $G_k$.
+where $\mathbf w_k$ is the current step, zero mean, independent process noise with covariance $Q_k=\mathbb E[\mathbf w_k\mathbf w_k^T]$. The _total_ predicted pose uncertainty at the next time step consists of the existing estimation error, propagated through the motion model by $F_k$, plus new process noise introduced during the latest odometry interval and mapped into field coordinates by $G_k$.
 
 Form the expected outer product:
 
 $$
 \begin{aligned}
-P'&=\mathbb E[\delta\mathbf x_{k+1}{\delta\mathbf x_{k+1}}^T]\\
-&\approx F\mathbb E[\delta\mathbf x_k{\delta\mathbf x_k}^T]F^T
+P_{k+1}^-&=\mathbb E[\delta\mathbf x_{k+1}{\delta\mathbf x_{k+1}}^T]\\
+&\approx F_k\mathbb E[\delta\mathbf x_k{\delta\mathbf x_k}^T]F_k^T
 +G_k\mathbb E[\mathbf w_k\mathbf w_k^T]G_k^T.
 \end{aligned}
 $$
@@ -264,17 +277,17 @@ $$
 \boxed{P_{k+1}^-=F_kP_k^+F_k^T+G_kQ_kG_k^T.}
 $$
 
-The transposes follow from the covariance definition.
+To clarify, the mapping matrix $G$ transforms the odometry measurement noise covariance matrix $Q$ into field-space from twist-space. As this would properly imply, $Q$ is populated with twist-space error variance and covariance terms. Because $Q$ is in twist-space, it can be hard to calibrate, because in theory its diagonals represent the variance of the _twist space errors_; the procedure would require us to know the _true twists_ and compare them to the _measured twists_ which is often non-trivial. Therefore, it may not be unreasonable to approximate the diagonals of Q as the _field-relative odometry error variances_, which can be easier to determine. However, utilizing this approximation means any error associated with $G$ is now also embedded into $Q$, which is probably acceptable in most circumstances. Finally, it's often assumed that the covariance of odometry noise is negligible because the coordinate measurements are idealized as independent.
 
-### 3.4 Noise mapping $G$ and the interval noise $Q$
+#### 3.1.4 Noise mapping $G$ and the interval noise $Q$
 
-Odometry noise is initially modeled in robot/twist coordinates. The implementation uses the approximate noise Jacobian
+As mentioned above, odometry noise is initially modeled in twist coordinates.
 
 $$
 \boxed{G=\begin{bmatrix}R(\theta)V(\phi)&\mathbf0_{2\times1}\\\mathbf0_{1\times2}&1\end{bmatrix}.}
 $$
 
-This rotates/transforms translational noise into the field frame; heading noise is carried directly into heading. Note that this particular $G$ omits the instantaneous effect of uncertainty in the twist's $\Delta\theta$ on its integrated translation. That is an approximation of the full input Jacobian, not an assertion that the coupling is physically zero.
+This matrix rotates/transforms translational noise into the field frame; heading noise is carried directly into heading. Note that this particular $G$ omits the instantaneous effect of uncertainty in the twist's $\Delta\theta$ on its integrated translation; this omission is an idealization.
 
 For one odometry interval, `EkfPoseEstimator.Config` defines
 
@@ -287,12 +300,16 @@ q_\theta&=k_\theta\Delta t.
 \end{aligned}}
 $$
 
-The default coefficients for our non-tipped example are $k_d=0.02\ \mathrm{m^2/m}$, $k_t=10^{-5}\ \mathrm{m^2/s}$, and $k_\theta=10^{-5}\ \mathrm{rad^2/s}$. **These are variance rates, not standard-deviation rates.** This $Q_k$ is newly calculated for each interval, not accumulated since the last vision frame.
+**These are variance rates, not standard-deviation rates.** This $Q_k$ is newly calculated for each odometry interval, not accumulated since the last vision frame. This model for $Q$ essentially implies that longer odometry intervals experience more wheel slip / encoder error / gyro drift over the course of the twist, resulting in a less reliable measurement. Interestingly, in the case where we have _incredibly high-frequency odometry_, the $\mathrm{diag}(Q) \to 0$, and the only uncertainty increase the estimator sees is the propagation of existing error (which can be subsequently reduced by high-quality vision measurements).
 
-## 4. Predicting uncertainty in our example
+#### 3.1.5 Numerical Example
 
-Start with a pose reset to $(2,3,0)$ and reset standard deviations $\sigma_{xy}=0.05\ \mathrm m$ and $\sigma_\theta=0.02\ \mathrm{rad}$. Thus
+Start with a pose reset to $(2,3,0)$ and reset standard deviations $\sigma_{xy}=0.05\ \mathrm m$ and $\sigma_\theta=0.02\ \mathrm{rad}$. Note that these reset standard deviations are tuned heuristics which represent the _noise in the reset pose during the initialization procedure_, not the noise of the subsequent reported pose measurements. For example, at the start of the autonomous routine, the standard deviation of the error distribution around the _physical placement of the robot centered around the provided reset pose in software_ would determine these parameters.
 
+Additionally, assume process-noise variance tunables $k_{xy} = 0.02\ \mathrm{m^2 / m}$, $k_t = 10^{-5}\ \mathrm{m^2 / s}$, & $k_{\theta} = 10^{-5}\ \mathrm{rad^2/s}$. 
+
+Therefore:
+ 
 $$
 P_0^+=\mathrm{diag}(0.0025,\ 0.0025,\ 0.0004).
 $$
@@ -335,11 +352,14 @@ $$
 P_{yy}'=P_{yy}+2dP_{y\theta}+d^2P_{\theta\theta}+(GQG^T)_{yy}.
 $$
 
-The covariance term $2dP_{y\theta}$ can reinforce or partly cancel prior position uncertainty depending on the direction of motion and existing error correlation. The pose itself becomes
+The predicted Y-position variance consists of existing Y uncertainty, the reinforcement or cancellation of existing Y–heading error correlation, new lateral uncertainty caused by the current movement under uncertain heading, and newly injected odometry process noise. The pose itself becomes
 
 $$
 \boxed{\hat{\mathbf x}_1^-=[2.06,\ 3.00,\ 0]^T.}
 $$
+
+It's worth elaborating on the role of the covariance term in the above example. This value _does not represent an additional source of error_ -- it simply relates the first and third RHS terms in the $P_{yy}'$ equation above. In other words, it acts as a _heading-induced error correction term_ to $P_{yy}$, with the ability to add to it as motions reinforce existing error or substract from it as previous motions are undone. In our example, if we were to then drive _backwards_ 0.06 m, our positive covariance term $P_{y\theta}$ and now negative distance $d$ would _subtract_ the heading-induced error accumulated by $P_{yy}$ from the previous forward motion. However, this "error playback" wouldn't stop other terms from separately adding to the overall uncertainty (e.g. $Q$ adding to $P_{yy}$ through wheel slip experienced during the backwards motion would still apply).
+
 
 ## 5. A camera measurement has its own covariance $R$
 
