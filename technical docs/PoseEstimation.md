@@ -112,7 +112,7 @@ This **scalar Kalman gain** is an uncertainty-weighted average and represents th
 
 The diagonals of both matrices are measured under representative driving conditions, most precisely by collecting error spreads in each coordinate direction and calculating the corresponding variances. However, one can also manually tune both factors until the pose appears "correct". Note that this last approach is commonly utilized because, with only two factors, it's most timely. It's also worth noting that this manual approach is not necessarily "incorrect" because if performed under representative driving conditions it can produce a similar solution to the statistical approach. Finally, the off-diagonal terms of both $P$ and $R$ are zeroed in this method.
 
-### 2.2 Numerical Example
+### 2.2 Numerical Example - A Full SKF Update
 
 We'll baseline the application of the SKF through the following numerical example. Let's assume the following:
 
@@ -187,6 +187,9 @@ Fundamentally, SKF uses a blanket **representative uncertainty** rather than dyn
 This is a more advanced approach that initially seeds and evolves $P$ recursively through prediction and correction and generates $R$ independently for each vision observation. 
 
 ### 3.1 Derivation
+
+Because the derivation of EKF is far more extensive than SKF, we'll include numerical examples step-wise within the Derivation section as necessary.
+
 #### 3.1.1 Robot Motion Model
 
 To begin, we should review the robot's motion model. The most general motion the robot can execute is an odometry **twist**. A twist occurs when the robot simultaneously translates and rotates. After a twist, the robot swerve drive returns a $[dx,dy,d\theta]^T$ in the form of WPILib's `Twist2d` to indicate its measured displacement since the last report. However, these components represent neither a field-relative displacement nor a $t_0$ robot-relative displacement. Instead, they represent accumulated displacements along each coordinate direction with respect to the robot's _time-varying body-fixed frame_ over the course of the twist. These values are said to be expressed in _twist coordinates_ and they're generated through drive and steer-encoder readings from all four modules.
@@ -302,7 +305,7 @@ $$
 
 **These are variance rates, not standard-deviation rates.** This $Q_k$ is newly calculated for each odometry interval, not accumulated since the last vision frame. This model for $Q$ essentially implies that longer odometry intervals experience more wheel slip / encoder error / gyro drift over the course of the twist, resulting in a less reliable measurement. Interestingly, in the case where we have _incredibly high-frequency odometry_, the $\mathrm{diag}(Q) \to 0$, and the only uncertainty increase the estimator sees is the propagation of existing error (which can be subsequently reduced by high-quality vision measurements).
 
-#### 3.1.5 Numerical Example
+#### 3.1.5 Numerical Example - Propagating Existing Uncertainty using the Jacobian
 
 Start with a pose reset to $(2,3,0)$ and reset standard deviations $\sigma_{xy}=0.05\ \mathrm m$ and $\sigma_\theta=0.02\ \mathrm{rad}$. Note that these reset standard deviations are tuned heuristics which represent the _noise in the reset pose during the initialization procedure_, not the noise of the subsequent reported pose measurements. For example, at the start of the autonomous routine, the standard deviation of the error distribution around the _physical placement of the robot centered around the provided reset pose in software_ would determine these parameters.
 
@@ -358,36 +361,59 @@ $$
 \boxed{\hat{\mathbf x}_1^-=[2.06,\ 3.00,\ 0]^T.}
 $$
 
-It's worth elaborating on the role of the covariance term in the above example. This value _does not represent an additional source of error_ -- it simply relates the first and third RHS terms in the $P_{yy}'$ equation above. In other words, it acts as a _heading-induced error correction term_ to $P_{yy}$, with the ability to add to it as motions reinforce existing error or substract from it as previous motions are undone. In our example, if we were to then drive _backwards_ 0.06 m, our positive covariance term $P_{y\theta}$ and now negative distance $d$ would _subtract_ the heading-induced error accumulated by $P_{yy}$ from the previous forward motion. However, this "error playback" wouldn't stop other terms from separately adding to the overall uncertainty (e.g. $Q$ adding to $P_{yy}$ through wheel slip experienced during the backwards motion would still apply).
+It's worth elaborating on the role of the covariance term in the above example. This value _does not represent an additional source of error_ -- it simply relates the first and third RHS terms in the $P_{yy}'$ equation. In other words, it acts as a _heading-induced error correction term_ to $P_{yy}$, with the ability to add to it as motions reinforce existing error or substract from it as previous motions are undone. In our example, if we were to then drive _backwards_ 0.06 m, our positive covariance term $P_{y\theta}$ and now negative distance $d$ would _subtract_ the heading-induced error accumulated by $P_{yy}$ from the previous forward motion. However, this "error playback" wouldn't stop other terms from separately adding to the overall uncertainty (e.g. $Q$ adding to $P_{yy}$ through wheel slip experienced during the backwards motion).
 
+#### 3.1.6 A camera measurement has its own covariance $R$
 
-## 5. A camera measurement has its own covariance $R$
+Vision supplies $\mathbf z=[x_v,y_v,\theta_v]^T$ and standard deviations estimated for **the current frame alone**. Unlike $P$, $R$ does not accumulate across frames. As discussed in the SKF section, vision measurements are often established with starting "confidence" factors and dynamically scaled with heuristics to account for observation conditions such as robot movement and frame edge effects. SKF bakes most of these externalities into the tuning of its starting factor and only scales the resultant by tag distance and count to produce standard deviations for use in the filter; our EKF implementation separates out all of the aforementioned externalities into individually-tuned models.
 
-Vision supplies $\mathbf z=[x_v,y_v,\theta_v]^T$ and standard deviations estimated for **this frame**. Unlike $P$, $R$ does not accumulate across frames.
-
-In the `TrustModel` discussed for this estimator, the baseline standard deviations are
+A common empirical form is $\sigma_{base} = \frac{k_id^2}{n}$ with $d$ being the average distance of the tags utilized in the pose estimate and $n$ being the contributing number of tags. This $k_i$ can be determined by repeated measurements of fiducials at varying $d$ & $n$ and fitting a quadratic model with $x = d / \sqrt(n)$ to $y = ax^2$, where $y = \sigma_{base}$ is the standard deviation of the _vision-only pose error against ground truth_ & $a = k_i$ the constant coefficient that best matches the fitted empirical data. For SKF, this may be done by driving around in represenative fashion; for our paritcular EKF implementation, this may be done with the robot stationary and the fiducials confidently-detected and well-centered in the frame. These starting factors have units of $\mathrm{1/m}$ and $\mathrm{rad/m^2}$.
 
 $$
 \begin{aligned}
-\sigma_{xy,\mathrm{base}}&=\max\left(0.02,\frac{0.02d^2}{n}\right),\\
-\sigma_{\theta,\mathrm{base}}&=\max\left(1.5^\circ\ \text{in radians},\frac{0.06d^2}{n}\right).
+\sigma_{xy,\mathrm{base}}&=\max\left(\sigma_{xy, \min},\frac{k_{xy}d^2}{n}\right),\\
+\sigma_{\theta,\mathrm{base}}&=\max\left(\sigma_{\theta, \min},\frac{k_{\theta}d^2}{n}\right).
 \end{aligned}
 $$
 
-Here $d$ is average camera-to-tag distance in meters and $n$ is the number of contributing tags. Both baseline coefficients, the floor values, and the exact dependence on $d$ and $n$ are **empirical model choices, not physical laws**. For example, $1/n$ on **standard deviation** is more aggressive than the $1/\sqrt n$ behavior of ideal independent measurements in sample statistics; real multi-tag pose solutions also depend on tag geometry.
+It's worth noting that the starting confidence factors, floor values, and exact dependence on $d$ and $n$ are **empirical model choices, not physical laws**. For example, $1/n$ on **standard deviation** is more aggressive than the $1/\sqrt n$ behavior of ideal independent measurements in sample statistics; real multi-tag pose solutions also depend on tag geometry.
 
-The model multiplies the baseline standard deviations by
+As mentioned, SKF bakes representative observation conditions into the tuning of its starting factor. However, because this EKF implementation does not, these multipliers need to be separately modeled. To do so, our EKF multiplies its baseline standard deviations by the following factor:
 
 $$
 \boxed{f=f_{\mathrm{camera}}f_{\mathrm{quality}}f_{\mathrm{motion}}.}
 $$
 
-The quality factor can combine edge proximity, reprojection error, decision margin, and single-tag pose ambiguity; each input is an observed/reported metric, while its threshold and gain are tunable heuristics. The motion factor is
+The camera factor is a static multiplier which is unique to each individual camera and is meant to account for weaknesses in calibration or other camera-specific phenomena.
+
+The quality factor evaluates tag-edge proximity (penalizing tag detections near the edge of the frame), reprojection error (penalizing detections with relatively large reprojection error), decision margin (penalizing detections with low fiducial identification confidence), and single-tag pose ambiguity (penalizing detections with relatively high ambiguity [only applies to single-tag observations]); each input to these individual factors is an observed/reported metric from the vision system, while the thresholds and gains determining the penalities are tunable heuristics. 
+
+The motion factor, accounting for motion blur and induced distortion, is
 
 $$
 f_{\mathrm{motion}}=1+0.15\lvert v\rvert+0.4\lvert\omega\rvert.
 $$
 
+In summary, our EKF vision measurements require the following tunables: 
+
+
+| Category | Tunable Parameter | Default | Purpose |
+|---|---|---|---|
+| **Baseline** | `xyPerMeterSquared` | $0.02\ \mathrm{m^{-1}}$ | Position standard deviation coefficient, $k_{xy}$ |
+| **Baseline** | `thetaPerMeterSquared` | $0.06\ \mathrm{rad/m^2}$ | Heading standard deviation coefficient, $k_\theta$ |
+| **Baseline** | `minXy` | $0.02\ \mathrm{m}$ | Minimum position standard deviation |
+| **Baseline** | `minTheta` | $1.5^\circ$ | Minimum heading standard deviation |
+| **Quality** | `edgeSoftPx` | $60\ \mathrm{px}$ | Image-edge proximity penalty threshold |
+| **Quality** | `edgeMaxFactor` | $3.0$ | Maximum image-edge penalty multiplier |
+| **Quality** | `reprojScalePx` | $1.5\ \mathrm{px}$ | Reprojection-error penalty scale |
+| **Quality** | `softDecisionMargin` | $40$ | Decision-margin penalty threshold |
+| **Quality** | `ambiguityGain` | $4.0$ | Single-tag ambiguity penalty gain |
+| **Motion** | `perMeterPerSecond` | $0.15\ \mathrm{s/m}$ | Linear-speed penalty coefficient |
+| **Motion** | `perRadianPerSecond` | $0.40\ \mathrm{s/rad}$ | Angular-speed penalty coefficient |
+| **Camera** | `stdDevFactor()` | Camera-specific | Per-camera standard deviation multiplier, $f_{\mathrm{camera}}$ |
+| **Global** | `visionStdDevScale` | $1.0$ | Global multiplier on vision standard deviations before EKF fusion |
+
+#### 3.1.7 Numerical Example -- Generating the Vision Covariance Matrix
 For the **same two-tag camera observation** as Section 2, assume a camera factor of $1$, a hypothetical reprojection error $e=0.15$ pixels with `reprojScalePx = 1.5`, no other quality penalties, speed $v=3\ \mathrm{m/s}$, and yaw rate $\omega=0$:
 
 $$
