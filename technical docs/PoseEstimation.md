@@ -48,7 +48,7 @@ $$
 As the diagonal variances approach zero, the estimator reports increasing confidence in its pose. Therefore, as the variances approach zero, it's likely our reported fused pose is close to the _true pose_ (subject to the estimator construction quality).
 
 
-The off-diagonal elements of $P_k$ represent **covariance between estimation errors**. Fundamentally, these terms are just tracking if error in one coordinate direction statistically occurs with another (e.g. $\theta$ & Y), indicating a cross-linking in noise that needs to be xplicitly accounted for. For example, assuming unbiased (zero-mean) errors:
+The off-diagonal elements of $P_k$ represent **covariance between estimation errors**. Fundamentally, these terms are just tracking if error in one coordinate direction statistically occurs with another (e.g. $\theta$ & Y), indicating a cross-linking in noise that needs to be explicitly accounted for. For example, assuming unbiased (zero-mean) errors:
 
 $$
 P_{y\theta} = \mathrm{Cov}(\delta y,\delta\theta)
@@ -108,9 +108,11 @@ $$
 \boxed{k=\frac{\hat{P}}{\hat{P}+\hat{R}}.}
 $$
 
-This **scalar Kalman gain** is an uncertainty-weighted average and represents the mathematically optimal weighting to minimize uncertainty within the SKF framework. A larger odometry variance gives vision more influence; a larger vision variance gives it less. Within this approach, $P$ is usually assumed constant and its diagonals equal $\hat{P_i}$ (i.e. the numerical _odometry error_ variance in each coordinate direction). $R$ is often _seeded_ from a baseline covariance matrix $R_{baseline}$, which is usually assumed constant and has diagonals equal to $\hat{R_i}$ (i.e. the numerical _vision error_ variance). $R$ is generated from $R_{baseline}$ using heuristic scaling equations, which attempt to account for the confidence of the fiducial detection (e.g. a vision observation taken right next to a fiducial is assumed to be more certain than one taken far away). This scaling will be covered in more detail within the numerical example.
+This **scalar Kalman gain** is an uncertainty-weighted average and represents the mathematically optimal weighting to minimize uncertainty within the SKF framework. A larger odometry variance gives vision more influence; a larger vision variance gives it less. 
 
-The diagonals of both matrices are measured under representative driving conditions, most precisely by collecting error spreads in each coordinate direction and calculating the corresponding variances. However, one can also manually tune both factors until the pose appears "correct". Note that this last approach is commonly utilized because, with only two factors, it's most timely. It's also worth noting that this manual approach is not necessarily "incorrect" because if performed under representative driving conditions it can produce a similar solution to the statistical approach. Finally, the off-diagonal terms of both $P$ and $R$ are zeroed in this method.
+Within this approach, $P$ is usually assumed constant and its diagonals equal $\hat{P_i}$ (i.e. the numerical _odometry error_ variance in each coordinate direction). $R$'s diagonals also equal $\hat{R_i}$ (i.e. the numerical _vision error_ variance in each coordinate direction), but isn't constant. $R$ is often dynamically-generated for each vision measurement and is _seeded_ from starting "confidence" coefficients $\tilde{g_i}$ which are themselves constants. Specifically, $R$ is generated from these starting coefficients using heuristic scaling equations, which attempt to account for the confidence of the fiducial detection (e.g. a vision observation taken right next to a fiducial is assumed to be more certain than one taken far away). This scaling will be covered in more detail within the numerical example.
+
+In our SKF, the variances which are used to directly construct $P$ and indirectly construct $\tilde{g_i}$ are measured under representative driving conditions -- most precisely by collecting error spreads in each coordinate direction and calculating the corresponding variances. We'll cover how to calibrate $\tilde{g_i}$ in greater detail within the EKF derivation. However, one can also manually tune both factors until the pose appears "correct". Note that this last approach is commonly utilized because, with only two factors, it's most timely. It's worth noting that this manual approach is not necessarily "incorrect" because if performed under representative driving conditions it can produce a similar solution to the statistical method. Finally, the off-diagonal terms of both $P$ and $R$ are zeroed in this method.
 
 ### 2.2 Numerical Example - A Full SKF Update
 
@@ -119,24 +121,24 @@ We'll baseline the application of the SKF through the following numerical exampl
 - Initial robot pose: $(2.00\ \mathrm m,\,3.00\ \mathrm m,\,0^\circ)$.
 - Wheel/gyro odometry reports $0.06\ \mathrm m$ forward in $\Delta t=0.020\ \mathrm s$, with no heading change, so the predicted pose is $(2.06,3.00,0^\circ)$ and speed is $3\ \mathrm{m/s}$.
 - A two-tag camera observation at the same timestamp reports $(2.16\ \mathrm m,3.04\ \mathrm m,10^\circ)$. Average tag distance is $d=3\ \mathrm m$.
-- Slightly anisotropic odometry variances are as follows:
+- Slightly anisotropic, constant odometry variances are as follows:
 
 $$
-P_{\mathrm{fixed}}=\mathrm{diag}(0.0037002,\ 0.00370164,\ 0.0004002).
+P=\mathrm{diag}(0.0037002,\ 0.00370164,\ 0.0004002).
 $$
 
-- Isotropic vision variances are as follows: 
+- Isotropic vision starting coefficients are as follows: 
 
 $$
-R_{\mathrm{baseline}}=\mathrm{diag}(0.0004,\ 0.0004,\ 0.0036).
+\tilde{g_x} = 0.02\ \mathrm{m^{-1}},\\
+\tilde{g_y} = 0.02\ \mathrm{m^{-1}},\\
+\tilde{g_{\theta}} = 0.06\ \mathrm{rad/m^2}
 $$
 
 - Vision observations that utilize numerous tags at a short distance are taken as more reliable than the inverse. Therefore, we'll trust high-quality measurements (and distrust low-quality measurements) more according to the following scaling rule:
 
 $$
-\sigma_{xy,v}=\frac{\sigma_{xy,v,baseline}d^2}{n},
-\qquad
-\sigma_{\theta,v}=\frac{\sigma_{\theta,v,baseline}d^2}{n}
+\sigma_{i,v}=\frac{\tilde{g_{i}}d^2}{n},
 $$
 
 To begin, let's scale our baseline vision uncertainty according to our captured frame conditions ($d=3\ \mathrm m$ & $n=2$):
@@ -150,7 +152,7 @@ $$
 This produces our corrected vision uncertainty for use in the fusion operation:
 
 $$
-R_{\mathrm{corrected}}=\mathrm{diag}(0.0081,\ 0.0081\ 0.0729).
+R=\mathrm{diag}(0.0081,\ 0.0081,\ 0.0729).
 $$
 
 Apply the scalar gain independently to each coordinate:
@@ -280,7 +282,7 @@ $$
 \boxed{P_{k+1}^-=F_kP_k^+F_k^T+G_kQ_kG_k^T.}
 $$
 
-To clarify, the mapping matrix $G$ transforms the odometry measurement noise covariance matrix $Q$ into field-space from twist-space. As this would properly imply, $Q$ is populated with twist-space error variance and covariance terms. Because $Q$ is in twist-space, it can be hard to calibrate, because in theory its diagonals represent the variance of the _twist space errors_; the procedure would require us to know the _true twists_ and compare them to the _measured twists_ which is often non-trivial. Therefore, it may not be unreasonable to approximate the diagonals of Q as the _field-relative odometry error variances_, which can be easier to determine. However, utilizing this approximation means any error associated with $G$ is now also embedded into $Q$, which is probably acceptable in most circumstances. Finally, it's often assumed that the covariance of odometry noise is negligible because the coordinate measurements are idealized as independent.
+To clarify, the mapping matrix $G$ transforms the odometry measurement noise covariance matrix $Q$ into field-space from twist-space. As this would properly imply, $Q$ is populated with twist-space error variance and covariance terms. Because $Q$ is in twist-space, it can be hard to calibrate, because in theory its diagonals represent the variance of the _twist space errors_; the procedure would require us to know the _true twists_ and compare them to the _measured twists_ which is often non-trivial. Therefore, it may not be unreasonable to approximate the diagonals of Q as the _field-relative odometry error variances_, which can be easier to determine. However, utilizing this approximation means any error associated with $G$ is now also embedded into $Q$, which is probably acceptable in most circumstances. Finally, it's often assumed that the off-diagonal covariance terms of the odometry noise are negligible because the coordinate measurements are idealized as independent.
 
 #### 3.1.4 Noise mapping $G$ and the interval noise $Q$
 
@@ -298,18 +300,18 @@ $$
 \boxed{
 Q_k=\mathrm{diag}(q_{xy},q_{xy},q_\theta),\quad
 \begin{aligned}
-q_{xy}&=k_d\sqrt{\Delta x_r^2+\Delta y_r^2}+k_t\Delta t,\\
-q_\theta&=k_\theta\Delta t.
+q_{xy}&=c_d\sqrt{dx^2+dy^2}+c_t\Delta t,\\
+q_\theta&=c_\theta\Delta t.
 \end{aligned}}
 $$
 
-**These are variance rates, not standard-deviation rates.** This $Q_k$ is newly calculated for each odometry interval, not accumulated since the last vision frame. This model for $Q$ essentially implies that longer odometry intervals experience more wheel slip / encoder error / gyro drift over the course of the twist, resulting in a less reliable measurement. Interestingly, in the case where we have _incredibly high-frequency odometry_, the $\mathrm{diag}(Q) \to 0$, and the only uncertainty increase the estimator sees is the propagation of existing error (which can be subsequently reduced by high-quality vision measurements).
+**$c_d$, $c_t$, and $c_{\theta}$ are variance rates, not standard-deviation rates.** This $Q_k$ is newly calculated for each odometry interval, not accumulated since the last vision frame. This model for $Q$ essentially implies that longer odometry intervals experience more wheel slip / encoder error / gyro drift over the course of the twist, resulting in a less reliable measurement. Interestingly, in the case where we have _incredibly high-frequency odometry_, such that each step is $d \to 0$ and $t \to 0$, we have $\mathrm{diag}(Q) \to 0$, and the only uncertainty increase the estimator sees during that interval is the propagation of existing error (which can be subsequently reduced by high-quality vision measurements).
 
 #### 3.1.5 Numerical Example - Propagating Existing Uncertainty using the Jacobian
 
 Start with a pose reset to $(2,3,0)$ and reset standard deviations $\sigma_{xy}=0.05\ \mathrm m$ and $\sigma_\theta=0.02\ \mathrm{rad}$. Note that these reset standard deviations are tuned heuristics which represent the _noise in the reset pose during the initialization procedure_, not the noise of the subsequent reported pose measurements. For example, at the start of the autonomous routine, the standard deviation of the error distribution around the _physical placement of the robot centered around the provided reset pose in software_ would determine these parameters.
 
-Additionally, assume process-noise variance tunables $k_{xy} = 0.02\ \mathrm{m^2 / m}$, $k_t = 10^{-5}\ \mathrm{m^2 / s}$, & $k_{\theta} = 10^{-5}\ \mathrm{rad^2/s}$. 
+Additionally, assume process-noise variance tunables $c_{d} = 0.02\ \mathrm{m^2 / m}$, $c_t = 10^{-5}\ \mathrm{m^2 / s}$, & $c_{\theta} = 10^{-5}\ \mathrm{rad^2/s}$. 
 
 Therefore:
  
@@ -363,16 +365,16 @@ $$
 
 It's worth elaborating on the role of the covariance term in the above example. This value _does not represent an additional source of error_ -- it simply relates the first and third RHS terms in the $P_{yy}'$ equation. In other words, it acts as a _heading-induced error correction term_ to $P_{yy}$, with the ability to add to it as motions reinforce existing error or substract from it as previous motions are undone. In our example, if we were to then drive _backwards_ 0.06 m, our positive covariance term $P_{y\theta}$ and now negative distance $d$ would _subtract_ the heading-induced error accumulated by $P_{yy}$ from the previous forward motion. However, this "error playback" wouldn't stop other terms from separately adding to the overall uncertainty (e.g. $Q$ adding to $P_{yy}$ through wheel slip experienced during the backwards motion).
 
-#### 3.1.6 A camera measurement has its own covariance $R$
+#### 3.1.6 A Camera Measurement Has Its Own Covariance $R$
 
-Vision supplies $\mathbf z=[x_v,y_v,\theta_v]^T$ and standard deviations estimated for **the current frame alone**. Unlike $P$, $R$ does not accumulate across frames. As discussed in the SKF section, vision measurements are often established with starting "confidence" factors and dynamically scaled with heuristics to account for observation conditions such as robot movement and frame edge effects. SKF bakes most of these externalities into the tuning of its starting factor and only scales the resultant by tag distance and count to produce standard deviations for use in the filter; our EKF implementation separates out all of the aforementioned externalities into individually-tuned models.
+Vision supplies $\mathbf z=[x_v,y_v,\theta_v]^T$ and standard deviations estimated for **the current frame alone**. Unlike $P$, $R$ does not accumulate across frames. As discussed in the SKF section, vision measurements often utilize starting coefficients which are then dynamically scaled with heuristics to account for observation conditions such as robot movement and frame edge effects. Our SKF implementation bakes most of these externalities into the tuning of its starting coefficients and only scales the resultant by tag distance and count to produce standard deviations for use in the filter; our EKF implementation separates out all of the aforementioned externalities into individually-tuned models.
 
-A common empirical form is $\sigma_{base} = \frac{k_id^2}{n}$ with $d$ being the average distance of the tags utilized in the pose estimate and $n$ being the contributing number of tags. This $k_i$ can be determined by repeated measurements of fiducials at varying $d$ & $n$ and fitting a quadratic model with $x = d / \sqrt(n)$ to $y = ax^2$, where $y = \sigma_{base}$ is the standard deviation of the _vision-only pose error against ground truth_ & $a = k_i$ the constant coefficient that best matches the fitted empirical data. For SKF, this may be done by driving around in represenative fashion; for our paritcular EKF implementation, this may be done with the robot stationary and the fiducials confidently-detected and well-centered in the frame. These starting factors have units of $\mathrm{1/m}$ and $\mathrm{rad/m^2}$.
+A common empirical form is $\sigma_{base} = \frac{\tilde{g_i}d^2}{n}$ with $d$ being the average distance of the tags utilized in the pose estimate and $n$ being the contributing number of tags. This $\tilde{g_i}$ can be determined by repeated measurements of fiducials at varying $d$ & $n$ and fitting a quadratic model with $x = d / \sqrt(n)$ to $y = ax^2$, where $y = \sigma_{base}$ is the standard deviation of the _vision-only pose error against ground truth_ & $a = \tilde{g_i}$ the constant coefficient that best matches the fitted empirical data. For our SKF implementation, this may be done by driving around in representative fashion; for our EKF implementation, this may be done with the robot stationary and fiducials confidently-detected and well-centered in the frame. These starting factors have units of $\mathrm{1/m}$ and $\mathrm{rad/m^2}$.
 
 $$
 \begin{aligned}
-\sigma_{xy,\mathrm{base}}&=\max\left(\sigma_{xy, \min},\frac{k_{xy}d^2}{n}\right),\\
-\sigma_{\theta,\mathrm{base}}&=\max\left(\sigma_{\theta, \min},\frac{k_{\theta}d^2}{n}\right).
+\sigma_{xy,\mathrm{base}}&=\max\left(\sigma_{xy, \min},\frac{\tilde{g}_{xy}d^2}{n}\right),\\
+\sigma_{\theta,\mathrm{base}}&=\max\left(\sigma_{\theta, \min},\frac{\tilde{g}_{\theta}d^2}{n}\right).
 \end{aligned}
 $$
 
@@ -399,8 +401,8 @@ In summary, our EKF vision measurements require the following tunables:
 
 | Category | Tunable Parameter | Default | Purpose |
 |---|---|---|---|
-| **Baseline** | `xyPerMeterSquared` | $0.02\ \mathrm{m^{-1}}$ | Position standard deviation coefficient, $k_{xy}$ |
-| **Baseline** | `thetaPerMeterSquared` | $0.06\ \mathrm{rad/m^2}$ | Heading standard deviation coefficient, $k_\theta$ |
+| **Baseline** | `xyPerMeterSquared` | $0.02\ \mathrm{m^{-1}}$ | Position standard deviation coefficient, $\tilde{g}_{xy}$ |
+| **Baseline** | `thetaPerMeterSquared` | $0.06\ \mathrm{rad/m^2}$ | Heading standard deviation coefficient, $\tilde{g}_\theta$ |
 | **Baseline** | `minXy` | $0.02\ \mathrm{m}$ | Minimum position standard deviation |
 | **Baseline** | `minTheta` | $1.5^\circ$ | Minimum heading standard deviation |
 | **Quality** | `edgeSoftPx` | $60\ \mathrm{px}$ | Image-edge proximity penalty threshold |
@@ -408,13 +410,22 @@ In summary, our EKF vision measurements require the following tunables:
 | **Quality** | `reprojScalePx` | $1.5\ \mathrm{px}$ | Reprojection-error penalty scale |
 | **Quality** | `softDecisionMargin` | $40$ | Decision-margin penalty threshold |
 | **Quality** | `ambiguityGain` | $4.0$ | Single-tag ambiguity penalty gain |
-| **Motion** | `perMeterPerSecond` | $0.15\ \mathrm{s/m}$ | Linear-speed penalty coefficient |
-| **Motion** | `perRadianPerSecond` | $0.40\ \mathrm{s/rad}$ | Angular-speed penalty coefficient |
+| **Motion** | `perMeterPerSecond` | $0.15\ \mathrm{s/m}$ | Linear-speed penalty coefficient, $L_v$ |
+| **Motion** | `perRadianPerSecond` | $0.40\ \mathrm{s/rad}$ | Angular-speed penalty coefficient, $L_{\theta}$ |
 | **Camera** | `stdDevFactor()` | Camera-specific | Per-camera standard deviation multiplier, $f_{\mathrm{camera}}$ |
 | **Global** | `visionStdDevScale` | $1.0$ | Global multiplier on vision standard deviations before EKF fusion |
 
 #### 3.1.7 Numerical Example -- Generating the Vision Covariance Matrix
-For the **same two-tag camera observation** as Section 2, assume a camera factor of $1$, a hypothetical reprojection error $e=0.15$ pixels with `reprojScalePx = 1.5`, no other quality penalties, speed $v=3\ \mathrm{m/s}$, and yaw rate $\omega=0$:
+For the **same two-tag camera observation** as Section 2, assume:
+- a camera factor of $1$, 
+- $\tilde{g}_{xy} = 0.02\ \mathrm{m^{-1}}$, 
+- $\tilde{g}_{\theta} = 0.06\ \mathrm{rad/m^2}$, 
+- a hypothetical reprojection error $e=0.15$ pixels with `reprojScalePx = 1.5`, 
+- no other quality penalties, 
+- speed $v=3\ \mathrm{m/s}$ with $L_v$ = $0.15\ \mathrm{s/m}$, 
+- yaw rate $\omega=0\ \mathrm{rad/s}$ with $L_{\theta}$ = $0.40\ \mathrm{s/rad}$.
+
+Then, we have:
 
 $$
 \begin{aligned}
@@ -443,13 +454,11 @@ $$
 \end{bmatrix}.}
 $$
 
-A 10% increase in the **standard deviation** from the quality factor increases the corresponding **variance** by $1.1^2=1.21$, or 21%.
+A 10% increase in the **standard deviation** from the quality factor increases the corresponding **variance** by $1.1^2=1.21$, or 21%. Therefore, even small changes in the tuning of these coefficients can have a _drastic_ effect on vision trust.
 
 For a single-tag observation, this implementation ordinarily ignores camera heading by masking it with $H$.
 
-## 6. Generalizing scalar fusion to the matrix Kalman gain
-
-### 6.1 Innovation and observation model
+#### 3.1.8 Generalizing Scalar Fusion to the Matrix Kalman Gain
 
 The camera measures field pose directly. For our full multi-tag observation,
 
@@ -458,17 +467,53 @@ H=I,\qquad
 \boxed{\mathbf r=\mathbf z-H\hat{\mathbf x}^-},
 $$
 
-where $\mathbf r$ is the **innovation**. The heading component is wrapped to the shortest signed angular difference. When only X and Y are measured, the implementation uses $H=\mathrm{diag}(1,1,0)$ and zeroes the unmeasured innovation component.
+where $\mathbf r$ is the **innovation**. The heading component is wrapped to the shortest signed angular difference. Effectively, $H$ is just there to transform our predicted state to our measurement space. As mentioned above, when a multi-tag result is under consideration, $H=I$. However, for single-tag observations, the situation is more complex. In these cases, our implementation ignores the camera's heading measurement by setting the last diagonal element of the observation matrix $H$ to zero:
 
-The innovation covariance is
+$$
+H=\mathrm{diag}(1,1,0).
+$$
+
+This zeroes the heading-specific row and column of $HP^-H^T$, **not the original covariance matrix $P^-$**. Therefore, existing correlations between heading and position uncertainty are preserved. Because the EKF uses fixed $3\times3$ matrices, the unmeasured heading component of $R$ is assigned a dummy variance of $1.0$ to maintain the matrix dimensions and ensure that the innovation covariance $S$ remains invertible:
+
+$$
+S=HP^-H^T+R
+=\begin{bmatrix}
+P_{xx}+R_{xx}&P_{xy}&0\\
+P_{xy}&P_{yy}+R_{yy}&0\\
+0&0&1
+\end{bmatrix}.
+$$
+
+Additionally, the heading component of the innovation vector is explicitly set to zero:
+
+$$
+\mathbf r=
+\begin{bmatrix}
+x_v-\hat x^-\\
+y_v-\hat y^-\\
+0
+\end{bmatrix}.
+$$
+
+The innovation vector is constructed independently of $S$ and is zeroed **before the Kalman gain is applied**. Consequently, single-tag observations provide no direct heading measurement information, but the EKF can still indirectly correct its estimated heading through existing position–heading correlations in $P^-$. We'll discuss this point more below.
+
+Regardless of the observation type, the generalized innovation covariance is
 
 $$
 \boxed{S=HP^-H^T+R.}
 $$
 
-### 6.2 Gain and state correction
+When $H=I$:
 
-The scalar gain $P/(P+R)$ generalizes to matrices as
+$$
+\boxed{S=P^-+R.}
+$$
+
+which is analogous to the algebraic expression derived in SKF.
+
+#### 3.1.9 Gain and State Correction
+
+Similarly, the scalar gain $\hat{P}/(\hat{P}+\hat{R})$ generalizes to matrices as
 
 $$
 \boxed{K=P^-H^T(HP^-H^T+R)^{-1}=P^-H^TS^{-1}.}
@@ -480,11 +525,13 @@ $$
 \boxed{\hat{\mathbf x}^+=\hat{\mathbf x}^-+K\mathbf r.}
 $$
 
-For $H=I$, $K=P^-(P^-+R)^{-1}$. Unlike three independent scalar weights, the off-diagonal entries of $K$ allow a measured Y discrepancy to correct heading, or vice versa, whenever the predicted state errors are correlated.
+For $H=I$, $K=P^-(P^-+R)^{-1}$. 
 
-### 6.3 Covariance correction: Joseph form
+Unlike three independent scalar weights, the off-diagonal entries of $K$ allow a measured Y discrepancy to correct heading, or vice versa, whenever the predicted state errors are correlated. Specifically, while all the heading-related off-diagonal terms are zeroed in both $S$ and $S^{-1}$ (because of its _block-diagonal structure_), $P^-H^T$ preserves off-diagonal covariance terms between heading and position, allowing updated error in X & Y to impact the estimated heading even if its reading is ignored in the measurement.
 
-The corrected estimation error is approximately $(I-KH)\mathbf e^- - K\mathbf v$, where $\mathbf v$ is independent vision error with covariance $R$ (the sign does not affect its covariance). Taking the covariance gives
+#### 3.1.10 Covariance Correction: Joseph form
+
+The corrected estimation error is approximately $(I-KH)\mathbf e^- + K\mathbf v$, where $\mathbf v$ is independent vision error with covariance $R$ (the sign does not affect its covariance). Taking the covariance gives
 
 $$
 \boxed{P^+=(I-KH)P^-(I-KH)^T+KRK^T.}
@@ -496,9 +543,9 @@ $$
 P^+=P^--P^-H^TS^{-1}HP^-=P^--KSK^T.
 $$
 
-Since $KSK^T$ is positive semidefinite, $P^+\preceq P^-$: every **diagonal variance** can only decrease or stay unchanged in an ordinary valid measurement correction. Individual off-diagonal entries, however, can increase, decrease, or change sign. Prediction may increase uncertainty again in the next time step.
+Since $KSK^T$ is positive semidefinite, $P^+\preceq P^-$: every **diagonal variance** can only decrease or stay unchanged in an ordinary valid measurement correction. In other words, vision measurements **always decrease or have no effect on our fused pose uncertainty**. Individual off-diagonal entries, however, can increase, decrease, or change sign. Prediction may increase uncertainty again in the next time step.
 
-## 7. Complete EKF correction: the same numerical example
+### 3.2 Complete EKF correction: the same numerical example
 
 Our odometry prediction and vision measurement are
 
@@ -563,20 +610,18 @@ $$
 
 The X and Y standard deviations decrease from approximately 6.083 cm and 6.084 cm to **5.601 cm and 5.602 cm**; heading uncertainty barely changes, from approximately $1.146^\circ$ to $1.145^\circ$.
 
-### 7.1 Is the camera observation plausible?
-
-The implementation uses the **normalized innovation squared** (NIS), which measures the surprise of the observation relative to both uncertainty models:
+Additionally, our EKF implementation uses the **normalized innovation squared** (NIS), which measures the surprise of the observation relative to both uncertainty models:
 
 $$
-\boxed{\mathrm{NIS}=\mathbf r^TS^{-1}\mathbf r\approx0.641.}
+\mathrm{NIS}=\mathbf r^TS^{-1}\mathbf r\approx0.641.
 $$
 
-The configured three-axis gate in our reviewed code is 16.27, so $0.641<16.27$ and this example is accepted.
+The configured three-axis gate in our reviewed code is 16.27, so $0.641<16.27$ and this example is accepted. In the case the observation is rejected, the entire innovation is discarded, and the motion model's predicted $\hat{x}^-$ and $P^-$ are fully retained. After a certain number of rejections, a gate recovery mechanism can activate which inflates $P^-$ to accommodate the discrepancy. 
 
-### 7.2 Comparison at the same instant
+## 4. SKF vs. EKF: Comparison at the Same Instant
 
-| Result | Illustrative old fixed-weight model | EKF with dynamic uncertainty and quality multiplier |
-| --- | ---: | ---: |
+| Result | SKF | EKF |
+| :---: | :---: | :---: |
 | Predicted pose | $(2.06,3.00,0^\circ)$ | $(2.06,3.00,0^\circ)$ |
 | Camera measurement | $(2.16,3.04,10^\circ)$ | $(2.16,3.04,10^\circ)$ |
 | Vision position $\sigma$ | $0.0900\ \mathrm m$ | $0.14355\ \mathrm m$ |
@@ -588,7 +633,7 @@ The configured three-axis gate in our reviewed code is 16.27, so $0.641<16.27$ a
 
 **Do not interpret this single comparison as an accuracy contest.** The true pose is unknown, and the SKF uses a different $R$ by design. If the two models are assigned exactly the same independent diagonal $P$ and $R$, their scalar and matrix fusion results coincide on those axes. The EKF's advantage is the ability to **evolve $P$, change $R$ frame by frame, and retain cross-covariances**.
 
-## 8. Engineering interpretation and tuning
+## 5. Engineering Interpretation
 
 A plausible limiting explanation for why SKF can work well is a repeatable operating regime with frequent high-quality vision. Starting from
 
@@ -600,14 +645,14 @@ if vision drives $P_k^+$ sufficiently low that $FP_k^+F^T$ is negligible, and if
 
 - High-quality vision results regularly arrive at sufficient FPS
 - Tuning $R_{SKF}$ & $P_{SKF}$ are performed under reasonably representative driving conditions
-- The Jacobian has a relatively small norm
+- The motion-induced coupling terms in the Jacobian are sufficiently small that the propagated covariance remains negligible
 
 In cases where the above is satisfied, SKF may be sufficient. In cases where it is not, the additional complexity of EKF may be greatly beneficial. 
 
 As mentioned above, $\sigma_{v,SKF}$ is tuned to implicitly represent typical camera, motion, and quality conditions. The new model exposes these influences separately. A disciplined calibration approach is to first validate the baseline across controlled tag distances/counts with $f\approx1$, and then fit the multipliers against observed changes in error. There is **no requirement** that $d^2/n\approx1$ during this process; its value simply follows the test geometry. Heading calibration should use suitable multi-tag observations, since the implementation ordinarily ignores single-tag heading.
 
-**The EKF is a more mathematically-expressive uncertainty model, but that is not an automatic guarantee of better localization.** Poorly calibrated $Q_{EKF}$, $R_{EKF}$, or observation-quality heuristics can perform worse than well-tuned fixed weights in SKF. Improperly quantified EKF tunables can produce an estimator input set that doesn't capture dynamic effects that would otherwise have representation in the generalized tuning utilized in SKF. However, both operating optimially, EKF appears to have a much more robust representation of pose estimation than SKF.
+**The EKF is a more mathematically-expressive uncertainty model, but that is not an automatic guarantee of better localization.** Poorly calibrated $Q_{EKF}$, $R_{EKF}$, or observation-quality heuristics can perform worse than well-tuned fixed weights in SKF. For example, they could fail to capture dynamic effects that would otherwise have representation in the generalized tuning utilized in SKF. However, both operating optimally, EKF appears to have a much more robust representation of pose estimation than SKF.
 
-## 9. Scope and future revisions
+## 6. Scope and Future Revisions
 
-This document currently omits camera capture latency, timestamped history replay, rejection-recovery logic, and full test/validation results. Those deserve a separate subsequent revision. Other potential refinements include a more complete $G$ Jacobian, anisotropic vision covariance, a measured justification for the $d^2/n$ baseline model, and test-backed calibration recommendations.
+This document currently omits camera capture latency, timestamped history replay, NIS rejection-recovery logic, and full test/validation results. Those deserve a separate subsequent revision. Other potential refinements include a more complete $G$ Jacobian, anisotropic vision covariance, a measured justification for the $d^2/n$ baseline model, and test-backed calibration recommendations for the various heuristic tunables.
