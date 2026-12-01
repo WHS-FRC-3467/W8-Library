@@ -31,7 +31,6 @@ import frc.robot.subsystems.shooter.ShooterSuperstructureConstants;
 import frc.robot.subsystems.tower.Tower;
 import frc.robot.subsystems.tower.TowerConstants;
 import frc.robot.subsystems.vision.VisionConstants;
-
 import org.wpilib.command3.button.CommandXboxController;
 import org.wpilib.driverstation.GenericHID;
 import org.wpilib.driverstation.XboxController;
@@ -76,19 +75,21 @@ public class RobotContainer {
 
         // Configure the button bindings
         configureButtonBindings();
+
         // Register mechanisms and generic power channels with the power profiler for logging
         //  registerMechanismsAndGenerics();
 
         // AutoUtil.foo(select);
         new frc.robot.commands.autos.AutoUtil()
                 .createAutos(select, field, new AutoCtx(drive, indexer, intake, shooter, tower));
-        select.onChange(a -> a.addPath(field));
+        select.onChange(a -> {
+            a.addPath(field);
+        });
         Tunables.publish("AutoOptions", select);
         Tunables.publish("AutoPreview", field);
 
         GamePieceVisualizer algae =
-                new GamePieceVisualizer(
-                        "Algae", new Pose3d(new Translation3d(3, 3, 1), new Rotation3d(0, 0, 0)));
+                new GamePieceVisualizer("Algae", new Pose3d(new Translation3d(3, 3, 1), new Rotation3d(0, 0, 0)));
     }
 
     /**
@@ -98,12 +99,8 @@ public class RobotContainer {
      * {@link org.wpilib.command2.button.JoystickButton}.
      */
     private void configureButtonBindings() {
-        drive.setDefaultCommand(
-                DriveCommands.joystickDrive(
-                        drive,
-                        () -> -controller.getLeftY(),
-                        () -> -controller.getLeftX(),
-                        () -> -controller.getRightX()));
+        drive.setDefaultCommand(DriveCommands.joystickDrive(
+                drive, () -> -controller.getLeftY(), () -> -controller.getLeftX(), () -> -controller.getRightX()));
     }
 
     /** Register all of the subsystems' mechanisms and generic power channels. */

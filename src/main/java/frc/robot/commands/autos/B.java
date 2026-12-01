@@ -17,7 +17,6 @@ package frc.robot.commands.autos;
 import static org.wpilib.units.Units.Radians;
 
 import frc.lib.util.AutoFactory;
-
 import org.wpilib.math.geometry.Pose2d;
 import org.wpilib.math.geometry.Rotation2d;
 

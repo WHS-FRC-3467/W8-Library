@@ -20,7 +20,11 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.wpilib.command3.Command;
+import org.wpilib.driverstation.Alliance;
+import org.wpilib.driverstation.MatchState;
 import org.wpilib.math.geometry.Pose2d;
+import org.wpilib.math.geometry.Rotation2d;
+import org.wpilib.math.geometry.Translation2d;
 import org.wpilib.smartdashboard.Field2d;
 import org.wpilib.tunable.Selectable;
 import org.wpilib.units.measure.Time;
@@ -38,6 +42,9 @@ public class AutoFactory {
         }
 
         public Command getCommand(Function<Pose2d, Command> driveToPoseFunction) {
+
+            int flipAllience = MatchState.getAlliance().map(a -> a.ordinal()).orElse(0);
+            this.pose = new Pose2d(this.pose.getX() * -flipAllience, this.pose.getY(), this.pose.getRotation());
             return driveToPoseFunction.apply(this.pose);
         }
     }
@@ -63,7 +70,7 @@ public class AutoFactory {
      */
     public void addPose(Pose2d pose) {
         flippedFactory.ifPresent(f -> {
-            f.addPose(new Pose2d(pose.getX(), -pose.getY(), pose.getRotation().times(-Math.PI / 3.0)));
+            f.addPose(translatePose(pose, true));
         });
         this.commands.add(new AutoPose(pose));
         nameDirection();
@@ -102,7 +109,7 @@ public class AutoFactory {
             return;
         for (var command : commands) {
             if (command instanceof AutoPose pose) {
-                if (pose.pose.getX() > 0.0) {
+                if (pose.pose.getX() < 0.0) {
                     name += "Left";
                     flippedFactory.get().name += "Right";
                 } else {
@@ -115,7 +122,26 @@ public class AutoFactory {
     }
 
     /**
-     * Creates a new AutoFacrory which has the same target poses as the parent Only flipped across
+     * Translates a pose relative to the alliance station
+     * @param pose Input pose
+     * @param flip Wether or not the pose is flipped left or right
+     * @return Output pose
+     */
+    public Pose2d translatePose(Pose2d pose, boolean flip) {
+
+        Rotation2d rotate = MatchState.getAlliance()
+                .map(s -> s == Alliance.BLUE ? Rotation2d.k180deg : Rotation2d.ZERO)
+                .orElse(Rotation2d.ZERO);
+
+        return new Pose2d(
+                        pose.getX(),
+                        (flip ? -1 : 1) * pose.getY(),
+                        flip ? pose.getRotation().plus(pose.getRotation().times(-2.0)) : pose.getRotation())
+                .rotateAround(Translation2d.ZERO, rotate);
+    }
+
+    /**
+     * Creates a new AutoFactory which has the same target poses as the parent Only flipped across
      * the Y axis
      */
     public void flip() {
@@ -125,10 +151,7 @@ public class AutoFactory {
         flippedFactory.get().commands = commands.stream()
                 .map(c -> {
                     if (c instanceof AutoPose autoPose) {
-                        c = new AutoPose(new Pose2d(
-                                autoPose.pose.getX(),
-                                -autoPose.pose.getY(),
-                                autoPose.pose.getRotation().times(-Math.PI / 3.0)));
+                        c = new AutoPose(translatePose(autoPose.pose, true));
                     }
                     return c;
                 })
@@ -179,7 +202,8 @@ public class AutoFactory {
                             return f instanceof AutoPose;
                         })))
                         .map(f -> {
-                            return ((AutoPose) f).pose;
+                            Pose2d pose = ((AutoPose) f).pose;
+                            return translatePose(pose, false);
                         })
                         .toList());
     }

@@ -23,11 +23,7 @@ import frc.robot.subsystems.tower.Tower;
 
 public interface Auto {
     public record AutoCtx(
-            Drive drive,
-            Indexer indexer,
-            IntakeSuperstructure intake,
-            ShooterSuperstructure shooter,
-            Tower tower) {}
+            Drive drive, Indexer indexer, IntakeSuperstructure intake, ShooterSuperstructure shooter, Tower tower) {}
 
     abstract void create(AutoFactory a, AutoCtx ctx);
 }
