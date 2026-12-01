@@ -16,15 +16,13 @@ package frc.robot.commands.autos;
 
 import frc.lib.util.AutoFactory;
 import frc.robot.commands.autos.Auto.AutoCtx;
-
+import java.io.File;
+import java.util.ArrayList;
+import java.util.List;
 import org.wpilib.command3.Command;
 import org.wpilib.math.geometry.Pose2d;
 import org.wpilib.smartdashboard.Field2d;
 import org.wpilib.tunable.Selectable;
-
-import java.io.File;
-import java.util.ArrayList;
-import java.util.List;
 
 public class AutoUtil {
 
@@ -44,11 +42,8 @@ public class AutoUtil {
             if (!autoFile.getName().endsWith(".class")) continue;
 
             try {
-                Class<?> autoClass =
-                        Class.forName(
-                                "frc.robot.commands.autos."
-                                        + autoFile.getName()
-                                                .substring(0, autoFile.getName().length() - 6));
+                Class<?> autoClass = Class.forName("frc.robot.commands.autos."
+                        + autoFile.getName().substring(0, autoFile.getName().length() - 6));
 
                 if (List.of(autoClass.getInterfaces()).contains(Auto.class)) {
                     autos.add((Auto) autoClass.getConstructor().newInstance());
@@ -64,8 +59,7 @@ public class AutoUtil {
         return Command.noRequirements(a -> {}).named("dtp");
     }
 
-    public void createAutos(
-            Selectable<AutoFactory> autoSelector, Field2d autoPreview, AutoCtx ctx) {
+    public void createAutos(Selectable<AutoFactory> autoSelector, Field2d autoPreview, AutoCtx ctx) {
 
         for (Auto auto : getAutos()) {
             String name = auto.getClass().getName();

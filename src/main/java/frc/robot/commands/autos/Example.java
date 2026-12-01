@@ -15,7 +15,6 @@
 package frc.robot.commands.autos;
 
 import frc.lib.util.AutoFactory;
-
 import org.wpilib.math.geometry.Pose2d;
 import org.wpilib.math.geometry.Rotation2d;
 import org.wpilib.math.geometry.Translation2d;

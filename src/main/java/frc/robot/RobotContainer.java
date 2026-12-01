@@ -22,6 +22,14 @@ import frc.robot.commands.DriveCommands;
 import frc.robot.commands.autos.Auto.AutoCtx;
 import frc.robot.subsystems.drive.Drive;
 import frc.robot.subsystems.drive.DriveConstants;
+import frc.robot.subsystems.indexer.Indexer;
+import frc.robot.subsystems.indexer.IndexerConstants;
+import frc.robot.subsystems.intake.IntakeSuperstructure;
+import frc.robot.subsystems.intake.IntakeSuperstructureConstants;
+import frc.robot.subsystems.shooter.ShooterSuperstructure;
+import frc.robot.subsystems.shooter.ShooterSuperstructureConstants;
+import frc.robot.subsystems.tower.Tower;
+import frc.robot.subsystems.tower.TowerConstants;
 import frc.robot.subsystems.vision.VisionConstants;
 
 import org.wpilib.command3.button.CommandXboxController;
@@ -49,6 +57,10 @@ public class RobotContainer {
 
     // Subsystems
     public final Drive drive;
+    private final Indexer indexer;
+    private final IntakeSuperstructure intake;
+    private final ShooterSuperstructure shooter;
+    private final Tower tower;
 
     // Controller
     private final CommandXboxController controller = new CommandXboxController(0);
@@ -56,6 +68,10 @@ public class RobotContainer {
     /** The container for the robot. Contains subsystems, IO devices, and commands. */
     public RobotContainer() {
         drive = DriveConstants.get();
+        indexer = IndexerConstants.get();
+        intake = IntakeSuperstructureConstants.get();
+        shooter = ShooterSuperstructureConstants.get();
+        tower = TowerConstants.get();
         VisionConstants.create();
 
         // Configure the button bindings
@@ -64,7 +80,8 @@ public class RobotContainer {
         //  registerMechanismsAndGenerics();
 
         // AutoUtil.foo(select);
-        new frc.robot.commands.autos.AutoUtil().createAutos(select, field, new AutoCtx(drive));
+        new frc.robot.commands.autos.AutoUtil()
+                .createAutos(select, field, new AutoCtx(drive, indexer, intake, shooter, tower));
         select.onChange(a -> a.addPath(field));
         Tunables.publish("AutoOptions", select);
         Tunables.publish("AutoPreview", field);

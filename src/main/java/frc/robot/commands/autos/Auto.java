@@ -16,9 +16,18 @@ package frc.robot.commands.autos;
 
 import frc.lib.util.AutoFactory;
 import frc.robot.subsystems.drive.Drive;
+import frc.robot.subsystems.indexer.Indexer;
+import frc.robot.subsystems.intake.IntakeSuperstructure;
+import frc.robot.subsystems.shooter.ShooterSuperstructure;
+import frc.robot.subsystems.tower.Tower;
 
 public interface Auto {
-    public record AutoCtx(Drive drive) {}
+    public record AutoCtx(
+            Drive drive,
+            Indexer indexer,
+            IntakeSuperstructure intake,
+            ShooterSuperstructure shooter,
+            Tower tower) {}
 
     abstract void create(AutoFactory a, AutoCtx ctx);
 }

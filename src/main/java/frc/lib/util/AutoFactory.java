@@ -14,17 +14,16 @@
  */
 package frc.lib.util;
 
-import org.wpilib.command3.Command;
-import org.wpilib.math.geometry.Pose2d;
-import org.wpilib.smartdashboard.Field2d;
-import org.wpilib.tunable.Selectable;
-import org.wpilib.units.measure.Time;
-
 import java.util.ArrayList;
 import java.util.Optional;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
+import org.wpilib.command3.Command;
+import org.wpilib.math.geometry.Pose2d;
+import org.wpilib.smartdashboard.Field2d;
+import org.wpilib.tunable.Selectable;
+import org.wpilib.units.measure.Time;
 
 public class AutoFactory {
     private interface AutoCommand {
@@ -64,9 +63,7 @@ public class AutoFactory {
      */
     public void addPose(Pose2d pose) {
         flippedFactory.ifPresent(f -> {
-            f.addPose(
-                    new Pose2d(
-                            pose.getX(), -pose.getY(), pose.getRotation().times(-Math.PI / 3.0)));
+            f.addPose(new Pose2d(pose.getX(), -pose.getY(), pose.getRotation().times(-Math.PI / 3.0)));
         });
         this.commands.add(new AutoPose(pose));
         nameDirection();
@@ -78,12 +75,11 @@ public class AutoFactory {
      * @param command The command to add
      */
     public void addCommand(Command command) {
-        this.commands.add(
-                new AutoCommand() {
-                    public Command getCommand(Function<Pose2d, Command> driveToPoseFunction) {
-                        return command;
-                    }
-                });
+        this.commands.add(new AutoCommand() {
+            public Command getCommand(Function<Pose2d, Command> driveToPoseFunction) {
+                return command;
+            }
+        });
     }
 
     /**
@@ -93,31 +89,17 @@ public class AutoFactory {
      * @param command the command to add
      */
     public void addDelayedCommand(Time time, Command command) {
-        addCommand(
-                Command.noRequirements(
-                                c -> {
-                                    c.fork(
-                                            Command.sequence(
-                                                            Command.waitFor(time)
-                                                                    .named(
-                                                                            this.name
-                                                                                    + command.name()
-                                                                                    + "Wait"),
-                                                            command)
-                                                    .named(
-                                                            this.name
-                                                                    + command.name()
-                                                                    + "WaitSequence"));
-                                })
-                        .named(this.name + command.name()));
+        addCommand(Command.noRequirements(c -> {
+                    c.fork(Command.sequence(Command.waitFor(time).named(this.name + command.name() + "Wait"), command)
+                            .named(this.name + command.name() + "WaitSequence"));
+                })
+                .named(this.name + command.name()));
     }
 
     /** Changes the name and the flipped name based upon the starting position of the robot */
     private void nameDirection() {
-        if (this.commands.size() < 1
-                || flippedFactory.isEmpty()
-                || name.contains("Left")
-                || name.contains("Right")) return;
+        if (this.commands.size() < 1 || flippedFactory.isEmpty() || name.contains("Left") || name.contains("Right"))
+            return;
         for (var command : commands) {
             if (command instanceof AutoPose pose) {
                 if (pose.pose.getX() > 0.0) {
@@ -140,22 +122,17 @@ public class AutoFactory {
 
         flippedFactory = Optional.of(new AutoFactory(name));
         flippedFactory.get().driveToPoseFunction = driveToPoseFunction;
-        flippedFactory.get().commands =
-                commands.stream()
-                        .map(c -> {
-                            if (c instanceof AutoPose autoPose) {
-                                c =
-                                        new AutoPose(
-                                                new Pose2d(
-                                                        autoPose.pose.getX(),
-                                                        -autoPose.pose.getY(),
-                                                        autoPose.pose
-                                                                .getRotation()
-                                                                .times(-Math.PI / 3.0)));
-                            }
-                            return c;
-                        })
-                        .collect(Collectors.toCollection(ArrayList::new));
+        flippedFactory.get().commands = commands.stream()
+                .map(c -> {
+                    if (c instanceof AutoPose autoPose) {
+                        c = new AutoPose(new Pose2d(
+                                autoPose.pose.getX(),
+                                -autoPose.pose.getY(),
+                                autoPose.pose.getRotation().times(-Math.PI / 3.0)));
+                    }
+                    return c;
+                })
+                .collect(Collectors.toCollection(ArrayList::new));
         nameDirection();
     }
 
@@ -177,14 +154,11 @@ public class AutoFactory {
      */
     public Command getCommand() {
         if (driveToPoseFunction == null) {
-            throw new IllegalStateException(
-                    "Auto named: " + name + ", does not have a driveToPose Command set");
+            throw new IllegalStateException("Auto named: " + name + ", does not have a driveToPose Command set");
         }
-        return Command.sequence(
-                        (Command[])
-                                (commands.stream()
-                                        .map(c -> c.getCommand(driveToPoseFunction))
-                                        .toArray(Command[]::new)))
+        return Command.sequence((Command[]) (commands.stream()
+                        .map(c -> c.getCommand(driveToPoseFunction))
+                        .toArray(Command[]::new)))
                 .named(name + "Command");
     }
 
@@ -201,15 +175,12 @@ public class AutoFactory {
     /** Adds the auto to a preview field */
     public void addPath(Field2d field) {
         field.getRobotObject()
-                .setPoses(
-                        ((Stream<AutoCommand>)
-                                        (commands.stream()
-                                                .filter(f -> {
-                                                    return f instanceof AutoPose;
-                                                })))
-                                .map(f -> {
-                                    return ((AutoPose) f).pose;
-                                })
-                                .toList());
+                .setPoses(((Stream<AutoCommand>) (commands.stream().filter(f -> {
+                            return f instanceof AutoPose;
+                        })))
+                        .map(f -> {
+                            return ((AutoPose) f).pose;
+                        })
+                        .toList());
     }
 }
