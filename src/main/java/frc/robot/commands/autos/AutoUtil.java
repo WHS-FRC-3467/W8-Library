@@ -14,8 +14,13 @@
  */
 package frc.robot.commands.autos;
 
+import static org.wpilib.units.Units.Degrees;
+import static org.wpilib.units.Units.Meters;
+
 import frc.lib.util.AutoFactory;
+import frc.robot.commands.DriveToPose;
 import frc.robot.commands.autos.Auto.AutoCtx;
+import frc.robot.subsystems.drive.DriveConstants;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
@@ -63,8 +68,12 @@ public class AutoUtil {
 
         for (Auto auto : getAutos()) {
             String name = auto.getClass().getName();
-            AutoFactory factory = new AutoFactory(name.substring(name.lastIndexOf('.') + 1));
-            factory.driveToPoseCommand(AutoUtil::dtp);
+            AutoFactory factory = new AutoFactory(
+                    name.substring(name.lastIndexOf('.') + 1),
+                    () -> new DriveToPose(ctx.drive()),
+                    Meters.of(0.2),
+                    Degrees.of(90.0),
+                    DriveConstants.kSpeedAt12Volts);
             auto.create(factory, ctx);
             factory.addSelectable(autoSelector);
             factory.addPath(autoPreview);

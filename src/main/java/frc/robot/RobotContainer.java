@@ -20,6 +20,7 @@ import frc.lib.util.GamePieceVisualizer;
 import frc.lib.util.PowerProfiler;
 import frc.robot.commands.DriveCommands;
 import frc.robot.commands.autos.Auto.AutoCtx;
+import frc.robot.commands.autos.AutoConstants;
 import frc.robot.subsystems.drive.Drive;
 import frc.robot.subsystems.drive.DriveConstants;
 import frc.robot.subsystems.indexer.Indexer;
@@ -31,9 +32,11 @@ import frc.robot.subsystems.shooter.ShooterSuperstructureConstants;
 import frc.robot.subsystems.tower.Tower;
 import frc.robot.subsystems.tower.TowerConstants;
 import frc.robot.subsystems.vision.VisionConstants;
+import org.wpilib.command3.Command;
 import org.wpilib.command3.button.CommandXboxController;
 import org.wpilib.driverstation.GenericHID;
 import org.wpilib.driverstation.XboxController;
+import org.wpilib.math.geometry.Pose2d;
 import org.wpilib.math.geometry.Pose3d;
 import org.wpilib.math.geometry.Rotation3d;
 import org.wpilib.math.geometry.Translation3d;
@@ -53,6 +56,8 @@ public class RobotContainer {
     private final PowerProfiler powerProfiler = PowerProfiler.getInstance();
     private final Selectable<AutoFactory> select = new Selectable<>();
     private final Field2d field = new Field2d();
+    public Command autoCommand = null;
+    public Pose2d startPose = AutoConstants.TRENCH_START;
 
     // Subsystems
     public final Drive drive;
@@ -84,6 +89,8 @@ public class RobotContainer {
                 .createAutos(select, field, new AutoCtx(drive, indexer, intake, shooter, tower));
         select.onChange(a -> {
             a.addPath(field);
+            autoCommand = a.getCommand();
+            a.getStartPose().ifPresent(pose -> startPose = pose);
         });
         Tunables.publish("AutoOptions", select);
         Tunables.publish("AutoPreview", field);
