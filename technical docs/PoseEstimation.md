@@ -52,11 +52,11 @@ The off-diagonal elements of $P_k$ represent **covariance between estimation err
 
 $$
 P_{y\theta} = \mathrm{Cov}(\delta y,\delta\theta)
-= \mathbb{E}[\delta y\,\delta\theta]
-\approx \frac{1}{N}\sum_{i=1}^{N}\delta y_i\,\delta\theta_i
+= \mathbb{E}[\delta y\thinspace \delta\theta]
+\approx \frac{1}{N}\sum_{i=1}^{N}\delta y_i\thinspace \delta\theta_i
 $$
 
-Here, $\mathbb{E}$ is the expected-value operator (the probability-weighted population mean), and $\delta y$ and $\delta\theta$ are the unknown errors in estimated Y position and heading. A positive covariance indicates that these errors tend to have the same sign; a negative covariance indicates opposite signs. This off-diagonal covariance relationship is important because it indicates that degree to which errors are correlated. This will be important when we later combine measurements (specifically, these off-diagonals feed _additional_ corrections into the various independent state variables during the Kalman Gain calculation step). 
+Here, $\mathbb{E}$ is the expected-value operator (the probability-weighted population mean), and $\delta y$ and $\delta\theta$ are the unknown errors in estimated Y position and heading. A positive covariance indicates that these errors tend to have the same sign; a negative covariance indicates opposite signs. This off-diagonal covariance is mathematically important because it captures the statistical relationship between estimation errors in different state variables. In particular, these terms help the estimator account for how existing uncertainty in one state variable can propagate into another during motion. In the ideal case, reversing that motion can effectively undo the additional uncertainty resulting from this propagation, although any newly introduced process noise remains.
 
 Note that the other covariance matrices follow a similar pattern as $P$ and their explanations will be delayed until later portions of the write-up. 
 
@@ -118,7 +118,7 @@ In our SKF, the variances which are used to directly construct $P$ and indirectl
 
 We'll baseline the application of the SKF through the following numerical example. Let's assume the following:
 
-- Initial robot pose: $(2.00\ \mathrm m,\,3.00\ \mathrm m,\,0^\circ)$.
+- Initial robot pose: $(2.00\ \mathrm m, 3.00\ \mathrm m, 0^\circ)$.
 - Wheel/gyro odometry reports $0.06\ \mathrm m$ forward in $\Delta t=0.020\ \mathrm s$, with no heading change, so the predicted pose is $(2.06,3.00,0^\circ)$ and speed is $3\ \mathrm{m/s}$.
 - A two-tag camera observation at the same timestamp reports $(2.16\ \mathrm m,3.04\ \mathrm m,10^\circ)$. Average tag distance is $d=3\ \mathrm m$.
 - Slightly anisotropic, constant odometry variances are as follows:
@@ -130,9 +130,11 @@ $$
 - Isotropic vision starting coefficients are as follows: 
 
 $$
-\tilde{g_x} = 0.02\ \mathrm{m^{-1}},\\
-\tilde{g_y} = 0.02\ \mathrm{m^{-1}},\\
-\tilde{g_{\theta}} = 0.06\ \mathrm{rad/m^2}
+\begin{aligned}
+\tilde g_x &= 0.02\ \mathrm{m^{-1}},\\
+\tilde g_y &= 0.02\ \mathrm{m^{-1}},\\
+\tilde g_\theta &= 0.06\ \mathrm{rad/m^2}
+\end{aligned}
 $$
 
 - Vision observations that utilize numerous tags at a short distance are taken as more reliable than the inverse. Therefore, we'll trust high-quality measurements (and distrust low-quality measurements) more according to the following scaling rule:
@@ -169,7 +171,9 @@ With the camera's innovation $(0.10\ \mathrm m,\ 0.04\ \mathrm m,\ 10^\circ)$, t
 
 $$
 \boxed{\hat{\mathbf x}_{\mathrm{SKF}}\approx
-\begin{bmatrix}2.091357\ \mathrm m\\3.012546\ \mathrm m\\0.054597^\circ\end{bmatrix}.}
+\begin{bmatrix}2.091357\ \mathrm m\\
+3.012546\ \mathrm m\\
+0.054597^\circ\end{bmatrix}.}
 $$
 
 SKF adjusts the estimate toward vision by a fraction determined by configured variances, but it does not inherently remember how uncertainty evolved since the previous correction or how heading and position errors became correlated.
@@ -199,7 +203,8 @@ To begin, we should review the robot's motion model. The most general motion the
 To express this twist in the **$t_0$ robot frame**, we essentially need to play back all of the rotation matrices for each state variable at every given time $t \in [t_0, t_f]$ and sum the results together. This is done automatically by applying an integration matrix $V$. Let $\phi=\Delta\theta$ and:
 
 $$
-R(\theta)=\begin{bmatrix}\cos\theta&-\sin\theta\\\sin\theta&\cos\theta\end{bmatrix},
+R(\theta)=\begin{bmatrix}\cos\theta&-\sin\theta\\
+\sin\theta&\cos\theta\end{bmatrix},
 \qquad
 V(\phi)=\begin{bmatrix}
 \frac{\sin\phi}{\phi}&-\frac{1-\cos\phi}{\phi}\\
@@ -210,13 +215,18 @@ $$
 With $R(\theta)$ being the rotation matrix for a given heading $\theta$ and $V(\phi)$ being the twist integration matrix as provided by WPILib. $R(\theta_k)$ rotates the resulting displacement into field coordinates where $\theta_k$ is the robot's starting heading before the execution of the twist. 
 
 $$
-\begin{bmatrix}\Delta x_r\\\Delta y_r\end{bmatrix}=V(\phi)\begin{bmatrix}dx\\dy\end{bmatrix}=\begin{bmatrix}a\\b\end{bmatrix}
+\begin{bmatrix}\Delta x_r\\
+\Delta y_r\end{bmatrix}=V(\phi)\begin{bmatrix}dx\\
+dy\end{bmatrix}=\begin{bmatrix}a\\
+b\end{bmatrix}
 $$
 
 where $[a, b]^T$ is utilized for brevity. We can rotate this $t_0$ robot-frame displacement into field coordinates using $R(\theta_k)$ such that:
 
 $$
-\begin{bmatrix}\Delta x_f\\\Delta y_f\end{bmatrix}=R(\theta_k)\begin{bmatrix}a\\b\end{bmatrix}
+\begin{bmatrix}\Delta x_f\\
+\Delta y_f\end{bmatrix}=R(\theta_k)\begin{bmatrix}a\\
+b\end{bmatrix}
 $$
 
 then the predicted state is:
@@ -249,7 +259,9 @@ As demonstrated above, our **field-relative** displacement is $\Delta x_f=a\cos\
 
 $$
 \boxed{F=\begin{bmatrix}
-1&0&-\Delta y_f\\0&1&\Delta x_f\\0&0&1
+1&0&-\Delta y_f\\
+0&1&\Delta x_f\\
+0&0&1
 \end{bmatrix}.}
 $$
 
@@ -289,7 +301,8 @@ To clarify, the mapping matrix $G$ transforms the odometry measurement noise cov
 As mentioned above, odometry noise is initially modeled in twist coordinates.
 
 $$
-\boxed{G=\begin{bmatrix}R(\theta)V(\phi)&\mathbf0_{2\times1}\\\mathbf0_{1\times2}&1\end{bmatrix}.}
+\boxed{G=\begin{bmatrix}R(\theta)V(\phi)&\mathbf0_{2\times1}\\
+\mathbf0_{1\times2}&1\end{bmatrix}.}
 $$
 
 This matrix rotates/transforms translational noise into the field frame; heading noise is carried directly into heading. Note that this particular $G$ omits the instantaneous effect of uncertainty in the twist's $\Delta\theta$ on its integrated translation; this omission is an idealization.
@@ -322,7 +335,9 @@ $$
 The robot moves forward $0.06\ \mathrm m$ in $\Delta t=0.02\ \mathrm s$ with $\phi=0$ and $\theta=0$. Therefore $R(0)=V(0)=I$, the field displacement is $(0.06,0)$, and
 
 $$
-F=\begin{bmatrix}1&0&0\\0&1&0.06\\0&0&1\end{bmatrix},\qquad G=I.
+F=\begin{bmatrix}1&0&0\\
+0&1&0.06\\
+0&0&1\end{bmatrix},\qquad G=I.
 $$
 
 The interval noise is
@@ -339,7 +354,9 @@ First propagate the existing uncertainty:
 
 $$
 FP_0^+F^T=\begin{bmatrix}
-0.0025&0&0\\0&0.00250144&0.000024\\0&0.000024&0.0004
+0.0025&0&0\\
+0&0.00250144&0.000024\\
+0&0.000024&0.0004
 \end{bmatrix}.
 $$
 
@@ -347,7 +364,9 @@ Then add the new process noise:
 
 $$
 \boxed{P_1^-=\begin{bmatrix}
-0.0037002&0&0\\0&0.00370164&0.000024\\0&0.000024&0.0004002
+0.0037002&0&0\\
+0&0.00370164&0.000024\\
+0&0.000024&0.0004002
 \end{bmatrix}.}
 $$
 
@@ -450,7 +469,9 @@ The measurement covariance squares those standard deviations:
 
 $$
 \boxed{R_1=\begin{bmatrix}
-0.0206066025&0&0\\0&0.0206066025&0\\0&0&0.1854594225
+0.0206066025&0&0\\
+0&0.0206066025&0\\
+0&0&0.1854594225
 \end{bmatrix}.}
 $$
 
@@ -550,13 +571,19 @@ Since $KSK^T$ is positive semidefinite, $P^+\preceq P^-$: every **diagonal varia
 Our odometry prediction and vision measurement are
 
 $$
-\hat{\mathbf x}_1^-=\begin{bmatrix}2.06\\3.00\\0\end{bmatrix},\qquad
-\mathbf z_1=\begin{bmatrix}2.16\\3.04\\\pi/18\end{bmatrix},
+\hat{\mathbf x}_1^-=\begin{bmatrix}2.06\\
+3.00\\
+0\end{bmatrix},\qquad
+\mathbf z_1=\begin{bmatrix}2.16\\
+3.04\\
+\pi/18\end{bmatrix},
 $$
 
 $$
 P_1^-=\begin{bmatrix}
-0.0037002&0&0\\0&0.00370164&0.000024\\0&0.000024&0.0004002
+0.0037002&0&0\\
+0&0.00370164&0.000024\\
+0&0.000024&0.0004002
 \end{bmatrix},\qquad
 R_1=\mathrm{diag}(0.0206066025,0.0206066025,0.1854594225).
 $$
@@ -564,9 +591,13 @@ $$
 Because this is a multi-tag observation, $H=I$. The innovation and its covariance are
 
 $$
-\boxed{\mathbf r=\begin{bmatrix}0.10\\0.04\\0.174533\end{bmatrix}},\qquad
+\boxed{\mathbf r=\begin{bmatrix}0.10\\
+0.04\\
+0.174533\end{bmatrix}},\qquad
 \boxed{S=\begin{bmatrix}
-0.0243068025&0&0\\0&0.0243082425&0.000024\\0&0.000024&0.1858596225
+0.0243068025&0&0\\
+0&0.0243082425&0.000024\\
+0&0.000024&0.1858596225
 \end{bmatrix}.}
 $$
 
@@ -586,7 +617,9 @@ The full correction is
 
 $$
 K\mathbf r\approx\begin{bmatrix}
-0.015222899\\0.006110270\\0.0004151965
+0.015222899\\
+0.006110270\\
+0.0004151965
 \end{bmatrix},
 $$
 
@@ -594,7 +627,9 @@ so
 
 $$
 \boxed{\hat{\mathbf x}_1^+\approx
-\begin{bmatrix}2.075223\ \mathrm m\\3.006110\ \mathrm m\\0.00041520\ \mathrm{rad}\end{bmatrix}
+\begin{bmatrix}2.075223\ \mathrm m\\
+3.006110\ \mathrm m\\
+0.00041520\ \mathrm{rad}\end{bmatrix}
 = (2.075223\ \mathrm m,\ 3.006110\ \mathrm m,\ 0.023789^\circ).}
 $$
 
