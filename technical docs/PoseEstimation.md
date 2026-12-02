@@ -666,7 +666,7 @@ The configured three-axis gate in our reviewed code is 16.27, so $0.641<16.27$ a
 | Fused heading | $0.054597^\circ$ | $0.023789^\circ$ |
 | Y–heading error coupling | Ignored in scalar calculation | Retained via $P_{y\theta}$ and $K_{\theta y}$ |
 
-**Do not interpret this single comparison as an accuracy contest.** The true pose is unknown, and the SKF uses a different $R$ by design. If the two models are assigned exactly the same independent diagonal $P$ and $R$, their scalar and matrix fusion results coincide on those axes. The EKF's advantage is the ability to **evolve $P$, change $R$ frame by frame, and retain cross-covariances**.
+**Do not interpret this single comparison as an accuracy contest.** The true pose is unknown. If the two models are assigned exactly the same independent diagonal $P$ and $R$, their scalar and matrix fusion results coincide on those axes. The EKF's advantage is the ability to **evolve $P$, change $R$ frame by frame, and retain cross-covariances**.
 
 ## 5. Engineering Interpretation
 
