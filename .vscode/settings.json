@@ -93,7 +93,11 @@
   "editor.formatOnSave": true,
   "[java]": {
     "editor.detectIndentation": false,
-    "editor.defaultFormatter": "richardwillis.vscode-spotless-gradle"
+    "editor.formatOnSave": false,
+    "editor.defaultFormatter": "richardwillis.vscode-spotless-gradle",
+    "editor.codeActionsOnSave": {
+      "source.fixAll.spotlessGradle": "always"
+    }
   },
   "java.project.sourcePaths": [
     "src/main/java",

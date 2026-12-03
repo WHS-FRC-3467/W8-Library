@@ -16,6 +16,7 @@ package frc.robot.commands.autos;
 
 import static org.wpilib.units.Units.Degrees;
 import static org.wpilib.units.Units.Meters;
+import static org.wpilib.units.Units.RotationsPerSecond;
 
 import frc.lib.util.AutoFactory;
 import frc.robot.commands.DriveToPose;
@@ -73,7 +74,8 @@ public class AutoUtil {
                     () -> new DriveToPose(ctx.drive()),
                     Meters.of(0.2),
                     Degrees.of(90.0),
-                    DriveConstants.kSpeedAt12Volts);
+                    DriveConstants.kSpeedAt12Volts,
+                    RotationsPerSecond.of(3.0));
             auto.create(factory, ctx);
             factory.addSelectable(autoSelector);
             factory.addPath(autoPreview);

@@ -19,8 +19,9 @@ import java.util.Optional;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
-import lombok.AllArgsConstructor;
 import lombok.Getter;
+import lombok.NonNull;
+import lombok.RequiredArgsConstructor;
 import lombok.Setter;
 import org.wpilib.command3.Command;
 import org.wpilib.driverstation.Alliance;
@@ -37,13 +38,16 @@ import org.wpilib.units.measure.Distance;
 import org.wpilib.units.measure.LinearVelocity;
 import org.wpilib.units.measure.Time;
 
+@RequiredArgsConstructor()
 public class AutoFactory {
 
     private sealed interface AutoCommand {}
 
-    @AllArgsConstructor(staticName = "of")
+    @RequiredArgsConstructor()
     public non-sealed class AutoPose implements AutoCommand {
+        @NonNull
         public Pose2d pose;
+
         private final Distance linearTolerance;
         private final Angle angularTolerance;
         private final LinearVelocity maxLinearVelocity;
@@ -70,42 +74,31 @@ public class AutoFactory {
 
     private ArrayList<AutoCommand> commands = new ArrayList<>();
     private ArrayList<AutoCommand> loopCommands = null;
-    private final Supplier<DriveToPosePtr> driveToPoseFunction;
-    private String name;
     private Optional<AutoFactory> flippedFactory = Optional.empty();
-
-    @Setter
-    private Distance defaultLinearTolerance;
-
-    @Setter
-    private Angle defaultAngularTolerance;
-
-    @Setter
-    private LinearVelocity defaultMaxVelocity;
 
     @Getter
     private Optional<Pose2d> startPose = Optional.empty();
 
-    /**
-     * Creates a new autofactory
-     * @param name
-     * @param driveToPoseFunction
-     * @param defaultLinearTolerance
-     * @param defaultAngularTolerance
-     * @param defaultMaxVelocity
-     */
-    public AutoFactory(
-            String name,
-            Supplier<DriveToPosePtr> driveToPoseFunction,
-            Distance defaultLinearTolerance,
-            Angle defaultAngularTolerance,
-            LinearVelocity defaultMaxVelocity) {
-        this.name = name;
-        this.driveToPoseFunction = driveToPoseFunction;
-        this.defaultLinearTolerance = defaultLinearTolerance;
-        this.defaultAngularTolerance = defaultAngularTolerance;
-        this.defaultMaxVelocity = defaultMaxVelocity;
-    }
+    @NonNull
+    private String name;
+
+    private final Supplier<DriveToPosePtr> driveToPoseFunction;
+
+    @NonNull
+    @Setter
+    private Distance linearTolerance;
+
+    @NonNull
+    @Setter
+    private Angle angularTolerance;
+
+    @NonNull
+    @Setter
+    private LinearVelocity maxLinearVelocity;
+
+    @NonNull
+    @Setter
+    private AngularVelocity maxAngularVelocity;
 
     /**
      * Adds a new pose to the auto
@@ -142,41 +135,91 @@ public class AutoFactory {
         ;
     }
 
-    // 4 arg methods
+    // spotless:off
+/**
+ * Adds a new pose to the auto
+ * @param pose
+ * @param linearTolerance
+ * @param angularTolerance
+ * @param maxLinearVelocity
+ */
+public void addPose(Pose2d pose,Distance linearTolerance,Angle angularTolerance,LinearVelocity maxLinearVelocity) {addPose(pose, linearTolerance, angularTolerance, maxLinearVelocity, maxAngularVelocity);}
+/**
+ * Adds a new pose to the auto
+ * @param pose
+ * @param linearTolerance
+ * @param angularTolerance
+ * @param maxAngularVelocity
+ */
+public void addPose(Pose2d pose,Distance linearTolerance,Angle angularTolerance,AngularVelocity maxAngularVelocity) {addPose(pose, linearTolerance, angularTolerance, maxLinearVelocity, maxAngularVelocity);}
+/**
+ * Adds a new pose to the auto
+ * @param pose
+ * @param linearTolerance
+ * @param maxLinearVelocity
+ * @param maxAngularVelocity
+ */
+public void addPose(Pose2d pose,Distance linearTolerance,LinearVelocity maxLinearVelocity,AngularVelocity maxAngularVelocity) {addPose(pose, linearTolerance, angularTolerance, maxLinearVelocity, maxAngularVelocity);}
+/**
+ * Adds a new pose to the auto
+ * @param pose
+ * @param linearTolerance
+ * @param angularTolerance
+ */
+public void addPose(Pose2d pose,Distance linearTolerance,Angle angularTolerance) {addPose(pose, linearTolerance, angularTolerance, maxLinearVelocity, maxAngularVelocity);}
+/**
+ * Adds a new pose to the auto
+ * @param pose
+ * @param linearTolerance
+ * @param maxLinearVelocity
+ */
+public void addPose(Pose2d pose,Distance linearTolerance,LinearVelocity maxLinearVelocity) {addPose(pose, linearTolerance, angularTolerance, maxLinearVelocity, maxAngularVelocity);}
+/**
+ * Adds a new pose to the auto
+ * @param pose
+ * @param linearTolerance
+ * @param maxAngularVelocity
+ */
+public void addPose(Pose2d pose,Distance linearTolerance,AngularVelocity maxAngularVelocity) {addPose(pose, linearTolerance, angularTolerance, maxLinearVelocity, maxAngularVelocity);}
+/**
+ * 
+ * @param pose
+ * @param linearTolerance
+ */
+public void addPose(Pose2d pose,Distance linearTolerance) {addPose(pose, linearTolerance, angularTolerance, maxLinearVelocity, maxAngularVelocity);}
+/**
+ * Adds a new pose to the auto
+ * @param pose
+ * @param angularTolerance
+ * @param maxLinearVelocity
+ */
+public void addPose(Pose2d pose,Angle angularTolerance,LinearVelocity maxLinearVelocity) {addPose(pose, linearTolerance, angularTolerance, maxLinearVelocity, maxAngularVelocity);}
+/**
+ * Adds a new pose to the auto
+ * @param pose
+ * @param angularTolerance
+ * @param maxAngularVelocity
+ */
+public void addPose(Pose2d pose,Angle angularTolerance,AngularVelocity maxAngularVelocity) {addPose(pose, linearTolerance, angularTolerance, maxLinearVelocity, maxAngularVelocity);}
+/**
+ * Adds a new pose to the auto
+ * @param pose
+ * @param angularTolerance
+ */
+public void addPose(Pose2d pose,Angle angularTolerance) {addPose(pose, linearTolerance, angularTolerance, maxLinearVelocity, maxAngularVelocity);}
+/**
+ * Adds a new pose to the auto
+ * @param pose
+ * @param maxLinearVelocity
+ */
+public void addPose(Pose2d pose,LinearVelocity maxLinearVelocity) {addPose(pose, linearTolerance, angularTolerance, maxLinearVelocity, maxAngularVelocity);}
+/**
+ * Adds a new pose to the auto
+ * @param pose
+ */
+public void addPose(Pose2d pose) {addPose(pose, linearTolerance, angularTolerance, maxLinearVelocity, maxAngularVelocity);}
 
-    public void addPose(
-            Pose2d pose, Angle angularTolerance, LinearVelocity maxVelocity, AngularVelocity maxAngularVelocity) {
-        addPose(pose, defaultLinearTolerance, angularTolerance, maxVelocity);
-    }
-
-    public void addPose(Pose2d pose, Distance linearTolerance, LinearVelocity maxVelocity) {
-        addPose(pose, linearTolerance, defaultAngularTolerance, maxVelocity);
-    }
-
-    public void addPose(Pose2d pose, Distance linearTolerance, Angle angularTolerance) {
-        addPose(pose, linearTolerance, angularTolerance, defaultMaxVelocity);
-    }
-
-    // 2 arg methods
-
-    public void addPose(Pose2d pose, Distance linearTolerance) {
-        addPose(pose, linearTolerance, defaultAngularTolerance, defaultMaxVelocity);
-    }
-
-    public void addPose(Pose2d pose, Angle angularTolerance) {
-        addPose(pose, defaultLinearTolerance, angularTolerance, defaultMaxVelocity);
-    }
-
-    public void addPose(Pose2d pose, LinearVelocity maxVelocity) {
-        addPose(pose, defaultLinearTolerance, defaultAngularTolerance, maxVelocity);
-    }
-
-    // 1 arg method
-
-    public void addPose(Pose2d pose) {
-        addPose(pose, defaultLinearTolerance, defaultAngularTolerance, defaultMaxVelocity);
-    }
-
+    // spotless:on
     /**
      * Adds a new commnand to the list
      *
@@ -242,9 +285,8 @@ public class AutoFactory {
      * the Y axis
      */
     public void flip() {
-
         flippedFactory = Optional.of(new AutoFactory(
-                name, driveToPoseFunction, defaultLinearTolerance, defaultAngularTolerance, defaultMaxVelocity));
+                name, driveToPoseFunction, linearTolerance, angularTolerance, maxLinearVelocity, maxAngularVelocity));
         flippedFactory.get().commands = commands.stream()
                 .map(c -> {
                     if (c instanceof AutoPose autoPose) {
@@ -252,7 +294,8 @@ public class AutoFactory {
                                 translatePose(autoPose.pose, true),
                                 autoPose.linearTolerance,
                                 autoPose.angularTolerance,
-                                autoPose.maxVelocity);
+                                autoPose.maxLinearVelocity,
+                                autoPose.maxAngularVelocity);
                     }
                     return c;
                 })
