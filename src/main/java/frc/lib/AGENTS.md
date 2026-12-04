@@ -9,11 +9,10 @@ Read the root [AGENTS.md](../../../../../AGENTS.md) first for build commands and
 | Package | Holds | Example to copy |
 | --- | --- | --- |
 | `io/<thing>/` | IO interface + implementations | `io/beambreak/` (smallest), `io/motor/` (largest) |
-| `devices/` | Wrapper owning one IO + its logged inputs | `devices/BeamBreak.java`, `devices/DistanceSensor.java` |
-| `mechanisms/` | `Mechanism<T extends MotorIO>` and flywheel / linear / rotary families | `mechanisms/rotary/` |
+| `sensors/` | Wrapper owning one IO + its logged inputs | `sensors/BeamBreak.java`, `sensors/DistanceSensor.java` |
+| `actuators/` | `Actuator<T extends MotorIO>`, `MotorSimCalcs`, and flywheel / linear / rotary families | `actuators/rotary/` |
 | `posestimator/` | Pose estimator and swerve odometry | — |
-| `autos/`, `commands/` | `Auto` container, `SteppableCommandGroup` | — |
-| `util/` | Tunables, logging helpers, geometry, `Device` port records, `CANUpdateThread` | `util/LoggedTunableNumber.java` |
+| `util/` | Tunables, alerts, battery model, power profiler, geometry, `Device` port records, `CANUpdateThread` | `util/LoggedTunableNumber.java` |
 
 ## Adding a new kind of hardware
 
@@ -59,36 +58,39 @@ Rules:
   generates `<Thing>InputsAutoLogged`; consumers instantiate that, never the abstract class.
 - Inputs fields use WPILib unit types (`Angle`, `Distance`, `AngularVelocity`, `Current`, ...), plus
   `boolean connected` for any device that can drop off the bus. Use `null` only when "no reading" is
-  meaningful and expose it as `Optional` from the device wrapper (see `DistanceSensor.getDistance()`).
+  meaningful and expose it as `Optional` from the sensor wrapper (see `DistanceSensor.getDistance()`).
 - **Every method is `default` and a no-op** (or returns a neutral value). Do not make methods
   abstract and do not throw from defaults: replay mode constructs `new ThingIO() {}` and must run.
-- Inputs contain only what was *measured*. Commands go in through `run*` / `set*` methods.
+- Inputs contain what was *measured*, plus any configuration a consumer needs during replay (e.g.
+  `MotorIOInputs.rotorToMechanismRatio`, `numberOfMotors`). Commands go in through `run*` / `set*`
+  methods.
 - Extend `AutoCloseable` (with a `default void close() {}`) if implementations own hardware handles.
 
 ### 2. Implementations — `<Thing>IO<Hardware>.java`, `<Thing>IOSim.java`
 
-- Name by hardware: `MotorIOTalonFX`, `BeamBreakIODIO`, `BeamBreakIOLaserCAN`,
-  `DistanceSensorIOCANRange`, `AbsoluteEncoderIOCANCoder`. Simulation: `<Thing>IOSim`; a sim that
-  reuses the vendor's own sim API extends the real class: `MotorIOTalonFXSim extends MotorIOTalonFX
+- Name by hardware: `MotorIOTalonFX`, `BeamBreakIODIO`, `DistanceSensorIOCANRange`,
+  `AbsoluteEncoderIOCANCoder`, `VisionIOPhotonVision`. Simulation: `<Thing>IOSim`; a sim that reuses
+  the vendor's own sim API extends the real class: `MotorIOTalonFXSim extends MotorIOTalonFX
   implements MotorIOSim`.
 - Constructors take ports as `Device.CAN` / `Device.DIO` / `Device.PWM` records (from
   `frc.lib.util.Device`), never raw ints, plus a `String name` for alerts and logging.
-- This is the **only** place vendor classes (`com.ctre`, `au.grapplerobotics`, `org.photonvision`)
-  may appear. Nothing outside `io/` should import them.
-- Apply vendor configuration asynchronously through `CANUpdateThread`
-  (`ctreCheckErrorAndRetry` / `laserCANCheckErrorAndRetry`) so a slow or missing device never blocks
-  the robot loop. Log failures with `.exceptionally(...)`.
+- Vendor classes (`com.ctre`, `org.photonvision`) belong in IO implementations. The only exceptions
+  are small CTRE bridges in `util/` (`CANUpdateThread`, `PID.toSlotConfigs`, `CANdlePatterns`);
+  sensors, actuators, and pose estimation must not import vendor classes.
+- Apply CTRE configuration asynchronously through `CANUpdateThread.ctreCheckErrorAndRetry` so a slow
+  or missing device never blocks the robot loop. Log failures with `.exceptionally(...)`.
 - CTRE: cache `StatusSignal`s as fields, set update frequencies, call `optimizeBusUtilization`, and
   `BaseStatusSignal.refreshAll(...)` once per `updateInputs`. Reuse preconfigured control request
   objects as `final` fields instead of allocating per loop.
-- Report disconnects with a WPILib `Alert` debounced by a `Debouncer` (see `MotorIOTalonFX`).
+- Report disconnects with a WPILib `Alert` (`org.wpilib.util.Alert`) debounced by a `Debouncer`
+  (see `MotorIOTalonFX`). `AlertUtil` creates alerts with unique ids.
 - Simple sims read operator-controllable values from the dashboard via `LoggedTunableBoolean` /
-  `LoggedTunableNumber` (see `BeamBreakIOSim`). Physics sims accept their state from a mechanism
-  through setters (see `MotorIOSim.setMechanismPosition`).
+  `LoggedTunableNumber` (see `BeamBreakIOSim`). Physics sims accept their state from an actuator
+  through setters (see `MotorIOSim.setMechanismPosition` / `Velocity` / `Acceleration`).
 
-### 3. Device wrapper — `devices/<Thing>.java`
+### 3. Sensor wrapper — `sensors/<Thing>.java`
 
-A plain class (not a `SubsystemBase`) that a subsystem owns and ticks:
+A plain class (not a mechanism) that a mechanism owns and ticks:
 
 ```java
 public class Thing {
@@ -111,49 +113,63 @@ public class Thing {
 Getters read from `inputs`, never from `io` or hardware directly — otherwise replay diverges from
 the real run.
 
-## Mechanisms
+## Actuators
 
-`Mechanism<T extends MotorIO>` wraps a `MotorIO`, logs its inputs, supports tunable PID per
-`PIDSlot` (`enableTunablePID`), and optional linear-unit control (`withRadius`). Each family has:
+`Actuator<T extends MotorIO>` wraps a `MotorIO`, logs its inputs, supports tunable PID per
+`PIDSlot` (`enableTunablePID`), and optional linear-unit control (`withRadius`, then
+`runLinearPosition` / `runLinearVelocity` / `getLinearPosition`). Each family has:
 
-- `<Family>Mechanism<T>` — abstract; family-specific helpers and visualizer updates.
-- `<Family>MechanismReal` — binds `T = MotorIO`; usually just a constructor.
-- `<Family>MechanismSim` — binds `T = MotorIOSim`; owns a WPILib physics sim
+- `<Family>Actuator<T>` — abstract; family-specific helpers (`nearGoal`, characteristics records
+  such as `RotaryMechCharacteristics` / `LinearMechCharacteristics`). `RotaryActuator` also takes an
+  optional absolute encoder: `RotaryActuator<T extends MotorIO, E extends AbsoluteEncoderIO>`.
+- `<Family>ActuatorReal` — binds `T = MotorIO`; usually just a constructor.
+- `<Family>ActuatorSim` — binds `T = MotorIOSim`; owns a WPILib physics sim
   (`FlywheelSim`, `ElevatorSim`, `SingleJointedArmSim`).
-- `<Family>Visualizer` — Mechanism2d / pose output for AdvantageScope.
+- `<Family>ActuatorVisualizer` — Mechanism2d / pose output for AdvantageScope.
 
-Sim `periodic()` order matters (see `RotaryMechanismSim`):
+In `REPLAY`, robot code builds an anonymous subclass: `new FlywheelActuator<>(NAME, new MotorIO() {}) {}`.
+
+Sim constructors take the **unreduced** `DCMotor` for the whole motor group, the
+`rotorToMechanismRatio`, the number of motors, and the moment of inertia. After the first
+`periodic()` they throw `IllegalStateException` if the `MotorIO` reports a different ratio or motor
+count, so keep those in sync with the motor's config.
+
+Sim `periodic()` order matters (see `RotaryActuatorSim`):
 
 1. Feed `inputs.appliedVoltage` into the physics sim and step it by the measured `deltaTime`.
-2. Report current draw with `BatterySimCurrentAccumulator.addCurrentLoad(...)` (never set battery
-   voltage directly; `Robot` applies the total once per loop).
-3. Push mechanism-space position / velocity / acceleration into the `MotorIOSim` setters.
-4. Call `super.periodic()` last so logged inputs reflect this step.
+2. Compute supply current with `MotorSimCalcs.getSupplyCurrentAmps(...)` (times the number of
+   motors) and report it with `BatteryModel.addCurrentLoad(...)`. Never set battery voltage
+   directly; `Robot` calls `BatteryModel.setSimulatedBatteryLoadedVoltage()` once per loop.
+3. Push mechanism-space position / velocity / acceleration into the `MotorIOSim` setters (and the
+   absolute encoder sim, if any).
+4. Call `super.periodic()` last so logged inputs reflect this step, then run the consistency checks.
 
-All sim state is in **mechanism space** (after gearing). Gear ratios come from the `MotorIO`
-(`getRotorToSensorRatio()`, `getSensorToMechanismRatio()`), not from duplicated constants.
-
-Override `setEncoderPosition` in sims to reset the physics state, and `close()` to close every owned
-IO (call `super.close()`).
+All sim state is in **mechanism space** (after gearing). Override `setEncoderPosition` in sims to
+reset the physics state, and `close()` to close every owned IO (call `super.close()`).
 
 ## Utilities worth knowing before writing new ones
 
 - `LoggedTunableNumber` / `LoggedTunableBoolean` / `LoggedTunableProfiledPID` — dashboard-tunable
-  values under `Tuning/`; live only when `Constants.tuningMode` is true. React to edits with
+  values; live only when `Constants.TUNING_MODE` is true. React to edits with
   `LoggedTunableNumber.ifChanged(id, action, tunables...)`.
-- `PID` record — `P, I, D, A, V, G, S` gains passed to `MotorIO.setPID`.
+- `PID` record — `P, I, D, A, V, G, S` gains (`new PID(5.0, 0.0, 0.0).withS(5.0)`) passed to
+  `MotorIO.setPID`; `toSlotConfigs()` converts to CTRE slot configs.
 - `Device` — sealed port records; `Device.CAN` rejects IDs outside 1–63 and duplicate IDs per bus.
-- `LoggedTrigger`, `RisingEdge`, `FallingEdge` — logged / edge-detected boolean conditions.
+  `Device.ONBOARD_CAN_BUS` (`"can_s0"`) is the SystemCore native bus; there is no `"rio"` bus.
+- `BatteryModel`, `MotorSimCalcs`, `PowerProfiler` — simulated battery sag, motor current math, and
+  per-mechanism power logging.
+- `AlertUtil` — helpers for WPILib 2027 `Alert`s.
+- `RisingEdge`, `FallingEdge` — edge-detected boolean conditions.
 - `GeomUtil`, `FieldUtil`, `PointInPolygon` — geometry and alliance-flip helpers.
-- `CANUpdateThread` — async retrying vendor configuration.
+- `CANUpdateThread` — async retrying CTRE configuration.
 
 Search `util/` before adding a helper; extend an existing one when it fits.
 
 ## Library boundaries
 
 - New `frc.lib` code must not import `frc.robot`. A few legacy files read `frc.robot.Constants`
-  (tuning mode / current mode) or `FieldConstants`; don't add more. Take what you need as a
-  constructor parameter instead.
+  (tuning mode / current mode), `FieldConstants`, or `GlobalPoseEstimator`; don't add more. Take
+  what you need as a constructor parameter instead.
 - No robot-specific numbers (CAN IDs, gear ratios, field poses) in `frc.lib`; those live in the
   robot's `*Constants` / `Ports` classes.
 - Public API changes ripple to every team project that uses the library. Prefer adding an overload

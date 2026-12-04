@@ -11,25 +11,28 @@ The full, authoritative guidance is in the repository's `AGENTS.md` files. Read 
 before making changes:
 
 - [AGENTS.md](../../AGENTS.md) — architecture, build/test commands, Java style, git workflow
-- [src/main/java/frc/lib/AGENTS.md](../../src/main/java/frc/lib/AGENTS.md) — IO interfaces, devices, mechanisms, utilities
-- [src/main/java/frc/robot/AGENTS.md](../../src/main/java/frc/robot/AGENTS.md) — subsystems, `*Constants` factories, `Ports`, `RobotContainer`
-- [src/test/AGENTS.md](../../src/test/AGENTS.md) — JUnit tests with HAL simulation
+- [src/main/java/frc/lib/AGENTS.md](../../src/main/java/frc/lib/AGENTS.md) — IO interfaces, sensors, actuators, utilities
+- [src/main/java/frc/robot/AGENTS.md](../../src/main/java/frc/robot/AGENTS.md) — mechanisms, Commands v3, `*Constants` factories, `Ports`, `RobotContainer`
 
 ## Non-negotiables (summary)
 
+- This is a WPILib 2027 / Java 25 project: WPILib packages are `org.wpilib.*`, the controller is a
+  SystemCore, and commands use Commands v3 (`org.wpilib.command3`: mechanisms implement
+  `Mechanism`, commands are coroutines ending in `.named(...)`).
 - Hardware goes through the IO layer: `<Thing>IO` interface with a nested `@AutoLog` inputs class,
-  `<Thing>IO<Hardware>` / `<Thing>IOSim` implementations. Vendor classes (CTRE, Grapple,
-  PhotonVision) appear only in IO implementations.
+  `<Thing>IO<Hardware>` / `<Thing>IOSim` implementations. Vendor classes (CTRE, PhotonVision)
+  appear only in IO implementations.
 - IO interface methods are `default` **no-ops** so `new <Thing>IO() {}` works in replay mode. Do not
   make them abstract or throw from them.
 - Consumers call `io.updateInputs(inputs)` then `Logger.processInputs(name, inputs)` each loop and
   read state only from `inputs`.
-- Each subsystem's `<Name>Constants.get()` picks IO implementations for `REAL`, `SIM`, and `REPLAY`.
+- Each mechanism's `<Name>Constants.get()` picks IO implementations for `REAL`, `SIM`, and `REPLAY`.
   All port assignments live in `Ports.java` as `Device.CAN` / `DIO` / `PWM`.
 - Use WPILib unit types (`Angle`, `Distance`, `Voltage`, ...) in APIs, not bare doubles.
 - Log through AdvantageKit (`Logger.recordOutput`, `@AutoLogOutput`), not `System.out` or
   `SmartDashboard`.
-- 4-space indent, 100-column lines, Javadoc on public API, GPLv3 header on new files.
+- Formatting is Spotless + palantir-java-format (4-space indent, 120 columns); builds apply it
+  automatically. Javadoc on public API, GPLv3 header on new files.
 - Prefer readability over cleverness: descriptive names, small methods, comments that explain why.
 
 ## References
