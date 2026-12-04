@@ -141,6 +141,9 @@ tasks.withType(JavaCompile).configureEach {
     // Errorprone bug workaround
     options.errorprone.disable("UnusedVariable")
     options.errorprone.disable("Unused")
+
+    // Vision records intentionally use arrays
+    options.errorprone.disable("ArrayRecordComponent")
 }
 
 // Create version file
