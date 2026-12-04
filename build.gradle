@@ -733,6 +733,8 @@ tasks.register('patchJava', JavaCompile) {
         disableWarningsInGeneratedCode = true
         excludedPaths = '.*/(build|src/main/generated/flatbuffers/java|src/main/java/frc/robot/generated)/.*'
     }
+
+    finalizedBy 'spotlessApply'
 }
 
 
