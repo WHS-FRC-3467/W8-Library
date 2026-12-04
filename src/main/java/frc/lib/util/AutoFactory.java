@@ -14,11 +14,14 @@
  */
 package frc.lib.util;
 
+import com.google.errorprone.annotations.CheckReturnValue;
+import frc.lib.util.AutoFactory.DriveToPoseConfig.DriveToPoseConfigBuilder;
 import java.util.ArrayList;
 import java.util.Optional;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
+import lombok.Builder;
 import lombok.Getter;
 import lombok.NonNull;
 import lombok.RequiredArgsConstructor;
@@ -43,7 +46,7 @@ public class AutoFactory {
 
     private sealed interface AutoCommand {}
 
-    @RequiredArgsConstructor()
+    @RequiredArgsConstructor
     public non-sealed class AutoPose implements AutoCommand {
         @NonNull
         public Pose2d pose;
@@ -52,6 +55,15 @@ public class AutoFactory {
         private final Angle angularTolerance;
         private final LinearVelocity maxLinearVelocity;
         private final AngularVelocity maxAngularVelocity;
+
+        public AutoPose(DriveToPoseConfig config) {
+            this(
+                    config.pose(),
+                    config.linearTolerance(),
+                    config.angularTolerance(),
+                    config.maxLinearVelocity(),
+                    config.maxAngularVelocity());
+        }
 
         public Command getCommand(String name) {
 
@@ -105,121 +117,163 @@ public class AutoFactory {
      *
      * @param pose The pose supplied to the DriveToPose
      */
-    public void addPose(
+    public void registerPose(DriveToPoseConfig config) {
+
+        flippedFactory.ifPresent(f -> {
+            f.registerPose(
+                    config.toBuilder().pose(translatePose(config.pose(), true)).build());
+        });
+        if (startPose.isEmpty()) {
+            startPose = Optional.of(config.pose());
+            nameDirection();
+
+        } else if (loopCommands != null) {
+
+            this.loopCommands.add(new AutoPose(config));
+        } else {
+            this.commands.add(new AutoPose(config));
+        }
+    }
+
+    @Builder(toBuilder = true)
+    public record DriveToPoseConfig(
+            AutoFactory factory,
             Pose2d pose,
             Distance linearTolerance,
             Angle angularTolerance,
             LinearVelocity maxLinearVelocity,
             AngularVelocity maxAngularVelocity) {
-
-        flippedFactory.ifPresent(f -> {
-            f.addPose(
-                    translatePose(pose, true),
-                    linearTolerance,
-                    angularTolerance,
-                    maxLinearVelocity,
-                    maxAngularVelocity);
-        });
-        if (startPose.isEmpty()) {
-            startPose = Optional.of(pose);
-            nameDirection();
-
-        } else if (loopCommands != null) {
-
-            this.loopCommands.add(
-                    new AutoPose(pose, linearTolerance, angularTolerance, maxLinearVelocity, maxAngularVelocity));
-        } else {
-            this.commands.add(
-                    new AutoPose(pose, linearTolerance, angularTolerance, maxLinearVelocity, maxAngularVelocity));
+        public static class DriveToPoseConfigBuilder {
+            public void register() {
+                DriveToPoseConfig config = this.build();
+                config.factory().registerPose(config);
+            }
         }
-        ;
     }
 
-    // spotless:off
-/**
- * Adds a new pose to the auto
- * @param pose
- * @param linearTolerance
- * @param angularTolerance
- * @param maxLinearVelocity
- */
-public void addPose(Pose2d pose,Distance linearTolerance,Angle angularTolerance,LinearVelocity maxLinearVelocity) {addPose(pose, linearTolerance, angularTolerance, maxLinearVelocity, maxAngularVelocity);}
-/**
- * Adds a new pose to the auto
- * @param pose
- * @param linearTolerance
- * @param angularTolerance
- * @param maxAngularVelocity
- */
-public void addPose(Pose2d pose,Distance linearTolerance,Angle angularTolerance,AngularVelocity maxAngularVelocity) {addPose(pose, linearTolerance, angularTolerance, maxLinearVelocity, maxAngularVelocity);}
-/**
- * Adds a new pose to the auto
- * @param pose
- * @param linearTolerance
- * @param maxLinearVelocity
- * @param maxAngularVelocity
- */
-public void addPose(Pose2d pose,Distance linearTolerance,LinearVelocity maxLinearVelocity,AngularVelocity maxAngularVelocity) {addPose(pose, linearTolerance, angularTolerance, maxLinearVelocity, maxAngularVelocity);}
-/**
- * Adds a new pose to the auto
- * @param pose
- * @param linearTolerance
- * @param angularTolerance
- */
-public void addPose(Pose2d pose,Distance linearTolerance,Angle angularTolerance) {addPose(pose, linearTolerance, angularTolerance, maxLinearVelocity, maxAngularVelocity);}
-/**
- * Adds a new pose to the auto
- * @param pose
- * @param linearTolerance
- * @param maxLinearVelocity
- */
-public void addPose(Pose2d pose,Distance linearTolerance,LinearVelocity maxLinearVelocity) {addPose(pose, linearTolerance, angularTolerance, maxLinearVelocity, maxAngularVelocity);}
-/**
- * Adds a new pose to the auto
- * @param pose
- * @param linearTolerance
- * @param maxAngularVelocity
- */
-public void addPose(Pose2d pose,Distance linearTolerance,AngularVelocity maxAngularVelocity) {addPose(pose, linearTolerance, angularTolerance, maxLinearVelocity, maxAngularVelocity);}
-/**
- * 
- * @param pose
- * @param linearTolerance
- */
-public void addPose(Pose2d pose,Distance linearTolerance) {addPose(pose, linearTolerance, angularTolerance, maxLinearVelocity, maxAngularVelocity);}
-/**
- * Adds a new pose to the auto
- * @param pose
- * @param angularTolerance
- * @param maxLinearVelocity
- */
-public void addPose(Pose2d pose,Angle angularTolerance,LinearVelocity maxLinearVelocity) {addPose(pose, linearTolerance, angularTolerance, maxLinearVelocity, maxAngularVelocity);}
-/**
- * Adds a new pose to the auto
- * @param pose
- * @param angularTolerance
- * @param maxAngularVelocity
- */
-public void addPose(Pose2d pose,Angle angularTolerance,AngularVelocity maxAngularVelocity) {addPose(pose, linearTolerance, angularTolerance, maxLinearVelocity, maxAngularVelocity);}
-/**
- * Adds a new pose to the auto
- * @param pose
- * @param angularTolerance
- */
-public void addPose(Pose2d pose,Angle angularTolerance) {addPose(pose, linearTolerance, angularTolerance, maxLinearVelocity, maxAngularVelocity);}
-/**
- * Adds a new pose to the auto
- * @param pose
- * @param maxLinearVelocity
- */
-public void addPose(Pose2d pose,LinearVelocity maxLinearVelocity) {addPose(pose, linearTolerance, angularTolerance, maxLinearVelocity, maxAngularVelocity);}
-/**
- * Adds a new pose to the auto
- * @param pose
- */
-public void addPose(Pose2d pose) {addPose(pose, linearTolerance, angularTolerance, maxLinearVelocity, maxAngularVelocity);}
+    @CheckReturnValue
+    public DriveToPoseConfigBuilder addPose(Pose2d pose) {
+        return DriveToPoseConfig.builder()
+                .pose(pose)
+                .linearTolerance(linearTolerance)
+                .angularTolerance(angularTolerance)
+                .maxLinearVelocity(maxLinearVelocity)
+                .maxAngularVelocity(maxAngularVelocity);
+    }
 
-    // spotless:on
+    // /**
+    //  * Adds a new pose to the auto
+    //  * @param pose
+    //  * @param linearTolerance
+    //  * @param angularTolerance
+    //  * @param maxLinearVelocity
+    //  */
+    // public void addPose(
+    //         Pose2d pose, Distance linearTolerance, Angle angularTolerance, LinearVelocity maxLinearVelocity) {
+    //     addPose(pose, linearTolerance, angularTolerance, maxLinearVelocity, maxAngularVelocity);
+    // }
+    // /**
+    //  * Adds a new pose to the auto
+    //  * @param pose
+    //  * @param linearTolerance
+    //  * @param angularTolerance
+    //  * @param maxAngularVelocity
+    //  */
+    // public void addPose(
+    //         Pose2d pose, Distance linearTolerance, Angle angularTolerance, AngularVelocity maxAngularVelocity) {
+    //     addPose(pose, linearTolerance, angularTolerance, maxLinearVelocity, maxAngularVelocity);
+    // }
+    // /**
+    //  * Adds a new pose to the auto
+    //  * @param pose
+    //  * @param linearTolerance
+    //  * @param maxLinearVelocity
+    //  * @param maxAngularVelocity
+    //  */
+    // public void addPose(
+    //         Pose2d pose,
+    //         Distance linearTolerance,
+    //         LinearVelocity maxLinearVelocity,
+    //         AngularVelocity maxAngularVelocity) {
+    //     addPose(pose, linearTolerance, angularTolerance, maxLinearVelocity, maxAngularVelocity);
+    // }
+    // /**
+    //  * Adds a new pose to the auto
+    //  * @param pose
+    //  * @param linearTolerance
+    //  * @param angularTolerance
+    //  */
+    // public void addPose(Pose2d pose, Distance linearTolerance, Angle angularTolerance) {
+    //     addPose(pose, linearTolerance, angularTolerance, maxLinearVelocity, maxAngularVelocity);
+    // }
+    // /**
+    //  * Adds a new pose to the auto
+    //  * @param pose
+    //  * @param linearTolerance
+    //  * @param maxLinearVelocity
+    //  */
+    // public void addPose(Pose2d pose, Distance linearTolerance, LinearVelocity maxLinearVelocity) {
+    //     addPose(pose, linearTolerance, angularTolerance, maxLinearVelocity, maxAngularVelocity);
+    // }
+    // /**
+    //  * Adds a new pose to the auto
+    //  * @param pose
+    //  * @param linearTolerance
+    //  * @param maxAngularVelocity
+    //  */
+    // public void addPose(Pose2d pose, Distance linearTolerance, AngularVelocity maxAngularVelocity) {
+    //     addPose(pose, linearTolerance, angularTolerance, maxLinearVelocity, maxAngularVelocity);
+    // }
+    // /**
+    //  *
+    //  * @param pose
+    //  * @param linearTolerance
+    //  */
+    // public void addPose(Pose2d pose, Distance linearTolerance) {
+    //     addPose(pose, linearTolerance, angularTolerance, maxLinearVelocity, maxAngularVelocity);
+    // }
+    // /**
+    //  * Adds a new pose to the auto
+    //  * @param pose
+    //  * @param angularTolerance
+    //  * @param maxLinearVelocity
+    //  */
+    // public void addPose(Pose2d pose, Angle angularTolerance, LinearVelocity maxLinearVelocity) {
+    //     addPose(pose, linearTolerance, angularTolerance, maxLinearVelocity, maxAngularVelocity);
+    // }
+    // /**
+    //  * Adds a new pose to the auto
+    //  * @param pose
+    //  * @param angularTolerance
+    //  * @param maxAngularVelocity
+    //  */
+    // public void addPose(Pose2d pose, Angle angularTolerance, AngularVelocity maxAngularVelocity) {
+    //     addPose(pose, linearTolerance, angularTolerance, maxLinearVelocity, maxAngularVelocity);
+    // }
+    // /**
+    //  * Adds a new pose to the auto
+    //  * @param pose
+    //  * @param angularTolerance
+    //  */
+    // public void addPose(Pose2d pose, Angle angularTolerance) {
+    //     addPose(pose, linearTolerance, angularTolerance, maxLinearVelocity, maxAngularVelocity);
+    // }
+    // /**
+    //  * Adds a new pose to the auto
+    //  * @param pose
+    //  * @param maxLinearVelocity
+    //  */
+    // public void addPose(Pose2d pose, LinearVelocity maxLinearVelocity) {
+    //     addPose(pose, linearTolerance, angularTolerance, maxLinearVelocity, maxAngularVelocity);
+    // }
+    // /**
+    //  * Adds a new pose to the auto
+    //  * @param pose
+    //  */
+    // public void addPose(Pose2d pose) {
+    //     addPose(pose, linearTolerance, angularTolerance, maxLinearVelocity, maxAngularVelocity);
+    // }
+
     /**
      * Adds a new commnand to the list
      *

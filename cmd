@@ -1,1 +1,0 @@
-silent! %s/(/public void addPose(Pose2d pose,/g | silent! %s/3/Distance linearTolerance/g | silent! %s/4/Angle angularTolerance/g | silent! %s/5/LinearVelocity maxLinearVelocity/g | silent! %s/6/AngularVelocity maxAngularVelocity/g | silent! %s/)/) {addPose(pose, linearTolerance, angularTolerance, maxLinearVelocity, maxAngularVelocity);}

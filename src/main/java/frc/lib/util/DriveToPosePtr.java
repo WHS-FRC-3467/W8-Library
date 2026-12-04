@@ -23,7 +23,9 @@ import org.wpilib.units.measure.AngularVelocity;
 import org.wpilib.units.measure.Distance;
 import org.wpilib.units.measure.LinearVelocity;
 
+@FunctionalInterface
 public interface DriveToPosePtr {
+
     public Command driveToPose(
             String name,
             Supplier<Pose2d> target,

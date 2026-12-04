@@ -21,6 +21,9 @@ import frc.lib.util.PowerProfiler;
 import frc.robot.commands.DriveCommands;
 import frc.robot.commands.autos.Auto.AutoCtx;
 import frc.robot.commands.autos.AutoConstants;
+import frc.robot.commands.autos.AutoUtil;
+import frc.robot.commands.autos.B;
+import frc.robot.commands.autos.Example;
 import frc.robot.subsystems.drive.Drive;
 import frc.robot.subsystems.drive.DriveConstants;
 import frc.robot.subsystems.indexer.Indexer;
@@ -32,6 +35,7 @@ import frc.robot.subsystems.shooter.ShooterSuperstructureConstants;
 import frc.robot.subsystems.tower.Tower;
 import frc.robot.subsystems.tower.TowerConstants;
 import frc.robot.subsystems.vision.VisionConstants;
+import java.util.List;
 import org.wpilib.command3.Command;
 import org.wpilib.command3.button.CommandXboxController;
 import org.wpilib.driverstation.GenericHID;
@@ -54,7 +58,7 @@ import org.wpilib.tunable.Tunables;
 public class RobotContainer {
     private final GlobalPoseEstimator robotState = GlobalPoseEstimator.getInstance();
     private final PowerProfiler powerProfiler = PowerProfiler.getInstance();
-    private final Selectable<AutoFactory> select = new Selectable<>();
+    private final Selectable<AutoFactory> autoChooser = new Selectable<>();
     private final Field2d field = new Field2d();
     public Command autoCommand = null;
     public Pose2d startPose = AutoConstants.TRENCH_START;
@@ -84,16 +88,17 @@ public class RobotContainer {
         // Register mechanisms and generic power channels with the power profiler for logging
         //  registerMechanismsAndGenerics();
 
-        // AutoUtil.foo(select);
-        new frc.robot.commands.autos.AutoUtil()
-                .createAutos(select, field, new AutoCtx(drive, indexer, intake, shooter, tower));
-        select.onChange(a -> {
+        AutoUtil.createAutos(
+                List.of(new B(), new Example()),
+                autoChooser,
+                field,
+                new AutoCtx(drive, indexer, intake, shooter, tower));
+        Tunables.publish("AutoOptions", autoChooser);
+        autoChooser.onChange(a -> {
             a.addPath(field);
             autoCommand = a.getCommand();
             a.getStartPose().ifPresent(pose -> startPose = pose);
         });
-        Tunables.publish("AutoOptions", select);
-        Tunables.publish("AutoPreview", field);
 
         GamePieceVisualizer algae =
                 new GamePieceVisualizer("Algae", new Pose3d(new Translation3d(3, 3, 1), new Rotation3d(0, 0, 0)));

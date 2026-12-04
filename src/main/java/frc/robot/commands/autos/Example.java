@@ -20,14 +20,15 @@ import org.wpilib.math.geometry.Rotation2d;
 import org.wpilib.math.geometry.Translation2d;
 
 public class Example implements Auto {
+
     private static final Pose2d TRENCH_START = new Pose2d(-3.8, 3.4, Rotation2d.ZERO);
     private static final Translation2d MID_PASS = new Translation2d(0.5, 3.3);
 
     public void create(AutoFactory a, AutoCtx ctx) {
-        a.addPose(TRENCH_START);
+        a.addPose(TRENCH_START).register();
         // example if we had working subsystems
         // a.addDelayedCommand(Seconds.of(1.0), ctx.intake().extend());
-        a.addPose(new Pose2d(MID_PASS, Rotation2d.CCW_90DEG));
+        a.addPose(new Pose2d(MID_PASS, Rotation2d.CCW_90DEG)).register();
         a.flip();
     }
 }

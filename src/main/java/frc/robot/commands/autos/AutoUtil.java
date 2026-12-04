@@ -22,8 +22,6 @@ import frc.lib.util.AutoFactory;
 import frc.robot.commands.DriveToPose;
 import frc.robot.commands.autos.Auto.AutoCtx;
 import frc.robot.subsystems.drive.DriveConstants;
-import java.io.File;
-import java.util.ArrayList;
 import java.util.List;
 import org.wpilib.command3.Command;
 import org.wpilib.math.geometry.Pose2d;
@@ -32,42 +30,14 @@ import org.wpilib.tunable.Selectable;
 
 public class AutoUtil {
 
-    private static ArrayList<Auto> getAutos() {
-
-        ClassLoader classLoader = Thread.currentThread().getContextClassLoader();
-        String pack = "frc/robot/commands/autos";
-        File file;
-        ArrayList<Auto> autos = new ArrayList<>();
-        try {
-            file = new File(classLoader.getResources(pack).nextElement().getFile());
-        } catch (Exception e) {
-            System.err.println(e);
-            return autos;
-        }
-        for (var autoFile : file.listFiles()) {
-            if (!autoFile.getName().endsWith(".class")) continue;
-
-            try {
-                Class<?> autoClass = Class.forName("frc.robot.commands.autos."
-                        + autoFile.getName().substring(0, autoFile.getName().length() - 6));
-
-                if (List.of(autoClass.getInterfaces()).contains(Auto.class)) {
-                    autos.add((Auto) autoClass.getConstructor().newInstance());
-                }
-            } catch (Exception e) {
-                System.err.println(e);
-            }
-        }
-        return autos;
-    }
-
     public static Command dtp(Pose2d p) {
         return Command.noRequirements(a -> {}).named("dtp");
     }
 
-    public void createAutos(Selectable<AutoFactory> autoSelector, Field2d autoPreview, AutoCtx ctx) {
+    public static void createAutos(
+            List<Auto> autos, Selectable<AutoFactory> autoSelector, Field2d autoPreview, AutoCtx ctx) {
 
-        for (Auto auto : getAutos()) {
+        for (Auto auto : autos) {
             String name = auto.getClass().getName();
             AutoFactory factory = new AutoFactory(
                     name.substring(name.lastIndexOf('.') + 1),
