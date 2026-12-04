@@ -357,7 +357,7 @@ public class PowerProfiler {
      * reportElectricalUsage}.
      */
     private void rollUpSubsystemTotals(String key, double currentAmps, double powerWatts, double energyJoules) {
-        String[] parts = key.split("/");
+        String[] parts = key.split("/", 0);
         if (parts.length < 2) return;
 
         String prefix = "";
