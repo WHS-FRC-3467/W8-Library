@@ -59,7 +59,7 @@ public class RobotContainer {
     private final GlobalPoseEstimator robotState = GlobalPoseEstimator.getInstance();
     private final PowerProfiler powerProfiler = PowerProfiler.getInstance();
     private final Selectable<AutoFactory> autoChooser = new Selectable<>();
-    private final Field2d field = new Field2d();
+    private final Field2d autoPreview = new Field2d();
     public Command autoCommand = null;
     public Pose2d startPose = AutoConstants.TRENCH_START;
 
@@ -91,11 +91,12 @@ public class RobotContainer {
         AutoUtil.createAutos(
                 List.of(new B(), new Example()),
                 autoChooser,
-                field,
+                autoPreview,
                 new AutoCtx(drive, indexer, intake, shooter, tower));
         Tunables.publish("AutoOptions", autoChooser);
+        Tunables.publish("AutoPreview", autoPreview);
         autoChooser.onChange(a -> {
-            a.addPath(field);
+            a.addPath(autoPreview);
             autoCommand = a.getCommand();
             a.getStartPose().ifPresent(pose -> startPose = pose);
         });

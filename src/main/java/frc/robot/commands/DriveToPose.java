@@ -19,23 +19,16 @@ import static org.wpilib.units.Units.MetersPerSecond;
 import static org.wpilib.units.Units.Radians;
 import static org.wpilib.units.Units.RadiansPerSecond;
 
-import frc.lib.util.DriveToPosePtr;
+import frc.lib.util.DriveToPoseBase;
 import frc.lib.util.LoggedTunableProfiledPID;
 import frc.robot.GlobalPoseEstimator;
 import frc.robot.subsystems.drive.Drive;
-import java.util.Optional;
-import java.util.function.Supplier;
 import org.wpilib.command3.Command;
-import org.wpilib.math.geometry.Pose2d;
 import org.wpilib.math.geometry.Rotation2d;
 import org.wpilib.math.geometry.Translation2d;
 import org.wpilib.math.kinematics.ChassisVelocities;
-import org.wpilib.units.measure.Angle;
-import org.wpilib.units.measure.AngularVelocity;
-import org.wpilib.units.measure.Distance;
-import org.wpilib.units.measure.LinearVelocity;
 
-public class DriveToPose implements DriveToPosePtr {
+public class DriveToPose implements DriveToPoseBase {
 
     private static final LoggedTunableProfiledPID linearController =
             new LoggedTunableProfiledPID("DriveToPose/LinearController", 14.0, 0.0, 0.0, 4.0, 7.0);
@@ -48,37 +41,14 @@ public class DriveToPose implements DriveToPosePtr {
         this.drive = drive;
     }
 
-    public Command driveToPose(
-            String name,
-            Supplier<Pose2d> target,
-            Distance linearTolerance,
-            Angle angularTolerance,
-            LinearVelocity maxLinearVelocity,
-            AngularVelocity maxAngularVelocity) {
-        return driveToPose(
-                name,
-                target,
-                Optional.of(linearTolerance),
-                Optional.of(angularTolerance),
-                Optional.of(maxLinearVelocity),
-                Optional.of(maxAngularVelocity));
-    }
-
-    public Command driveToPose(
-            String name,
-            Supplier<Pose2d> target,
-            Optional<Distance> linearTolerance,
-            Optional<Angle> angularTolerance,
-            Optional<LinearVelocity> maxLinearVelocityIn,
-            Optional<AngularVelocity> maxAngularVelocityIn) {
+    @Override
+    public Command driveToPose(DriveToPoseConfig config) {
 
         GlobalPoseEstimator poseEstimator = GlobalPoseEstimator.getInstance();
         angularController.enableContinuousInput(-Math.PI, Math.PI);
 
-        double maxLinearVelocity =
-                maxLinearVelocityIn.map(speed -> speed.in(MetersPerSecond)).orElse(1.0);
-        double maxAngularVelocity =
-                maxAngularVelocityIn.map(speed -> speed.in(RadiansPerSecond)).orElse(1.0);
+        double maxLinearVelocity = config.maxLinearVelocity.in(MetersPerSecond);
+        double maxAngularVelocity = config.maxAngularVelocity.in(RadiansPerSecond);
 
         return Command.requiring(drive)
                 .executing(c -> {
@@ -91,14 +61,12 @@ public class DriveToPose implements DriveToPosePtr {
 
                     boolean withinAngularTolerance = false;
 
-                    boolean bothTolerancesSupplied = angularTolerance.isPresent() && linearTolerance.isPresent();
-
                     do {
 
                         linearController.updatePID();
                         angularController.updatePID();
 
-                        Translation2d translationToTarget = target.get()
+                        Translation2d translationToTarget = config.target
                                 .getTranslation()
                                 .minus(poseEstimator.getEstimatedPose().getTranslation());
                         Rotation2d directionToTarget =
@@ -108,7 +76,7 @@ public class DriveToPose implements DriveToPosePtr {
                         linearOutput = maxLinearVelocity;
                         double angularOutput = angularController.calculate(
                                 poseEstimator.getEstimatedPose().getRotation().getRadians(),
-                                target.get().getRotation().getRadians());
+                                config.target.getRotation().getRadians());
 
                         angularOutput = Math.clamp(angularOutput, -maxAngularVelocity, maxAngularVelocity);
 
@@ -121,24 +89,15 @@ public class DriveToPose implements DriveToPosePtr {
                         drive.runVelocity(fieldRelativeSpeed.toRobotRelative(
                                 poseEstimator.getEstimatedPose().getRotation()));
 
-                        withinDistanceTolerance = linearTolerance
-                                .map(tolerance -> Math.abs(linearController.getPositionError()) < tolerance.in(Meters))
-                                .orElse(false);
+                        withinDistanceTolerance =
+                                Math.abs(linearController.getPositionError()) < config.linearTolerance.in(Meters);
 
-                        withinAngularTolerance = angularTolerance
-                                .map(tolerance ->
-                                        Math.abs(angularController.getPositionError()) < tolerance.in(Radians))
-                                .orElse(false);
+                        withinAngularTolerance =
+                                Math.abs(angularController.getPositionError()) < config.angularTolerance.in(Radians);
 
-                        bothTolerancesSupplied = angularTolerance.isPresent() && linearTolerance.isPresent();
                         c.yield();
-                    } while (!(bothTolerancesSupplied
-                            ? (withinDistanceTolerance && withinAngularTolerance)
-                            : (withinDistanceTolerance || withinAngularTolerance)));
+                    } while (!(withinDistanceTolerance && withinAngularTolerance));
                 })
-                .whenExited(() -> {
-                    //  drive.runVelocity(new ChassisVelocities());
-                })
-                .named("DriveToPose" + name);
+                .named("DriveToPose");
     }
 }

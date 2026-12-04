@@ -14,18 +14,16 @@
  */
 package frc.lib.util;
 
-import com.google.errorprone.annotations.CheckReturnValue;
-import frc.lib.util.AutoFactory.DriveToPoseConfig.DriveToPoseConfigBuilder;
+import frc.lib.util.DriveToPoseBase.DriveToPoseConfig;
 import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
+import java.util.function.Consumer;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
-import lombok.Builder;
-import lombok.Getter;
 import lombok.NonNull;
 import lombok.RequiredArgsConstructor;
-import lombok.Setter;
 import org.wpilib.command3.Command;
 import org.wpilib.driverstation.Alliance;
 import org.wpilib.driverstation.MatchState;
@@ -35,50 +33,26 @@ import org.wpilib.math.geometry.Rotation2d;
 import org.wpilib.math.geometry.Translation2d;
 import org.wpilib.smartdashboard.Field2d;
 import org.wpilib.tunable.Selectable;
-import org.wpilib.units.measure.Angle;
-import org.wpilib.units.measure.AngularVelocity;
-import org.wpilib.units.measure.Distance;
-import org.wpilib.units.measure.LinearVelocity;
 import org.wpilib.units.measure.Time;
 
-@RequiredArgsConstructor()
+@RequiredArgsConstructor
 public class AutoFactory {
 
-    private sealed interface AutoCommand {}
+    private sealed interface AutoCommand permits AutoPose, DirectCommand {}
 
-    @RequiredArgsConstructor
-    public non-sealed class AutoPose implements AutoCommand {
-        @NonNull
-        public Pose2d pose;
+    private non-sealed class AutoPose implements AutoCommand {
+        DriveToPoseConfig config;
 
-        private final Distance linearTolerance;
-        private final Angle angularTolerance;
-        private final LinearVelocity maxLinearVelocity;
-        private final AngularVelocity maxAngularVelocity;
+        AutoPose(DriveToPoseConfig config) {
 
-        public AutoPose(DriveToPoseConfig config) {
-            this(
-                    config.pose(),
-                    config.linearTolerance(),
-                    config.angularTolerance(),
-                    config.maxLinearVelocity(),
-                    config.maxAngularVelocity());
+            this.config = new DriveToPoseConfig(config);
         }
 
-        public Command getCommand(String name) {
+        Command getCommand() {
+            var newConfig = new DriveToPoseConfig(config);
+            newConfig.target = flipAllianceWise(newConfig.target);
 
-            int flipAllience = MatchState.getAlliance().map(a -> a.ordinal()).orElse(0);
-            //            this.pose = new Pose2d(this.pose.getX() * -flipAllience, this.pose.getY(),
-            // this.pose.getRotation());
-            return driveToPoseFunction
-                    .get()
-                    .driveToPose(
-                            name,
-                            () -> this.pose,
-                            Optional.of(linearTolerance),
-                            Optional.of(angularTolerance),
-                            Optional.of(maxLinearVelocity),
-                            Optional.of(maxAngularVelocity));
+            return driveToPoseFunction.get().driveToPose(config);
         }
     }
 
@@ -88,192 +62,65 @@ public class AutoFactory {
     private ArrayList<AutoCommand> loopCommands = null;
     private Optional<AutoFactory> flippedFactory = Optional.empty();
 
-    @Getter
     private Optional<Pose2d> startPose = Optional.empty();
 
     @NonNull
     private String name;
 
-    private final Supplier<DriveToPosePtr> driveToPoseFunction;
+    private final Supplier<DriveToPoseBase> driveToPoseFunction;
 
     @NonNull
-    @Setter
-    private Distance linearTolerance;
-
-    @NonNull
-    @Setter
-    private Angle angularTolerance;
-
-    @NonNull
-    @Setter
-    private LinearVelocity maxLinearVelocity;
-
-    @NonNull
-    @Setter
-    private AngularVelocity maxAngularVelocity;
+    public DriveToPoseConfig driveToPoseConfig;
 
     /**
      * Adds a new pose to the auto
      *
      * @param pose The pose supplied to the DriveToPose
+     * @param config the config for the DriveToPose
      */
-    public void registerPose(DriveToPoseConfig config) {
+    public void addPose(Pose2d pose, DriveToPoseConfig config) {
+        if (startPose.isEmpty()) {
+            startPose = Optional.of(pose);
+            nameDirection();
+            return;
+        }
 
         flippedFactory.ifPresent(f -> {
-            f.registerPose(
-                    config.toBuilder().pose(translatePose(config.pose(), true)).build());
+            f.addPose(flipDirectionWise(pose), config);
         });
-        if (startPose.isEmpty()) {
-            startPose = Optional.of(config.pose());
-            nameDirection();
+        config.target = pose;
 
-        } else if (loopCommands != null) {
+        if (loopCommands != null) {
 
             this.loopCommands.add(new AutoPose(config));
         } else {
             this.commands.add(new AutoPose(config));
         }
     }
+    /**
+     * Adds a new pose to the auto along with a lambda which modifys the config relative to this point
+     * @param pose
+     * @param config
+     */
+    public void addPose(Pose2d pose, Consumer<DriveToPoseConfig> config) {
+        DriveToPoseConfig defaultConfig = this.driveToPoseConfig;
+        config.accept(defaultConfig);
 
-    @Builder(toBuilder = true)
-    public record DriveToPoseConfig(
-            AutoFactory factory,
-            Pose2d pose,
-            Distance linearTolerance,
-            Angle angularTolerance,
-            LinearVelocity maxLinearVelocity,
-            AngularVelocity maxAngularVelocity) {
-        public static class DriveToPoseConfigBuilder {
-            public void register() {
-                DriveToPoseConfig config = this.build();
-                config.factory().registerPose(config);
-            }
-        }
+        defaultConfig.target = pose;
+
+        addPose(pose, defaultConfig);
     }
 
-    @CheckReturnValue
-    public DriveToPoseConfigBuilder addPose(Pose2d pose) {
-        return DriveToPoseConfig.builder()
-                .pose(pose)
-                .linearTolerance(linearTolerance)
-                .angularTolerance(angularTolerance)
-                .maxLinearVelocity(maxLinearVelocity)
-                .maxAngularVelocity(maxAngularVelocity);
+    public void addPose(Pose2d pose) {
+        addPose(pose, driveToPoseConfig);
     }
-
-    // /**
-    //  * Adds a new pose to the auto
-    //  * @param pose
-    //  * @param linearTolerance
-    //  * @param angularTolerance
-    //  * @param maxLinearVelocity
-    //  */
-    // public void addPose(
-    //         Pose2d pose, Distance linearTolerance, Angle angularTolerance, LinearVelocity maxLinearVelocity) {
-    //     addPose(pose, linearTolerance, angularTolerance, maxLinearVelocity, maxAngularVelocity);
-    // }
-    // /**
-    //  * Adds a new pose to the auto
-    //  * @param pose
-    //  * @param linearTolerance
-    //  * @param angularTolerance
-    //  * @param maxAngularVelocity
-    //  */
-    // public void addPose(
-    //         Pose2d pose, Distance linearTolerance, Angle angularTolerance, AngularVelocity maxAngularVelocity) {
-    //     addPose(pose, linearTolerance, angularTolerance, maxLinearVelocity, maxAngularVelocity);
-    // }
-    // /**
-    //  * Adds a new pose to the auto
-    //  * @param pose
-    //  * @param linearTolerance
-    //  * @param maxLinearVelocity
-    //  * @param maxAngularVelocity
-    //  */
-    // public void addPose(
-    //         Pose2d pose,
-    //         Distance linearTolerance,
-    //         LinearVelocity maxLinearVelocity,
-    //         AngularVelocity maxAngularVelocity) {
-    //     addPose(pose, linearTolerance, angularTolerance, maxLinearVelocity, maxAngularVelocity);
-    // }
-    // /**
-    //  * Adds a new pose to the auto
-    //  * @param pose
-    //  * @param linearTolerance
-    //  * @param angularTolerance
-    //  */
-    // public void addPose(Pose2d pose, Distance linearTolerance, Angle angularTolerance) {
-    //     addPose(pose, linearTolerance, angularTolerance, maxLinearVelocity, maxAngularVelocity);
-    // }
-    // /**
-    //  * Adds a new pose to the auto
-    //  * @param pose
-    //  * @param linearTolerance
-    //  * @param maxLinearVelocity
-    //  */
-    // public void addPose(Pose2d pose, Distance linearTolerance, LinearVelocity maxLinearVelocity) {
-    //     addPose(pose, linearTolerance, angularTolerance, maxLinearVelocity, maxAngularVelocity);
-    // }
-    // /**
-    //  * Adds a new pose to the auto
-    //  * @param pose
-    //  * @param linearTolerance
-    //  * @param maxAngularVelocity
-    //  */
-    // public void addPose(Pose2d pose, Distance linearTolerance, AngularVelocity maxAngularVelocity) {
-    //     addPose(pose, linearTolerance, angularTolerance, maxLinearVelocity, maxAngularVelocity);
-    // }
-    // /**
-    //  *
-    //  * @param pose
-    //  * @param linearTolerance
-    //  */
-    // public void addPose(Pose2d pose, Distance linearTolerance) {
-    //     addPose(pose, linearTolerance, angularTolerance, maxLinearVelocity, maxAngularVelocity);
-    // }
-    // /**
-    //  * Adds a new pose to the auto
-    //  * @param pose
-    //  * @param angularTolerance
-    //  * @param maxLinearVelocity
-    //  */
-    // public void addPose(Pose2d pose, Angle angularTolerance, LinearVelocity maxLinearVelocity) {
-    //     addPose(pose, linearTolerance, angularTolerance, maxLinearVelocity, maxAngularVelocity);
-    // }
-    // /**
-    //  * Adds a new pose to the auto
-    //  * @param pose
-    //  * @param angularTolerance
-    //  * @param maxAngularVelocity
-    //  */
-    // public void addPose(Pose2d pose, Angle angularTolerance, AngularVelocity maxAngularVelocity) {
-    //     addPose(pose, linearTolerance, angularTolerance, maxLinearVelocity, maxAngularVelocity);
-    // }
-    // /**
-    //  * Adds a new pose to the auto
-    //  * @param pose
-    //  * @param angularTolerance
-    //  */
-    // public void addPose(Pose2d pose, Angle angularTolerance) {
-    //     addPose(pose, linearTolerance, angularTolerance, maxLinearVelocity, maxAngularVelocity);
-    // }
-    // /**
-    //  * Adds a new pose to the auto
-    //  * @param pose
-    //  * @param maxLinearVelocity
-    //  */
-    // public void addPose(Pose2d pose, LinearVelocity maxLinearVelocity) {
-    //     addPose(pose, linearTolerance, angularTolerance, maxLinearVelocity, maxAngularVelocity);
-    // }
-    // /**
-    //  * Adds a new pose to the auto
-    //  * @param pose
-    //  */
-    // public void addPose(Pose2d pose) {
-    //     addPose(pose, linearTolerance, angularTolerance, maxLinearVelocity, maxAngularVelocity);
-    // }
-
+    /**
+     * Gets the start pose of the robot, given by the first pose supplied by the auto
+     * @return
+     */
+    public Optional<Pose2d> getStartPose() {
+        return startPose.map(pose -> flipAllianceWise(pose));
+    }
     /**
      * Adds a new commnand to the list
      *
@@ -297,7 +144,7 @@ public class AutoFactory {
                 })
                 .named(this.name + command.name()));
     }
-
+    /** Begins looping all commands after this */
     public void beginLoop() {
         loopCommands = new ArrayList<>();
         this.flippedFactory.ifPresent(f -> f.loopCommands = new ArrayList<>());
@@ -314,24 +161,28 @@ public class AutoFactory {
             flippedFactory.get().name += "Left";
         }
     }
-
     /**
-     * Translates a pose relative to the alliance station
-     * @param pose Input pose
-     * @param flip Wether or not the pose is flipped left or right
-     * @return Output pose
+     * Flips the robot relative to the current alliance, should be called only when the dashboard value is selected
+     * @param pose
+     * @return
      */
-    public Pose2d translatePose(Pose2d pose, boolean flip) {
-
-        Rotation2d rotate = MatchState.getAlliance()
-                .map(s -> s == Alliance.BLUE ? Rotation2d.k180deg : Rotation2d.ZERO)
-                .orElse(Rotation2d.ZERO);
-
+    private Pose2d flipAllianceWise(Pose2d pose) {
+        return pose.rotateAround(
+                Translation2d.ZERO,
+                MatchState.getAlliance()
+                        .map(alliance -> alliance == Alliance.BLUE ? Rotation2d.k180deg : Rotation2d.ZERO)
+                        .orElse(Rotation2d.ZERO));
+    }
+    /**
+     * Flips the robot pose along the x axis
+     * @param pose
+     * @return
+     */
+    private Pose2d flipDirectionWise(Pose2d pose) {
         return new Pose2d(
-                        pose.getX(),
-                        (flip ? -1 : 1) * pose.getY(),
-                        flip ? pose.getRotation().plus(pose.getRotation().times(-2.0)) : pose.getRotation())
-                .rotateAround(Translation2d.ZERO, rotate);
+                pose.getX(),
+                -pose.getY(),
+                pose.getRotation().plus(pose.getRotation().times(-2.0)));
     }
 
     /**
@@ -339,17 +190,12 @@ public class AutoFactory {
      * the Y axis
      */
     public void flip() {
-        flippedFactory = Optional.of(new AutoFactory(
-                name, driveToPoseFunction, linearTolerance, angularTolerance, maxLinearVelocity, maxAngularVelocity));
+        flippedFactory = Optional.of(new AutoFactory(name, driveToPoseFunction, driveToPoseConfig));
         flippedFactory.get().commands = commands.stream()
                 .map(c -> {
                     if (c instanceof AutoPose autoPose) {
-                        c = new AutoPose(
-                                translatePose(autoPose.pose, true),
-                                autoPose.linearTolerance,
-                                autoPose.angularTolerance,
-                                autoPose.maxLinearVelocity,
-                                autoPose.maxAngularVelocity);
+                        autoPose.config.target = flipDirectionWise(autoPose.config.target);
+                        c = new AutoPose(autoPose.config);
                     }
                     return c;
                 })
@@ -375,16 +221,20 @@ public class AutoFactory {
         }
         return getCommand(commands);
     }
-
-    private Command getCommand(ArrayList<AutoCommand> commands) {
-        return Command.sequence((Command[]) (commands.stream()
+    /**
+     * Translates a list of AutoCommands into a singular Command sequence
+     * @param commands
+     * @return
+     */
+    private Command getCommand(List<AutoCommand> commands) {
+        return Command.sequence(commands.stream()
                         .map(c -> {
                             return switch (c) {
                                 case DirectCommand(Command cmd) -> cmd;
-                                case AutoPose pose -> pose.getCommand(name);
+                                case AutoPose pose -> pose.getCommand();
                             };
                         })
-                        .toArray(Command[]::new)))
+                        .toArray(Command[]::new))
                 .named(name + "Command");
     }
 
@@ -400,19 +250,16 @@ public class AutoFactory {
 
     /** Adds the auto to a preview field */
     public void addPath(Field2d field) {
+        var list = new ArrayList<>(
+                Stream.concat(commands.stream(), loopCommands == null ? Stream.empty() : loopCommands.stream())
+                        .filter(f -> f instanceof AutoPose)
+                        .map(f -> {
+                            Pose2d pose = ((AutoPose) f).config.target;
+                            return flipAllianceWise(pose);
+                        })
+                        .toList());
 
-        var list = new ArrayList<>((((Stream<AutoCommand>)
-                        (Stream.concat(commands.stream(), loopCommands == null ? Stream.empty() : loopCommands.stream())
-                                .filter(f -> {
-                                    return f instanceof AutoPose;
-                                })))
-                .map(f -> {
-                    Pose2d pose = ((AutoPose) f).pose;
-                    return translatePose(pose, false);
-                })
-                .toList()));
-
-        list.addFirst(startPose.orElse(new Pose2d()));
+        list.addFirst(startPose.map(pose -> flipAllianceWise(pose)).orElse(new Pose2d()));
         field.getRobotObject().setPoses(list);
     }
 }

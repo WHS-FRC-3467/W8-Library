@@ -24,25 +24,24 @@ public class B implements Auto {
 
     public static final Pose2d SHOOT = new Pose2d(-5.0, 1.0, new Rotation2d(Radians.of(-0.68187)));
 
+    @Override
     public void create(AutoFactory a, AutoCtx ctx) {
         a.flip();
 
-        a.addPose(AutoConstants.TRENCH_START).register();
+        a.addPose(AutoConstants.TRENCH_START);
         a.beginLoop();
-        a.addPose(AutoConstants.TRENCH_END).register();
+        a.addPose(AutoConstants.TRENCH_END);
 
         //  a.addCommand(ctx.intake().intake());
-        a.addPose(new Pose2d(-0.5, 2.6, new Rotation2d(Radians.of(1.1938875659029065))))
-                .register();
+        a.addPose(new Pose2d(-0.5, 2.6, new Rotation2d(Radians.of(1.1938875659029065))));
 
-        a.addPose(new Pose2d(-0.45, 2.0, new Rotation2d(Radians.of(1.5430540465803682))))
-                .register();
-        a.addPose(new Pose2d(-1.0, 0.5, AutoConstants.DEG_0)).register();
-        a.addPose(AutoConstants.BUMP_START).register();
+        a.addPose(new Pose2d(-0.45, 2.0, new Rotation2d(Radians.of(1.5430540465803682))));
+        a.addPose(new Pose2d(-1.0, 0.5, AutoConstants.DEG_0));
+        a.addPose(AutoConstants.BUMP_START);
         //   a.addCommand(ctx.intake().retractIntake());
-        a.addPose(AutoConstants.BUMP_END).register();
-        a.addPose(AutoConstants.SHOOT).register();
-        a.addPose(AutoConstants.TRENCH_START).register();
+        a.addPose(AutoConstants.BUMP_END);
+        a.addPose(AutoConstants.SHOOT);
+        a.addPose(AutoConstants.TRENCH_START);
         // insert very cool shoot command here because
         // i will not be porting basically the entire robot code in perry to commands v3
     }
