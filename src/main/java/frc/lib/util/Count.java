@@ -1,9 +1,8 @@
 package frc.lib.util;
 
-import edu.wpi.first.wpilibj.Timer;
-
 import java.util.ArrayDeque;
 import java.util.function.BooleanSupplier;
+import org.wpilib.system.Timer;
 
 /**
  * Counts the number of times a boolean supplier becomes true (rising edge) within a sliding time
@@ -58,7 +57,9 @@ public class Count {
     }
 
     /**
-     * @return The number of rising-edge events in the last timeWindow seconds
+     * Counts the rising-edge events in the last timeWindow seconds.
+     *
+     * @return the number of rising-edge events in the window
      */
     public int get() {
         update();
@@ -66,40 +67,50 @@ public class Count {
     }
 
     /**
-     * @return If the number of rising-edge events in the last timeWindow seconds is greater than
-     *     {@code n}
+     * Creates a condition on the number of rising-edge events in the last timeWindow seconds.
+     *
+     * @param n the count to compare against
+     * @return a supplier that is true if the count is greater than {@code n}
      */
     public BooleanSupplier greaterThan(int n) {
         return () -> get() > n;
     }
 
     /**
-     * @return If the number of rising-edge events in the last timeWindow seconds is less than
-     *     {@code n}
+     * Creates a condition on the number of rising-edge events in the last timeWindow seconds.
+     *
+     * @param n the count to compare against
+     * @return a supplier that is true if the count is less than {@code n}
      */
     public BooleanSupplier lessThan(int n) {
         return () -> get() < n;
     }
 
     /**
-     * @return If the number of rising-edge events in the last timeWindow seconds is greater than or
-     *     equal to {@code n}
+     * Creates a condition on the number of rising-edge events in the last timeWindow seconds.
+     *
+     * @param n the count to compare against
+     * @return a supplier that is true if the count is greater than or equal to {@code n}
      */
     public BooleanSupplier greaterThanEquals(int n) {
         return () -> get() >= n;
     }
 
     /**
-     * @return If the number of rising-edge events in the last timeWindow seconds is less than or
-     *     equal to {@code n}
+     * Creates a condition on the number of rising-edge events in the last timeWindow seconds.
+     *
+     * @param n the count to compare against
+     * @return a supplier that is true if the count is less than or equal to {@code n}
      */
     public BooleanSupplier lessThanEquals(int n) {
         return () -> get() <= n;
     }
 
     /**
-     * @return If the number of rising-edge events in the last timeWindow seconds is equal to {@code
-     *     n}
+     * Creates a condition on the number of rising-edge events in the last timeWindow seconds.
+     *
+     * @param n the count to compare against
+     * @return a supplier that is true if the count is equal to {@code n}
      */
     public BooleanSupplier is(int n) {
         return () -> get() == n;
