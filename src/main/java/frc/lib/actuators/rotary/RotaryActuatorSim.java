@@ -47,16 +47,16 @@ public class RotaryActuatorSim extends RotaryActuator<MotorIOSim, AbsoluteEncode
      * @param motor The bare (unreduced) DCMotor model representing the entire motor group,
      *     including the leaders + all followers. For example, DCMotor.getKrakenX60Foc(numMotors)
      *     for numMotors -- this is the same numMotors provided as a separate parameter in this
-     *     call. Gear reduction is applied separately, internal to this simulation, using the
+     *     call. Gear reduction is applied separately, internal to this object, using the
      *     provided ratio.
      * @param rotorToMechanismRatio The ratio of the rotor to mechanism movement. This value should
-     *     match what is provided in MotorIO implementation's config file. An error will be thrown
+     *     match what is provided in MotorIO implementation's config object. An error will be thrown
      *     if the MotorIO implementation reports a different ratio than what is provided here.
      * @param numMotors The number of motors (leader + all followers) utilized in this mechanism.
      *     This is the same value provided separately to the motor parameter. Additionally, this
-     *     parameter should match what is provided in MotorIO implementation's config file. An error
-     *     will be thrown if the MotorIO implementation reports a different number than what is
-     *     provided here.
+     *     parameter should match what is provided in the MotorIO implementation's config object.
+     *     An error will be thrown if the MotorIO implementation reports a different number than what
+     *     is provided here.
      * @param momentOfInertia The moment of inertia of the rotor in kg*m^2
      * @param useGravity Whether to simulate gravity effects (applies when orientation is vertical)
      * @param characteristics RotaryMechCharacteristics object containing arm length, min/max

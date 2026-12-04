@@ -44,7 +44,6 @@ import org.wpilib.units.measure.MomentOfInertia;
 
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 public class IntakeRollerConstants {
-
     public static final String NAME = "Intake Roller";
 
     public static final AngularVelocity MAX_VELOCITY = RotationsPerSecond.of(35.0);
@@ -54,7 +53,15 @@ public class IntakeRollerConstants {
 
     public static final AngularVelocity TOLERANCE = RotationsPerSecond.of(5.0);
 
-    private static final DCMotor DCMOTOR = DCMotor.getKrakenX60Foc(1);
+    // The number of motors in the motor group, equal to the leader + all followers
+    private static final int NUM_MOTORS = 1;
+    // Motor type for use in electrical modeling
+    private static final MotorType MOTOR_TYPE = MotorType.KrakenX60;
+    // DC Motor model (qty = 1) for use in PowerProfiler mechanical calculations
+    private static final DCMotor MOTOR_MODEL = DCMotor.getKrakenX60Foc(1);
+    // DC Motor object (qty = NUM_MOTORS) for use in mechanism simulation
+    private static final DCMotor MOTOR_GROUP = DCMotor.getKrakenX60Foc(NUM_MOTORS);
+
     public static final MomentOfInertia MOI = KilogramSquareMeters.of(0.1);
 
     // Velocity PID
@@ -108,24 +115,19 @@ public class IntakeRollerConstants {
     public static FlywheelActuator<?> getMechanism() {
         FlywheelActuator<?> mechanism;
         switch (Constants.CURRENT_MODE) {
-            case REAL:
+            case REAL ->
                 mechanism = new FlywheelActuatorReal(NAME, new MotorIOTalonFX(NAME, getFXConfig(), Ports.intakeRoller));
-                break;
-            case SIM:
+            case SIM ->
                 mechanism = new FlywheelActuatorSim(
                         NAME,
-                        new MotorIOTalonFXSim(NAME, MotorType.KrakenX60, DCMOTOR, getFXConfig(), Ports.intakeRoller),
-                        DCMOTOR,
+                        new MotorIOTalonFXSim(NAME, MOTOR_TYPE, MOTOR_MODEL, getFXConfig(), Ports.intakeRoller),
+                        MOTOR_GROUP,
                         GEARING,
-                        1,
+                        NUM_MOTORS,
                         MOI,
                         TOLERANCE);
-                break;
-            case REPLAY:
-                mechanism = new FlywheelActuator<>(NAME, new MotorIO() {}) {};
-                break;
-            default:
-                throw new IllegalStateException("Unrecognized Robot Mode");
+            case REPLAY -> mechanism = new FlywheelActuator<>(NAME, new MotorIO() {}) {};
+            default -> throw new IllegalStateException("Unrecognized Robot Mode");
         }
         mechanism.enableTunablePID(PIDSlot.SLOT_0, SLOT0_PID);
         return mechanism;

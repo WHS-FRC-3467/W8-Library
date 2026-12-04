@@ -70,7 +70,14 @@ public class IntakeLinearConstants {
 
     public static final Distance TOLERANCE = Inches.of(2);
 
-    public static final DCMotor DCMOTOR = DCMotor.getKrakenX44Foc(1);
+    // The number of motors in the motor group, equal to the leader + all followers
+    private static final int NUM_MOTORS = 1;
+    // Motor type for use in electrical modeling
+    private static final MotorType MOTOR_TYPE = MotorType.KrakenX60;
+    // DC Motor model (qty = 1) for use in PowerProfiler mechanical calculations
+    private static final DCMotor MOTOR_MODEL = DCMotor.getKrakenX60Foc(1);
+    // DC Motor object (qty = NUM_MOTORS) for use in mechanism simulation
+    private static final DCMotor MOTOR_GROUP = DCMotor.getKrakenX60Foc(NUM_MOTORS);
 
     // Orientation for the linear mechanism.
     // Uses WPILib's counter-clockwise positive convention around Y-axis:
@@ -138,26 +145,21 @@ public class IntakeLinearConstants {
     public static LinearActuator<?> getMechanism() {
         LinearActuator<?> mechanism;
         switch (Constants.CURRENT_MODE) {
-            case REAL:
+            case REAL ->
                 mechanism = new LinearActuatorReal(
                         NAME, new MotorIOTalonFX(NAME, getFXConfig(), Ports.intakeLinear), CHARACTERISTICS);
-                break;
-            case SIM:
+            case SIM ->
                 mechanism = new LinearActuatorSim(
                         NAME,
-                        new MotorIOTalonFXSim(NAME, MotorType.KrakenX44, DCMOTOR, getFXConfig(), Ports.intakeLinear),
-                        DCMOTOR,
+                        new MotorIOTalonFXSim(NAME, MOTOR_TYPE, MOTOR_MODEL, getFXConfig(), Ports.intakeLinear),
+                        MOTOR_GROUP,
                         GEARING,
-                        1,
+                        NUM_MOTORS,
                         CARRIAGE_MASS,
                         false,
                         CHARACTERISTICS);
-                break;
-            case REPLAY:
-                mechanism = new LinearActuator<>(NAME, CHARACTERISTICS, new MotorIO() {}) {};
-                break;
-            default:
-                throw new IllegalStateException("Unrecognized Robot Mode");
+            case REPLAY -> mechanism = new LinearActuator<>(NAME, CHARACTERISTICS, new MotorIO() {}) {};
+            default -> throw new IllegalStateException("Unrecognized Robot Mode");
         }
         mechanism.enableTunablePID(PIDSlot.SLOT_0, SLOT0_PID);
         mechanism.withRadius(DRUM_RADIUS);
