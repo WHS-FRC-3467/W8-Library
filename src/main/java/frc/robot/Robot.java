@@ -38,6 +38,7 @@ import org.wpilib.command3.Scheduler;
  */
 public class Robot extends LoggedRobot {
     private final PowerProfiler powerProfiler = PowerProfiler.getInstance();
+    private final RobotContainer robotContainer;
 
     public Robot() {
         // Record metadata
@@ -90,7 +91,7 @@ public class Robot extends LoggedRobot {
 
         // Instantiate our RobotContainer. This will perform all our button bindings,
         // and put our autonomous chooser on the dashboard.
-        new RobotContainer();
+        robotContainer = new RobotContainer();
     }
 
     /** This function is called periodically during all modes. */
@@ -132,7 +133,12 @@ public class Robot extends LoggedRobot {
      * This autonomous runs the autonomous command selected by your {@link RobotContainer} class.
      */
     @Override
-    public void autonomousInit() {}
+    public void autonomousInit() {
+        if (robotContainer.autoCommand != null) {
+            Scheduler.getDefault().schedule(robotContainer.autoCommand);
+        }
+        GlobalPoseEstimator.getInstance().resetPose(robotContainer.startPose);
+    }
 
     /** This function is called periodically during autonomous. */
     @Override
