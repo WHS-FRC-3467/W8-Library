@@ -136,29 +136,25 @@ public class IntakeLinearConstants {
      * @return A configured LinearActuator instance
      */
     public static LinearActuator<?> getMechanism() {
-        LinearActuator<?> mechanism;
-        switch (Constants.CURRENT_MODE) {
-            case REAL:
-                mechanism = new LinearActuatorReal(
-                        NAME, new MotorIOTalonFX(NAME, getFXConfig(), Ports.intakeLinear), CHARACTERISTICS);
-                break;
-            case SIM:
-                mechanism = new LinearActuatorSim(
-                        NAME,
-                        new MotorIOTalonFXSim(NAME, MotorType.KrakenX44, DCMOTOR, getFXConfig(), Ports.intakeLinear),
-                        DCMOTOR,
-                        GEARING,
-                        1,
-                        CARRIAGE_MASS,
-                        false,
-                        CHARACTERISTICS);
-                break;
-            case REPLAY:
-                mechanism = new LinearActuator<>(NAME, CHARACTERISTICS, new MotorIO() {}) {};
-                break;
-            default:
-                throw new IllegalStateException("Unrecognized Robot Mode");
-        }
+        LinearActuator<?> mechanism =
+                switch (Constants.CURRENT_MODE) {
+                    case REAL ->
+                        new LinearActuatorReal(
+                                NAME, new MotorIOTalonFX(NAME, getFXConfig(), Ports.intakeLinear), CHARACTERISTICS);
+                    case SIM ->
+                        new LinearActuatorSim(
+                                NAME,
+                                new MotorIOTalonFXSim(
+                                        NAME, MotorType.KrakenX44, DCMOTOR, getFXConfig(), Ports.intakeLinear),
+                                DCMOTOR,
+                                GEARING,
+                                1,
+                                CARRIAGE_MASS,
+                                false,
+                                CHARACTERISTICS);
+                    case REPLAY -> new LinearActuator<>(NAME, CHARACTERISTICS, new MotorIO() {}) {};
+                    default -> throw new IllegalStateException("Unrecognized Robot Mode");
+                };
         mechanism.enableTunablePID(PIDSlot.SLOT_0, SLOT0_PID);
         mechanism.withRadius(DRUM_RADIUS);
         return mechanism;

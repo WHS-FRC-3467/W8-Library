@@ -322,23 +322,23 @@ public class DriveConstants {
      * @return Drive subsystem instance with appropriate IO implementations
      */
     public static Drive get() {
-        switch (Constants.CURRENT_MODE) {
-            case REAL:
-                return new Drive(
+        return switch (Constants.CURRENT_MODE) {
+            case REAL ->
+                new Drive(
                         new GyroIOPigeon2(),
                         new ModuleIOTalonFX("FrontLeft", DriveConstants.FrontLeft),
                         new ModuleIOTalonFX("FrontRight", DriveConstants.FrontRight),
                         new ModuleIOTalonFX("BackLeft", DriveConstants.BackLeft),
                         new ModuleIOTalonFX("BackRight", DriveConstants.BackRight));
-            case SIM:
-                return new Drive(
+            case SIM ->
+                new Drive(
                         new GyroIO() {},
                         new ModuleIOSim("FrontLeft", DriveConstants.FrontLeft),
                         new ModuleIOSim("FrontRight", DriveConstants.FrontRight),
                         new ModuleIOSim("BackLeft", DriveConstants.BackLeft),
                         new ModuleIOSim("BackRight", DriveConstants.BackRight));
-            case REPLAY:
-                return new Drive(
+            case REPLAY ->
+                new Drive(
                         new GyroIO() {},
                         new ModuleIO() {
                             @Override
@@ -364,9 +364,8 @@ public class DriveConstants {
                                 return "BackRight";
                             }
                         });
-            default:
-                throw new IllegalStateException("Unrecognized Robot Mode");
-        }
+            default -> throw new IllegalStateException("Unrecognized Robot Mode");
+        };
     }
 
     /**
