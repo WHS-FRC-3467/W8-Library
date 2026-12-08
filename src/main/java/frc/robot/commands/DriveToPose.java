@@ -73,7 +73,6 @@ public class DriveToPose implements DriveToPoseBase {
                                 translationToTarget.getAngle().orElse(Rotation2d.PI);
                         double linearOutput = -linearController.calculate(translationToTarget.getNorm());
                         linearOutput = Math.clamp(linearOutput, -maxLinearVelocity, maxLinearVelocity);
-                        linearOutput = maxLinearVelocity;
                         double angularOutput = angularController.calculate(
                                 poseEstimator.getEstimatedPose().getRotation().getRadians(),
                                 config.target.getRotation().getRadians());
