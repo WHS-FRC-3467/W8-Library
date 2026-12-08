@@ -52,7 +52,7 @@ public class AutoFactory {
             var newConfig = new DriveToPoseConfig(config);
             newConfig.target = flipAllianceWise(newConfig.target);
 
-            return driveToPoseFunction.get().driveToPose(config);
+            return driveToPoseFunction.get().driveToPose(newConfig);
         }
     }
 
@@ -167,6 +167,7 @@ public class AutoFactory {
      * @return
      */
     private Pose2d flipAllianceWise(Pose2d pose) {
+        System.out.println(MatchState.getAlliance().toString());
         return pose.rotateAround(
                 Translation2d.ZERO,
                 MatchState.getAlliance()
