@@ -34,6 +34,6 @@ public class Example implements Auto {
         a.addPose(new Pose2d(MID_PASS, Rotation2d.CCW_90DEG), config -> {
             config.angularTolerance = Radians.of(6.0);
         });
-        a.flip();
+        a.makeEgocentric();
     }
 }

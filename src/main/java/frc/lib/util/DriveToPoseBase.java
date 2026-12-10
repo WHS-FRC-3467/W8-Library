@@ -16,7 +16,6 @@ package frc.lib.util;
 
 import lombok.AllArgsConstructor;
 import lombok.ToString;
-import org.wpilib.command3.Command;
 import org.wpilib.math.geometry.Pose2d;
 import org.wpilib.units.measure.Angle;
 import org.wpilib.units.measure.AngularAcceleration;
@@ -49,5 +48,5 @@ public interface DriveToPoseBase {
         }
     }
 
-    public Command driveToPose(DriveToPoseConfig config);
+    public AutoFactory2.AutoPose driveToPose(DriveToPoseConfig config);
 }

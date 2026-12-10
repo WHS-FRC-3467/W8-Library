@@ -15,8 +15,10 @@
 package frc.robot.commands.autos;
 
 import static org.wpilib.units.Units.Radians;
+import static org.wpilib.units.Units.Seconds;
 
 import frc.lib.util.AutoFactory;
+import frc.robot.subsystems.shooter.HoodConstants;
 import org.wpilib.math.geometry.Pose2d;
 import org.wpilib.math.geometry.Rotation2d;
 
@@ -26,15 +28,22 @@ public class B implements Auto {
 
     @Override
     public void create(AutoFactory a, AutoCtx ctx) {
-        a.flip();
+        /*
+        var        trenchStart = a.addPose();
+            trenchStart.OnFinish()
+
+
+            */
+        a.makeEgocentric();
 
         a.addPose(AutoConstants.TRENCH_START);
-        a.beginLoop();
         a.addPose(AutoConstants.TRENCH_END);
+        a.addDelayedCommand(Seconds.of(1.0), ctx.shooter().setHoodAngle(HoodConstants.MAX_ANGLE.div(2.0)));
 
-        //  a.addCommand(ctx.intake().intake());
+        //  a.addComand(ctx.intake().intake());
         a.addPose(new Pose2d(-0.5, 2.6, new Rotation2d(Radians.of(1.1938875659029065))));
 
+        a.beginLoop();
         a.addPose(new Pose2d(-0.45, 2.0, new Rotation2d(Radians.of(1.5430540465803682))));
         a.addPose(new Pose2d(-1.0, 0.5, AutoConstants.DEG_0));
         a.addPose(AutoConstants.BUMP_START);

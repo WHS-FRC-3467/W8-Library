@@ -14,6 +14,8 @@
  */
 package frc.lib.util;
 
+import static org.wpilib.units.Units.Minutes;
+
 import frc.lib.util.DriveToPoseBase.DriveToPoseConfig;
 import java.util.ArrayList;
 import java.util.List;
@@ -25,6 +27,7 @@ import java.util.stream.Stream;
 import lombok.NonNull;
 import lombok.RequiredArgsConstructor;
 import org.wpilib.command3.Command;
+import org.wpilib.command3.ParallelGroupBuilder;
 import org.wpilib.driverstation.Alliance;
 import org.wpilib.driverstation.MatchState;
 import org.wpilib.driverstation.RobotState;
@@ -38,7 +41,7 @@ import org.wpilib.units.measure.Time;
 @RequiredArgsConstructor
 public class AutoFactory {
 
-    private sealed interface AutoCommand permits AutoPose, DirectCommand {}
+    private sealed interface AutoCommand permits AutoPose, DirectCommand, ParallelCommand {}
 
     private non-sealed class AutoPose implements AutoCommand {
         DriveToPoseConfig config;
@@ -52,11 +55,14 @@ public class AutoFactory {
             var newConfig = new DriveToPoseConfig(config);
             newConfig.target = flipAllianceWise(newConfig.target);
 
-            return driveToPoseFunction.get().driveToPose(newConfig);
+            return Command.noRequirements(_ -> {}).named("");
+            // driveToPoseFunction.get().driveToPose(newConfig);
         }
     }
 
     private record DirectCommand(Command command) implements AutoCommand {}
+
+    private record ParallelCommand(Command command) implements AutoCommand {}
 
     private ArrayList<AutoCommand> commands = new ArrayList<>();
     private ArrayList<AutoCommand> loopCommands = null;
@@ -103,7 +109,7 @@ public class AutoFactory {
      * @param config
      */
     public void addPose(Pose2d pose, Consumer<DriveToPoseConfig> config) {
-        DriveToPoseConfig defaultConfig = this.driveToPoseConfig;
+        DriveToPoseConfig defaultConfig = new DriveToPoseConfig(this.driveToPoseConfig);
         config.accept(defaultConfig);
 
         defaultConfig.target = pose;
@@ -127,8 +133,15 @@ public class AutoFactory {
      * @param command The command to add
      */
     public void addCommand(Command command) {
+        this.flippedFactory.ifPresent(f -> f.addCommand(command));
         if (this.loopCommands == null) this.commands.add(new DirectCommand(command));
         else loopCommands.add(new DirectCommand(command));
+    }
+
+    public void addParallelCommand(Command command) {
+        this.flippedFactory.ifPresent(f -> f.addParallelCommand(command));
+        if (this.loopCommands == null) this.commands.add(new ParallelCommand(command));
+        else loopCommands.add(new ParallelCommand(command));
     }
 
     /**
@@ -138,9 +151,9 @@ public class AutoFactory {
      * @param command the command to add
      */
     public void addDelayedCommand(Time time, Command command) {
-        addCommand(Command.noRequirements(c -> {
-                    c.fork(Command.sequence(Command.waitFor(time).named(this.name + command.name() + "Wait"), command)
-                            .named(this.name + command.name() + "WaitSequence"));
+        addParallelCommand(Command.noRequirements(c -> {
+                    c.wait(time);
+                    c.await(command);
                 })
                 .named(this.name + command.name()));
     }
@@ -167,7 +180,6 @@ public class AutoFactory {
      * @return
      */
     private Pose2d flipAllianceWise(Pose2d pose) {
-        System.out.println(MatchState.getAlliance().toString());
         return pose.rotateAround(
                 Translation2d.ZERO,
                 MatchState.getAlliance()
@@ -190,7 +202,7 @@ public class AutoFactory {
      * Creates a new AutoFactory which has the same target poses as the parent Only flipped across
      * the Y axis
      */
-    public void flip() {
+    public void makeEgocentric() {
         flippedFactory = Optional.of(new AutoFactory(name, driveToPoseFunction, driveToPoseConfig));
         flippedFactory.get().commands = commands.stream()
                 .map(c -> {
@@ -210,9 +222,10 @@ public class AutoFactory {
      * @return The Command sequence
      */
     public Command getCommand() {
+        var commandsOut = new ArrayList<>(commands);
         if (loopCommands != null) {
             Command loopCommand = getCommand(loopCommands);
-            commands.add(new DirectCommand(Command.noRequirements(c -> {
+            commandsOut.add(new DirectCommand(Command.noRequirements(c -> {
                         while (RobotState.isAutonomous()) {
                             c.await(loopCommand);
                             c.yield();
@@ -220,7 +233,7 @@ public class AutoFactory {
                     })
                     .named(name + "Loop")));
         }
-        return getCommand(commands);
+        return getCommand(commandsOut);
     }
     /**
      * Translates a list of AutoCommands into a singular Command sequence
@@ -228,15 +241,43 @@ public class AutoFactory {
      * @return
      */
     private Command getCommand(List<AutoCommand> commands) {
-        return Command.sequence(commands.stream()
-                        .map(c -> {
-                            return switch (c) {
-                                case DirectCommand(Command cmd) -> cmd;
-                                case AutoPose pose -> pose.getCommand();
-                            };
-                        })
-                        .toArray(Command[]::new))
-                .named(name + "Command");
+
+        ArrayList<Command> masterCommands = new ArrayList<>();
+        ArrayList<Command> currentCommands = new ArrayList<>();
+        ParallelGroupBuilder parallelGroupBuilder = null;
+        for (var command : commands) {
+
+            switch (command) {
+                case DirectCommand(Command cmd) -> currentCommands.add(cmd);
+                case AutoPose pose -> currentCommands.add(pose.getCommand());
+                case ParallelCommand(Command cmd) -> {
+                    if (parallelGroupBuilder != null) {
+                        masterCommands.add(parallelGroupBuilder
+                                .requiring(currentCommands.toArray(Command[]::new))
+                                .withAutomaticName()
+                                .withTimeout(Minutes.of(2.0)));
+                        parallelGroupBuilder = null;
+                        currentCommands.clear();
+                        continue;
+                    }
+                    parallelGroupBuilder = new ParallelGroupBuilder().optional(cmd);
+                }
+            }
+        }
+        if (parallelGroupBuilder != null) {
+            masterCommands.add(parallelGroupBuilder
+                    .requiring(currentCommands.toArray(Command[]::new))
+                    .withAutomaticName()
+                    .withTimeout(Minutes.of(2.0)));
+
+            System.out.println(parallelGroupBuilder.toString());
+            parallelGroupBuilder = null;
+            currentCommands.clear();
+        }
+
+        masterCommands.addAll(currentCommands);
+
+        return Command.sequence(masterCommands.toArray(Command[]::new)).withAutomaticName();
     }
 
     /**
@@ -250,7 +291,7 @@ public class AutoFactory {
     }
 
     /** Adds the auto to a preview field */
-    public void addPath(Field2d field) {
+    public void displayPath(Field2d field) {
         var list = new ArrayList<>(
                 Stream.concat(commands.stream(), loopCommands == null ? Stream.empty() : loopCommands.stream())
                         .filter(f -> f instanceof AutoPose)

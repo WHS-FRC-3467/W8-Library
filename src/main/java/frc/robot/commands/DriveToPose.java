@@ -19,11 +19,13 @@ import static org.wpilib.units.Units.MetersPerSecond;
 import static org.wpilib.units.Units.Radians;
 import static org.wpilib.units.Units.RadiansPerSecond;
 
+import frc.lib.util.AutoFactory2;
 import frc.lib.util.DriveToPoseBase;
 import frc.lib.util.LoggedTunableProfiledPID;
 import frc.robot.GlobalPoseEstimator;
 import frc.robot.subsystems.drive.Drive;
 import org.wpilib.command3.Command;
+import org.wpilib.command3.Trigger;
 import org.wpilib.math.geometry.Rotation2d;
 import org.wpilib.math.geometry.Translation2d;
 import org.wpilib.math.kinematics.ChassisVelocities;
@@ -36,13 +38,15 @@ public class DriveToPose implements DriveToPoseBase {
             new LoggedTunableProfiledPID("DriveToPose/AngularController", 8.0, 0.0, 0.1, 8.3, 20.0);
 
     private final Drive drive;
+    private Boolean finished = false;
+    private Trigger isFinished = new Trigger(() -> finished);
 
     public DriveToPose(Drive drive) {
         this.drive = drive;
     }
 
     @Override
-    public Command driveToPose(DriveToPoseConfig config) {
+    public AutoFactory2.AutoPose driveToPose(DriveToPoseConfig config) {
 
         GlobalPoseEstimator poseEstimator = GlobalPoseEstimator.getInstance();
         angularController.enableContinuousInput(-Math.PI, Math.PI);
@@ -50,7 +54,7 @@ public class DriveToPose implements DriveToPoseBase {
         double maxLinearVelocity = config.maxLinearVelocity.in(MetersPerSecond);
         double maxAngularVelocity = config.maxAngularVelocity.in(RadiansPerSecond);
 
-        return Command.requiring(drive)
+        Command command = Command.requiring(drive)
                 .executing(c -> {
                     ChassisVelocities fieldVelocity = drive.getChassisVelocities()
                             .toFieldRelative(poseEstimator.getEstimatedPose().getRotation());
@@ -96,7 +100,10 @@ public class DriveToPose implements DriveToPoseBase {
 
                         c.yield();
                     } while (!(withinDistanceTolerance && withinAngularTolerance));
+                    finished = true;
                 })
                 .named("DriveToPose");
+
+        return new AutoFactory2.AutoPose(isFinished, command);
     }
 }

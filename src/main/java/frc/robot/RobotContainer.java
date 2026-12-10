@@ -96,7 +96,7 @@ public class RobotContainer {
         Tunables.publish("AutoOptions", autoChooser);
         Tunables.publish("AutoPreview", autoPreview);
         autoChooser.onChange(a -> {
-            a.addPath(autoPreview);
+            a.displayPath(autoPreview);
             autoCommand = a.getCommand();
             a.getStartPose().ifPresent(pose -> startPose = pose);
         });

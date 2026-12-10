@@ -50,7 +50,6 @@ public class AutoUtil {
                             RotationsPerSecondPerSecond.of(20.0)));
             auto.create(factory, ctx);
             factory.addSelectable(autoSelector);
-            factory.addPath(autoPreview);
         }
     }
 }
