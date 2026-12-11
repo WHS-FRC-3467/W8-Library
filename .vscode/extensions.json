@@ -1,6 +1,6 @@
 {
     "recommendations": [
-        "josevseb.google-java-format-for-vs-code",
+        "richardwillis.vscode-spotless-gradle",
         "vscjava.vscode-gradle",
         "redhat.java"
     ]

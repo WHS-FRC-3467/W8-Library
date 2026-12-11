@@ -129,6 +129,18 @@ public class FieldUtil {
                 && translation.getY() >= margin.in(Meters)
                 && translation.getY() <= FieldConstants.FIELD_WIDTH - margin.in(Meters);
     }
+
+    public static Pose2d mirrorPose(Pose2d pose) {
+        return new Pose2d(
+                        pose.getX(),
+                        -pose.getY(),
+                        pose.getRotation().plus(pose.getRotation().times(-2.0)))
+                .rotateAround(
+                        Translation2d.ZERO,
+                        MatchState.getAlliance()
+                                .map(alliance -> alliance == Alliance.BLUE ? Rotation2d.k180deg : Rotation2d.ZERO)
+                                .orElse(Rotation2d.ZERO));
+    }
 }
 
     // /**

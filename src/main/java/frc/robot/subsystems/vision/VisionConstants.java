@@ -344,19 +344,23 @@ public class VisionConstants {
                 new VisionSubsystem(frontLeftCamera, leftCamera, rightCamera, frontRightCamera);
             }
             case SIM -> {
-                var frontLeftCamera = new AprilTagCamera(FRONT_LEFT, getFrontLeftIOSim(), fieldLayout);
-                var leftCamera = new AprilTagCamera(LEFT, getLeftIOSim(), fieldLayout);
-                var rightCamera = new AprilTagCamera(RIGHT, getRightIOSim(), fieldLayout);
-                var frontRightCamera = new AprilTagCamera(FRONT_RIGHT, getFrontRightIOSim(), fieldLayout);
-                new VisionSubsystem(frontLeftCamera, leftCamera, rightCamera, frontRightCamera);
-            }
-            case REPLAY -> {
+                //     var frontLeftCamera = new AprilTagCamera(FRONT_LEFT, getFrontLeftIOSim(),
+                // fieldLayout);
+                //     var leftCamera = new AprilTagCamera(LEFT, getLeftIOSim(), fieldLayout);
+                //     var rightCamera = new AprilTagCamera(RIGHT, getRightIOSim(), fieldLayout);
+                //     var frontRightCamera = new AprilTagCamera(FRONT_RIGHT, getFrontRightIOSim(),
+                // fieldLayout);
+                //     new VisionSubsystem(frontLeftCamera, leftCamera, rightCamera,
+                // frontRightCamera);
+                // }
+                // case REPLAY -> {
                 var frontLeftCamera = new AprilTagCamera(FRONT_LEFT, new VisionIO() {}, fieldLayout);
                 var leftCamera = new AprilTagCamera(LEFT, new VisionIO() {}, fieldLayout);
                 var rightCamera = new AprilTagCamera(RIGHT, new VisionIO() {}, fieldLayout);
                 var frontRightCamera = new AprilTagCamera(FRONT_RIGHT, new VisionIO() {}, fieldLayout);
                 new VisionSubsystem(frontLeftCamera, leftCamera, rightCamera, frontRightCamera);
             }
+            default -> throw new IllegalArgumentException("Unexpected value: " + Constants.CURRENT_MODE);
         }
     }
 }
