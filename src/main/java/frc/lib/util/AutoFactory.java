@@ -23,7 +23,11 @@ import lombok.NonNull;
 import lombok.RequiredArgsConstructor;
 import org.wpilib.command3.Command;
 import org.wpilib.command3.Coroutine;
+import org.wpilib.driverstation.Alliance;
+import org.wpilib.driverstation.MatchState;
 import org.wpilib.math.geometry.Pose2d;
+import org.wpilib.math.geometry.Rotation2d;
+import org.wpilib.math.geometry.Translation2d;
 
 @RequiredArgsConstructor
 public class AutoFactory {
@@ -79,14 +83,11 @@ public class AutoFactory {
         public AutoFactory config(Consumer<AutoFactoryConfig> configClosure) {
             var config = new AutoFactoryConfig();
             configClosure.accept(config);
-            if (config.canMirror && !mirrored)
+            if (config.canMirror && !mirrored && !(name.contains("Left")))
                 autoCreator.accept(new AutoFactoryCreator(
                         nameDirection(config.startPose), driveToPoseConfig, driveToPoseBase, autoCreator, true));
-            if (mirrored) {
-                var newPose = FieldUtil.mirrorPose(config.startPose);
-                config.startPose = newPose;
-            }
-            return new AutoFactory(name, driveToPoseConfig, driveToPoseBase, mirrored, config.startPose);
+            return new AutoFactory(
+                    name, driveToPoseConfig, driveToPoseBase, mirrored, mirrorPose(config.startPose, mirrored));
         }
     }
 
@@ -98,16 +99,28 @@ public class AutoFactory {
     private final Boolean mirrored;
     private final Pose2d startPose;
 
+    private static Pose2d mirrorPose(Pose2d pose, Boolean mirrored) {
+        return new Pose2d(
+                        pose.getX(),
+                        pose.getY() * (mirrored ? -1.0 : 1.0),
+                        pose.getRotation().plus(mirrored ? pose.getRotation().times(-2.0) : Rotation2d.ZERO))
+                .rotateAround(
+                        Translation2d.ZERO,
+                        MatchState.getAlliance()
+                                .map(alliance -> alliance == Alliance.BLUE ? Rotation2d.k180deg : Rotation2d.ZERO)
+                                .orElse(Rotation2d.ZERO));
+    }
+
     public Command createPose(Pose2d pose) {
-        var newConfig = driveToPoseConfig.clone();
-        newConfig.target = mirrored ? pose : FieldUtil.mirrorPose(pose);
+        var newConfig = driveToPoseConfig.dup();
+        newConfig.target = mirrorPose(pose, mirrored);
         return driveToPoseBase.get().driveToPose(newConfig);
     }
 
     public Command createPose(Pose2d pose, Consumer<DriveToPoseConfig> config) {
-        var newConfig = driveToPoseConfig.clone();
+        var newConfig = driveToPoseConfig.dup();
         config.accept(newConfig);
-        newConfig.target = mirrored ? pose : FieldUtil.mirrorPose(pose);
+        newConfig.target = mirrorPose(pose, mirrored);
         return driveToPoseBase.get().driveToPose(newConfig);
     }
 

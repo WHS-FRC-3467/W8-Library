@@ -34,6 +34,7 @@ import frc.robot.subsystems.tower.Tower;
 import frc.robot.subsystems.tower.TowerConstants;
 import frc.robot.subsystems.vision.VisionConstants;
 import java.util.List;
+import java.util.function.Supplier;
 import org.wpilib.command3.Command;
 import org.wpilib.command3.button.CommandXboxController;
 import org.wpilib.driverstation.GenericHID;
@@ -56,7 +57,7 @@ import org.wpilib.tunable.Tunables;
 public class RobotContainer {
     private final GlobalPoseEstimator robotState = GlobalPoseEstimator.getInstance();
     private final PowerProfiler powerProfiler = PowerProfiler.getInstance();
-    private final Selectable<AutoCommand> autoChooser = new Selectable<>();
+    private final Selectable<Supplier<AutoCommand>> autoChooser = new Selectable<>();
     private final Field2d autoPreview = new Field2d();
     public Command autoCommand = null;
     public Pose2d startPose = Pose2d.ZERO;
@@ -90,8 +91,9 @@ public class RobotContainer {
         Tunables.publish("AutoOptions", autoChooser);
         Tunables.publish("AutoPreview", autoPreview);
         autoChooser.onChange(command -> {
-            autoCommand = command.command;
-            startPose = command.startPose;
+            var cmd = command.get();
+            autoCommand = cmd.command;
+            startPose = cmd.startPose;
             // a.getStartPose().ifPresent(pose -> startPose = pose);
         });
 

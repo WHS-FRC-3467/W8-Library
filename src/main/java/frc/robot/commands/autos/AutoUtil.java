@@ -28,18 +28,20 @@ import frc.robot.commands.autos.Auto.AutoCtx;
 import frc.robot.subsystems.drive.DriveConstants;
 import java.util.List;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 import org.wpilib.math.geometry.Pose2d;
 import org.wpilib.tunable.Selectable;
 
 public class AutoUtil {
 
-    public static void createAutos(List<Auto> autos, Selectable<AutoCommand> autoSelector, AutoCtx ctx) {
+    public static void createAutos(List<Auto> autos, Selectable<Supplier<AutoCommand>> autoSelector, AutoCtx ctx) {
 
         for (Auto auto : autos) {
             String name = auto.getClass().getName();
             Consumer<AutoFactoryCreator> autoCreator = creator -> {
-                var cmd = auto.create(creator, ctx);
-                autoSelector.add(creator.getName(), cmd);
+                auto.create(creator, ctx);
+                //                var cmd = auto.create(creator, ctx);
+                autoSelector.add(creator.getName(), () -> auto.create(creator, ctx));
             };
 
             AutoFactoryCreator factoryCreator = new AutoFactoryCreator(
