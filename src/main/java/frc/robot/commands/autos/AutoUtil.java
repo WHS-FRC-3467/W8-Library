@@ -20,26 +20,30 @@ import static org.wpilib.units.Units.MetersPerSecondPerSecond;
 import static org.wpilib.units.Units.RotationsPerSecond;
 import static org.wpilib.units.Units.RotationsPerSecondPerSecond;
 
-import frc.lib.util.AutoFactory;
+import frc.lib.util.AutoFactory.AutoCommand;
+import frc.lib.util.AutoFactory.AutoFactoryCreator;
 import frc.lib.util.DriveToPoseBase.DriveToPoseConfig;
 import frc.robot.commands.DriveToPose;
 import frc.robot.commands.autos.Auto.AutoCtx;
 import frc.robot.subsystems.drive.DriveConstants;
 import java.util.List;
+import java.util.function.Consumer;
 import org.wpilib.math.geometry.Pose2d;
-import org.wpilib.smartdashboard.Field2d;
 import org.wpilib.tunable.Selectable;
 
 public class AutoUtil {
 
-    public static void createAutos(
-            List<Auto> autos, Selectable<AutoFactory> autoSelector, Field2d autoPreview, AutoCtx ctx) {
+    public static void createAutos(List<Auto> autos, Selectable<AutoCommand> autoSelector, AutoCtx ctx) {
 
         for (Auto auto : autos) {
             String name = auto.getClass().getName();
-            AutoFactory factory = new AutoFactory(
+            Consumer<AutoFactoryCreator> autoCreator = creator -> {
+                var cmd = auto.create(creator, ctx);
+                autoSelector.add(creator.getName(), cmd);
+            };
+
+            AutoFactoryCreator factoryCreator = new AutoFactoryCreator(
                     name.substring(name.lastIndexOf('.') + 1),
-                    () -> new DriveToPose(ctx.drive()),
                     new DriveToPoseConfig(
                             new Pose2d(),
                             Meters.of(0.2),
@@ -47,9 +51,11 @@ public class AutoUtil {
                             DriveConstants.kSpeedAt12Volts,
                             RotationsPerSecond.of(3.0),
                             MetersPerSecondPerSecond.of(10.0),
-                            RotationsPerSecondPerSecond.of(20.0)));
-            auto.create(factory, ctx);
-            factory.addSelectable(autoSelector);
+                            RotationsPerSecondPerSecond.of(20.0)),
+                    () -> new DriveToPose(ctx.drive()),
+                    autoCreator);
+
+            autoCreator.accept(factoryCreator);
         }
     }
 }

@@ -14,26 +14,24 @@
  */
 package frc.robot.commands.autos;
 
-import static org.wpilib.units.Units.Radians;
-
-import frc.lib.util.AutoFactory;
-import org.wpilib.math.geometry.Pose2d;
-import org.wpilib.math.geometry.Rotation2d;
-import org.wpilib.math.geometry.Translation2d;
+import frc.lib.util.AutoFactory.AutoCommand;
+import frc.lib.util.AutoFactory.AutoFactoryCreator;
 
 public class Example implements Auto {
 
-    private static final Pose2d TRENCH_START = new Pose2d(-3.8, 3.4, Rotation2d.ZERO);
-    private static final Translation2d MID_PASS = new Translation2d(0.5, 3.3);
-
     @Override
-    public void create(AutoFactory a, AutoCtx ctx) {
-        a.addPose(TRENCH_START);
-        // example if we had working subsystems
-        // a.addDelayedCommand(Seconds.of(1.0), ctx.intake().extend());
-        a.addPose(new Pose2d(MID_PASS, Rotation2d.CCW_90DEG), config -> {
-            config.angularTolerance = Radians.of(6.0);
+    public AutoCommand create(AutoFactoryCreator creator, AutoCtx ctx) {
+        var factory = creator.config(config -> {
+            config.canMirror = true;
+            config.startPose = AutoConstants.TRENCH_START;
         });
-        a.makeEgocentric();
+
+        var bumpEnd = factory.createPose(AutoConstants.BUMP_END);
+        var shoot = factory.createPose(AutoConstants.SHOOT);
+
+        return factory.routine(routine -> {
+            routine.await(bumpEnd);
+            routine.await(shoot);
+        });
     }
 }

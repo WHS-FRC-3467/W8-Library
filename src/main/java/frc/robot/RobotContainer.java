@@ -15,14 +15,12 @@
 
 package frc.robot;
 
-import frc.lib.util.AutoFactory;
+import frc.lib.util.AutoFactory.AutoCommand;
 import frc.lib.util.GamePieceVisualizer;
 import frc.lib.util.PowerProfiler;
 import frc.robot.commands.DriveCommands;
 import frc.robot.commands.autos.Auto.AutoCtx;
-import frc.robot.commands.autos.AutoConstants;
 import frc.robot.commands.autos.AutoUtil;
-import frc.robot.commands.autos.B;
 import frc.robot.commands.autos.Example;
 import frc.robot.subsystems.drive.Drive;
 import frc.robot.subsystems.drive.DriveConstants;
@@ -58,10 +56,10 @@ import org.wpilib.tunable.Tunables;
 public class RobotContainer {
     private final GlobalPoseEstimator robotState = GlobalPoseEstimator.getInstance();
     private final PowerProfiler powerProfiler = PowerProfiler.getInstance();
-    private final Selectable<AutoFactory> autoChooser = new Selectable<>();
+    private final Selectable<AutoCommand> autoChooser = new Selectable<>();
     private final Field2d autoPreview = new Field2d();
     public Command autoCommand = null;
-    public Pose2d startPose = AutoConstants.TRENCH_START;
+    public Pose2d startPose = Pose2d.ZERO;
 
     // Subsystems
     public final Drive drive;
@@ -88,17 +86,13 @@ public class RobotContainer {
         // Register mechanisms and generic power channels with the power profiler for logging
         //  registerMechanismsAndGenerics();
 
-        AutoUtil.createAutos(
-                List.of(new B(), new Example()),
-                autoChooser,
-                autoPreview,
-                new AutoCtx(drive, indexer, intake, shooter, tower));
+        AutoUtil.createAutos(List.of(new Example()), autoChooser, new AutoCtx(drive, indexer, intake, shooter, tower));
         Tunables.publish("AutoOptions", autoChooser);
         Tunables.publish("AutoPreview", autoPreview);
-        autoChooser.onChange(a -> {
-            a.displayPath(autoPreview);
-            autoCommand = a.getCommand();
-            a.getStartPose().ifPresent(pose -> startPose = pose);
+        autoChooser.onChange(command -> {
+            autoCommand = command.command;
+            startPose = command.startPose;
+            // a.getStartPose().ifPresent(pose -> startPose = pose);
         });
 
         GamePieceVisualizer algae =

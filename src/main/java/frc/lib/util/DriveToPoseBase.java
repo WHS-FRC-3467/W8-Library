@@ -16,6 +16,7 @@ package frc.lib.util;
 
 import lombok.AllArgsConstructor;
 import lombok.ToString;
+import org.wpilib.command3.Command;
 import org.wpilib.math.geometry.Pose2d;
 import org.wpilib.units.measure.Angle;
 import org.wpilib.units.measure.AngularAcceleration;
@@ -37,16 +38,17 @@ public interface DriveToPoseBase {
         public LinearAcceleration maxLinearAcceleration;
         public AngularAcceleration maxAngularAcceleration;
 
-        DriveToPoseConfig(DriveToPoseConfig config) {
-            target = config.target;
-            linearTolerance = config.linearTolerance;
-            angularTolerance = config.angularTolerance;
-            maxLinearVelocity = config.maxLinearVelocity;
-            maxAngularVelocity = config.maxAngularVelocity;
-            maxLinearAcceleration = config.maxLinearAcceleration;
-            maxAngularAcceleration = config.maxAngularAcceleration;
+        public DriveToPoseConfig clone() {
+            return new DriveToPoseConfig(
+                    target,
+                    linearTolerance,
+                    angularTolerance,
+                    maxLinearVelocity,
+                    maxAngularVelocity,
+                    maxLinearAcceleration,
+                    maxAngularAcceleration);
         }
     }
 
-    public AutoFactory2.AutoPose driveToPose(DriveToPoseConfig config);
+    public Command driveToPose(DriveToPoseConfig config);
 }
