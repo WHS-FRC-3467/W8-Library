@@ -15,6 +15,9 @@
 package frc.lib.util;
 
 import frc.lib.util.DriveToPoseBase.DriveToPoseConfig;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 import lombok.AllArgsConstructor;
@@ -35,13 +38,18 @@ public class AutoFactory {
     @RequiredArgsConstructor
     public static class AutoCommand {
         public final Command command;
-        public final Pose2d startPose;
+        public final Optional<Pose2d> startPose;
+        public final List<Pose2d> poses;
     }
 
     public static class AutoFactoryConfig {
 
         public boolean canMirror = false;
-        public Pose2d startPose = Pose2d.ZERO;
+        public Optional<Pose2d> startPose = Optional.empty();
+
+        public void setStartPose(Pose2d pose) {
+            this.startPose = Optional.of(pose);
+        }
     }
 
     @AllArgsConstructor
@@ -56,9 +64,10 @@ public class AutoFactory {
 
         private final Boolean mirrored;
 
-        private String nameDirection(Pose2d startPose) {
+        private String nameDirection(Optional<Pose2d> startPose) {
             var ret = name;
-            if (startPose.getX() < 0.0) {
+            if (startPose.isEmpty()) return "CouldNotGetStartPose";
+            if (startPose.get().getX() < 0.0) {
                 name += "Left";
                 ret += "Right";
             } else {
@@ -87,7 +96,11 @@ public class AutoFactory {
                 autoCreator.accept(new AutoFactoryCreator(
                         nameDirection(config.startPose), driveToPoseConfig, driveToPoseBase, autoCreator, true));
             return new AutoFactory(
-                    name, driveToPoseConfig, driveToPoseBase, mirrored, mirrorPose(config.startPose, mirrored));
+                    name,
+                    driveToPoseConfig,
+                    driveToPoseBase,
+                    mirrored,
+                    config.startPose.map(p -> mirrorPose(p, mirrored)));
         }
     }
 
@@ -97,7 +110,8 @@ public class AutoFactory {
     public final DriveToPoseConfig driveToPoseConfig;
     private final Supplier<DriveToPoseBase> driveToPoseBase;
     private final Boolean mirrored;
-    private final Pose2d startPose;
+    private final Optional<Pose2d> startPose;
+    private ArrayList<Pose2d> poses = new ArrayList<>();
 
     private static Pose2d mirrorPose(Pose2d pose, Boolean mirrored) {
         return new Pose2d(
@@ -114,6 +128,7 @@ public class AutoFactory {
     public Command createPose(Pose2d pose) {
         var newConfig = driveToPoseConfig.dup();
         newConfig.target = mirrorPose(pose, mirrored);
+        poses.add(newConfig.target);
         return driveToPoseBase.get().driveToPose(newConfig);
     }
 
@@ -121,6 +136,7 @@ public class AutoFactory {
         var newConfig = driveToPoseConfig.dup();
         config.accept(newConfig);
         newConfig.target = mirrorPose(pose, mirrored);
+        poses.add(newConfig.target);
         return driveToPoseBase.get().driveToPose(newConfig);
     }
 
@@ -130,6 +146,7 @@ public class AutoFactory {
                             autoRoutine.accept(coroutine);
                         })
                         .named(name),
-                startPose);
+                startPose,
+                poses);
     }
 }

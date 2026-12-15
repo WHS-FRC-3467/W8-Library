@@ -40,7 +40,6 @@ public class AutoUtil {
             String name = auto.getClass().getName();
             Consumer<AutoFactoryCreator> autoCreator = creator -> {
                 auto.create(creator, ctx);
-                //                var cmd = auto.create(creator, ctx);
                 autoSelector.add(creator.getName(), () -> auto.create(creator, ctx));
             };
 

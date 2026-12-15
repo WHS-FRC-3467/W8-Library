@@ -23,7 +23,7 @@ public class Example implements Auto {
     public AutoCommand create(AutoFactoryCreator creator, AutoCtx ctx) {
         var factory = creator.config(config -> {
             config.canMirror = true;
-            config.startPose = AutoConstants.TRENCH_START;
+            config.setStartPose(AutoConstants.TRENCH_START);
         });
 
         var bumpEnd = factory.createPose(AutoConstants.BUMP_END);

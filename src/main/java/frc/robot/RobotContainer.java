@@ -93,8 +93,7 @@ public class RobotContainer {
         autoChooser.onChange(command -> {
             var cmd = command.get();
             autoCommand = cmd.command;
-            startPose = cmd.startPose;
-            // a.getStartPose().ifPresent(pose -> startPose = pose);
+            cmd.startPose.ifPresent(pose -> startPose = pose);
         });
 
         GamePieceVisualizer algae =
