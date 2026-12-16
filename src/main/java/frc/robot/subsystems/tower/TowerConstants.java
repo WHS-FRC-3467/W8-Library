@@ -30,11 +30,14 @@ import frc.lib.actuators.flywheel.FlywheelActuatorSim;
 import frc.lib.io.motor.MotorIO;
 import frc.lib.io.motor.MotorIO.PIDSlot;
 import frc.lib.io.motor.MotorIOTalonFX;
+import frc.lib.io.motor.MotorIOTalonFX.TalonFXFollower;
 import frc.lib.io.motor.MotorIOTalonFXSim;
+import frc.lib.util.Device;
 import frc.lib.util.PID;
 import frc.robot.Constants;
 import frc.robot.Ports;
 import frc.robot.Robot;
+import java.security.InvalidParameterException;
 import org.wpilib.math.system.DCMotor;
 import org.wpilib.units.measure.AngularVelocity;
 import org.wpilib.units.measure.Distance;
@@ -50,11 +53,26 @@ public class TowerConstants {
 
     public static final AngularVelocity TOLERANCE = MAX_VELOCITY.times(0.2);
 
-    private static final DCMotor DCMOTOR = DCMotor.getKrakenX44Foc(1);
     public static final MomentOfInertia MOI = KilogramSquareMeters.of(0.01);
 
     // Velocity PID
     public static final PID SLOT0_PID = new PID(5.0, 0.0, 0.0).withS(14.0).withV(0.5);
+
+    private static final record FOLLOWER_CONFIG(Device.CAN port, boolean opposesMain) {}
+    ;
+
+    // The number of motors in the motor group, equal to the leader + all followers
+    private static final int NUM_MOTORS = 1;
+    // Motor type for use in electrical modeling
+    private static final MotorType MOTOR_TYPE = MotorType.KrakenX44;
+    // DC Motor model (qty = 1) for use in PowerProfiler mechanical calculations
+    private static final DCMotor MOTOR_MODEL = DCMotor.getKrakenX44Foc(1);
+    // DC Motor object (qty = NUM_MOTORS) for use in mechanism simulation
+    private static final DCMotor MOTOR_GROUP = DCMotor.getKrakenX44Foc(NUM_MOTORS);
+    // CAN port of the motor leader
+    private static final Device.CAN LEADER_PORT = Ports.tower;
+    // Follower data
+    private static final TalonFXFollower[] FOLLOWERS = getFollowers();
 
     /**
      * Creates a TalonFX motor controller configuration for the tower mechanism. Configures current
@@ -103,27 +121,46 @@ public class TowerConstants {
     public static Tower get() {
         FlywheelActuator<?> mechanism;
         switch (Constants.CURRENT_MODE) {
-            case REAL:
-                mechanism = new FlywheelActuatorReal(NAME, new MotorIOTalonFX(NAME, getFXConfig(), Ports.tower));
-                break;
-            case SIM:
+            case REAL ->
+                mechanism =
+                        new FlywheelActuatorReal(NAME, new MotorIOTalonFX(NAME, getFXConfig(), LEADER_PORT, FOLLOWERS));
+            case SIM ->
                 mechanism = new FlywheelActuatorSim(
                         NAME,
-                        new MotorIOTalonFXSim(NAME, MotorType.KrakenX44, DCMOTOR, getFXConfig(), Ports.tower),
-                        DCMOTOR,
+                        new MotorIOTalonFXSim(NAME, MOTOR_TYPE, MOTOR_MODEL, getFXConfig(), LEADER_PORT, FOLLOWERS),
+                        MOTOR_GROUP,
                         GEARING,
-                        1,
+                        NUM_MOTORS,
                         MOI,
                         TOLERANCE);
-                break;
-            case REPLAY:
-                mechanism = new FlywheelActuator<>(NAME, new MotorIO() {}) {};
-                break;
-            default:
-                throw new IllegalStateException("Unrecognized Robot Mode");
+            case REPLAY -> mechanism = new FlywheelActuator<>(NAME, new MotorIO() {}) {};
+            default -> throw new IllegalStateException("Unrecognized Robot Mode");
         }
         mechanism.enableTunablePID(PIDSlot.SLOT_0, SLOT0_PID);
         mechanism.withRadius(RADIUS);
         return new Tower(mechanism);
+    }
+
+    /**
+     * Return an array of TalonFX followers for use in mechanism generation. Providing an empty parameter
+     * list safely returns a zero length array of followers.
+     *
+     * @param configs Relevant {@link FOLLOWER_CONFIG} files, one for each follower
+     *
+     * @return An array of followers for use in mechanism generation
+     */
+    private static TalonFXFollower[] getFollowers(FOLLOWER_CONFIG... configs) {
+        int configsLength = configs.length;
+        int numFollowers = NUM_MOTORS - 1;
+        if (configsLength != numFollowers) {
+            throw new InvalidParameterException(String.format(
+                    "Number of followers (%.6f) doesn't match" + "passed number of follower config files (%.6f)",
+                    numFollowers, configsLength));
+        }
+        TalonFXFollower[] followers = new TalonFXFollower[numFollowers];
+        for (int i = 0; i < numFollowers; i++) {
+            followers[i] = new TalonFXFollower(configs[i].port(), configs[i].opposesMain());
+        }
+        return followers;
     }
 }

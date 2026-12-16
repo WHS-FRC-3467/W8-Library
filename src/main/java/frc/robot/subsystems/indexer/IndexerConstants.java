@@ -10,8 +10,6 @@ import static org.wpilib.units.Units.KilogramSquareMeters;
 import static org.wpilib.units.Units.RotationsPerSecond;
 import static org.wpilib.units.Units.RotationsPerSecondPerSecond;
 
-import org.wpilib.hardware.bus.CAN;
-
 import com.ctre.phoenix6.configs.Slot0Configs;
 import com.ctre.phoenix6.configs.TalonFXConfiguration;
 import com.ctre.phoenix6.signals.InvertedValue;
@@ -30,6 +28,7 @@ import frc.lib.util.PID;
 import frc.robot.Constants;
 import frc.robot.Ports;
 import frc.robot.Robot;
+import java.security.InvalidParameterException;
 import org.wpilib.math.system.DCMotor;
 import org.wpilib.units.measure.AngularAcceleration;
 import org.wpilib.units.measure.AngularVelocity;
@@ -46,12 +45,19 @@ public class IndexerConstants {
     public static final AngularAcceleration MAX_ACCELERATION = RotationsPerSecondPerSecond.of(193.0);
 
     private static final double GEARING = (42.0 / 26.0);
-
     public static final Distance RADIUS = Inches.of(1.25);
 
     public static final AngularVelocity TOLERANCE = RotationsPerSecond.of(5.0);
     public static final Current SUPPLY_CURRENT_LIMIT = Amps.of(30.0);
     public static final Current BROWNOUT_SUPPLY_CURRENT_LIMIT = Amps.of(20.0);
+
+    public static final MomentOfInertia MOI = KilogramSquareMeters.of(0.001);
+
+    // Velocity PID
+    public static final PID SLOT0_PID = new PID(5.0, 0.0, 0.0).withS(5.0);
+
+    private static final record FOLLOWER_CONFIG(Device.CAN port, boolean opposesMain) {}
+    ;
 
     // The number of motors in the motor group, equal to the leader + all followers
     private static final int NUM_MOTORS = 2;
@@ -61,11 +67,10 @@ public class IndexerConstants {
     private static final DCMotor MOTOR_MODEL = DCMotor.getKrakenX60Foc(1);
     // DC Motor object (qty = NUM_MOTORS) for use in mechanism simulation
     private static final DCMotor MOTOR_GROUP = DCMotor.getKrakenX60Foc(NUM_MOTORS);
-
-    public static final MomentOfInertia MOI = KilogramSquareMeters.of(0.001);
-
-    // Velocity PID
-    public static final PID SLOT0_PID = new PID(5.0, 0.0, 0.0).withS(5.0);
+    // CAN port of the motor leader
+    private static final Device.CAN LEADER_PORT = Ports.indexer;
+    // Follower data
+    private static final TalonFXFollower[] FOLLOWERS = getFollowers(new FOLLOWER_CONFIG(Ports.indexerFollower, false));
 
     /**
      * Creates and configures a TalonFX motor controller configuration for the indexer.
@@ -114,20 +119,12 @@ public class IndexerConstants {
         FlywheelActuator<?> mechanism;
         switch (Constants.CURRENT_MODE) {
             case REAL ->
-                mechanism = new FlywheelActuatorReal(
-                        NAME,
-                        new MotorIOTalonFX(
-                                NAME, getFXConfig(), Ports.indexer, new TalonFXFollower(Ports.indexerFollower, false)));
+                mechanism =
+                        new FlywheelActuatorReal(NAME, new MotorIOTalonFX(NAME, getFXConfig(), LEADER_PORT, FOLLOWERS));
             case SIM ->
                 mechanism = new FlywheelActuatorSim(
                         NAME,
-                        new MotorIOTalonFXSim(
-                                NAME,
-                                MOTOR_TYPE,
-                                MOTOR_MODEL,
-                                getFXConfig(),
-                                Ports.indexer,
-                                new TalonFXFollower(Ports.indexerFollower, false)),
+                        new MotorIOTalonFXSim(NAME, MOTOR_TYPE, MOTOR_MODEL, getFXConfig(), LEADER_PORT, FOLLOWERS),
                         MOTOR_GROUP,
                         GEARING,
                         NUM_MOTORS,
@@ -151,8 +148,26 @@ public class IndexerConstants {
         return new Indexer(getMechanism());
     }
 
-    private static TalonFXFollower getFollowers(Device.CAN id, boolean opposesMain, int numMotors) {
-        TalonFXFollower[] followers = new TalonFXFollower[numMotors];
-        return new TalonFXFollower(id, opposesMain);
+    /**
+     * Return an array of TalonFX followers for use in mechanism generation. Providing an empty parameter
+     * list safely returns a zero length array of followers.
+     *
+     * @param configs Relevant {@link FOLLOWER_CONFIG} files, one for each follower
+     *
+     * @return An array of followers for use in mechanism generation
+     */
+    private static TalonFXFollower[] getFollowers(FOLLOWER_CONFIG... configs) {
+        int configsLength = configs.length;
+        int numFollowers = NUM_MOTORS - 1;
+        if (configsLength != numFollowers) {
+            throw new InvalidParameterException(String.format(
+                    "Number of followers (%.6f) doesn't match" + "passed number of follower config files (%.6f)",
+                    numFollowers, configsLength));
+        }
+        TalonFXFollower[] followers = new TalonFXFollower[numFollowers];
+        for (int i = 0; i < numFollowers; i++) {
+            followers[i] = new TalonFXFollower(configs[i].port(), configs[i].opposesMain());
+        }
+        return followers;
     }
 }
