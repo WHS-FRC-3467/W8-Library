@@ -15,7 +15,6 @@
 
 package frc.robot;
 
-import frc.lib.util.GamePieceVisualizer;
 import frc.lib.util.PowerProfiler;
 import frc.robot.commands.DriveCommands;
 import frc.robot.subsystems.drive.Drive;
@@ -26,6 +25,7 @@ import frc.robot.subsystems.intake.IntakeLinearConstants;
 import frc.robot.subsystems.intake.IntakeRoller;
 import frc.robot.subsystems.intake.IntakeRollerConstants;
 import frc.robot.subsystems.intake.IntakeSlide;
+import frc.robot.subsystems.intake.IntakeSuperstructure;
 import frc.robot.subsystems.shooter.Flywheel;
 import frc.robot.subsystems.shooter.FlywheelConstants;
 import frc.robot.subsystems.shooter.Hood;
@@ -37,9 +37,6 @@ import frc.robot.subsystems.vision.VisionConstants;
 import org.wpilib.command3.button.CommandXboxController;
 import org.wpilib.driverstation.GenericHID;
 import org.wpilib.driverstation.XboxController;
-import org.wpilib.math.geometry.Pose3d;
-import org.wpilib.math.geometry.Rotation3d;
-import org.wpilib.math.geometry.Translation3d;
 
 /**
  * This class is where the bulk of the robot should be declared. Since Command-based is a
@@ -54,8 +51,13 @@ public class RobotContainer {
 
     // Subsystems
     public final Drive drive;
+
     private final IntakeSlide intakeSlide;
     private final IntakeRoller intakeRoller;
+
+    // Coordinates the intake's mechanisms
+    private final IntakeSuperstructure intakeSuperstructure;
+
     private final Indexer indexer;
     private final Tower tower;
     private final Flywheel flywheel;
@@ -70,22 +72,25 @@ public class RobotContainer {
     /** The container for the robot. Contains subsystems, IO devices, and commands. */
     public RobotContainer() {
         drive = DriveConstants.get();
+
         intakeSlide = new IntakeSlide(IntakeLinearConstants.getMechanism());
         intakeRoller = new IntakeRoller(IntakeRollerConstants.getMechanism());
+
+        intakeSuperstructure = new IntakeSuperstructure(intakeSlide, intakeRoller);
+
         indexer = IndexerConstants.get();
         tower = TowerConstants.get();
         flywheel = new Flywheel(FlywheelConstants.get());
         hood = new Hood(HoodConstants.get());
-        superstructure = new Superstructure(intakeSlide, intakeRoller, indexer, tower, flywheel, hood);
+
+        superstructure = new Superstructure(intakeSuperstructure, indexer, tower, flywheel, hood);
+
         VisionConstants.create();
 
         // Configure the button bindings
         configureButtonBindings();
         // Register mechanisms and generic power channels with the power profiler for logging
         registerMechanismsAndGenerics();
-
-        GamePieceVisualizer algae =
-                new GamePieceVisualizer("Algae", new Pose3d(new Translation3d(3, 3, 1), new Rotation3d(0, 0, 0)));
     }
 
     /**
