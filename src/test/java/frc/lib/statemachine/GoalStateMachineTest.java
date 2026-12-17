@@ -221,4 +221,79 @@ class GoalStateMachineTest {
 
         assertThrows(IllegalStateException.class, incomplete::start);
     }
+
+    /** Builds a second machine with hooks on RUN, since the shared one is already started. */
+    private GoalStateMachine<Goal> hookedMachine(List<String> log) {
+        GoalStateMachine<Goal> hooked = new GoalStateMachine<>("Hooked", new TestMechanism(), Goal.class, Goal.STOP);
+        hooked.addState(Goal.STOP, c -> log.add("body STOP"));
+        hooked.addState(Goal.RUN, c -> log.add("body RUN"));
+        hooked.addState(Goal.DONE, c -> log.add("body DONE"));
+        hooked.addTransition(Goal.RUN, Goal.DONE, () -> runIsDone);
+        hooked.onEnter(Goal.RUN, () -> log.add("enter RUN"));
+        hooked.onEnter(Goal.RUN, () -> log.add("enter RUN 2"));
+        hooked.onExit(Goal.RUN, () -> log.add("exit RUN"));
+        return hooked;
+    }
+
+    @Test
+    void enterAndExitHooksRunOnRequests() {
+        // Use the hooked machine instead of the shared one, which owns a different mechanism.
+        scheduler.cancelAll();
+        List<String> log = new ArrayList<>();
+        GoalStateMachine<Goal> hooked = hookedMachine(log);
+        hooked.start();
+        runScheduler(1);
+        assertEquals(List.of("body STOP"), log);
+
+        hooked.request(Goal.RUN);
+        runScheduler(2);
+        // Hooks run after the body is scheduled, in the order they were added.
+        assertEquals(List.of("body STOP", "body RUN", "enter RUN", "enter RUN 2"), log);
+
+        hooked.request(Goal.STOP);
+        runScheduler(2);
+        assertEquals(List.of("body STOP", "body RUN", "enter RUN", "enter RUN 2", "exit RUN", "body STOP"), log);
+    }
+
+    @Test
+    void hooksRunOnAutomaticTransitions() {
+        scheduler.cancelAll();
+        List<String> log = new ArrayList<>();
+        GoalStateMachine<Goal> hooked = hookedMachine(log);
+        hooked.start();
+        runScheduler(1);
+        hooked.request(Goal.RUN);
+        runScheduler(2);
+
+        runIsDone = true;
+        runScheduler(2);
+
+        assertEquals(Goal.DONE, hooked.getActive());
+        assertTrue(log.indexOf("exit RUN") < log.indexOf("body DONE"));
+    }
+
+    @Test
+    void hooksRunEveryTimeTheStateIsEntered() {
+        scheduler.cancelAll();
+        List<String> log = new ArrayList<>();
+        GoalStateMachine<Goal> hooked = hookedMachine(log);
+        hooked.start();
+        runScheduler(1);
+
+        for (int i = 0; i < 2; i++) {
+            hooked.request(Goal.RUN);
+            runScheduler(2);
+            hooked.request(Goal.STOP);
+            runScheduler(2);
+        }
+
+        assertEquals(2, log.stream().filter("enter RUN"::equals).count());
+        assertEquals(2, log.stream().filter("exit RUN"::equals).count());
+    }
+
+    @Test
+    void hooksCannotBeAddedAfterStart() {
+        assertThrows(IllegalStateException.class, () -> goals.onEnter(Goal.RUN, () -> {}));
+        assertThrows(IllegalStateException.class, () -> goals.onExit(Goal.RUN, () -> {}));
+    }
 }
