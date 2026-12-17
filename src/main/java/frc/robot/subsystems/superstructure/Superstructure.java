@@ -17,7 +17,7 @@ package frc.robot.subsystems.superstructure;
 
 import frc.lib.statemachine.GoalStateMachine;
 import frc.robot.subsystems.indexer.Indexer;
-import frc.robot.subsystems.intake.IntakeSuperstructure;
+import frc.robot.subsystems.intake.Intake;
 import frc.robot.subsystems.shooter.Flywheel;
 import frc.robot.subsystems.shooter.Hood;
 import frc.robot.subsystems.tower.Tower;
@@ -70,13 +70,13 @@ public class Superstructure implements Mechanism {
      * @param flywheel the shooter flywheel
      * @param hood the shooter hood
      */
-    public Superstructure(IntakeSuperstructure intake, Indexer indexer, Tower tower, Flywheel flywheel, Hood hood) {
+    public Superstructure(Intake intake, Indexer indexer, Tower tower, Flywheel flywheel, Hood hood) {
         readyToShoot = flywheel.atShootSpeed.and(hood.atShootAngle);
 
         goals = new GoalStateMachine<>("Superstructure", this, Goal.class, Goal.STOW);
 
         goals.addState(Goal.STOW, c -> {
-            intake.request(IntakeSuperstructure.Goal.STOW);
+            intake.request(Intake.Goal.STOW);
             indexer.request(Indexer.Goal.STOP);
             tower.request(Tower.Goal.STOP);
             flywheel.request(Flywheel.Goal.IDLE);
@@ -84,7 +84,7 @@ public class Superstructure implements Mechanism {
         });
 
         goals.addState(Goal.INTAKE, c -> {
-            intake.request(IntakeSuperstructure.Goal.INTAKE);
+            intake.request(Intake.Goal.INTAKE);
             indexer.request(Indexer.Goal.STOP);
             tower.request(Tower.Goal.STOP);
             flywheel.request(Flywheel.Goal.IDLE);
@@ -92,7 +92,7 @@ public class Superstructure implements Mechanism {
         });
 
         goals.addState(Goal.AIM, c -> {
-            intake.request(IntakeSuperstructure.Goal.STOW);
+            intake.request(Intake.Goal.STOW);
             indexer.request(Indexer.Goal.STOP);
             tower.request(Tower.Goal.STOP);
             flywheel.request(Flywheel.Goal.SHOOT);
@@ -100,7 +100,7 @@ public class Superstructure implements Mechanism {
         });
 
         goals.addState(Goal.SHOOT, c -> {
-            intake.request(IntakeSuperstructure.Goal.STOW);
+            intake.request(Intake.Goal.STOW);
             flywheel.request(Flywheel.Goal.SHOOT);
             hood.request(Hood.Goal.SHOOT);
             indexer.request(Indexer.Goal.FEED);
@@ -108,7 +108,7 @@ public class Superstructure implements Mechanism {
         });
 
         goals.addState(Goal.EJECT, c -> {
-            intake.request(IntakeSuperstructure.Goal.EJECT);
+            intake.request(Intake.Goal.EJECT);
             flywheel.request(Flywheel.Goal.IDLE);
             hood.request(Hood.Goal.STOW);
             indexer.request(Indexer.Goal.EJECT);
@@ -116,7 +116,7 @@ public class Superstructure implements Mechanism {
         });
 
         goals.addState(Goal.HOME, c -> {
-            intake.request(IntakeSuperstructure.Goal.HOME);
+            intake.request(Intake.Goal.HOME);
             flywheel.request(Flywheel.Goal.IDLE);
             hood.request(Hood.Goal.STOW);
             indexer.request(Indexer.Goal.EJECT);

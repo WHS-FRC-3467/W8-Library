@@ -27,7 +27,7 @@ import org.wpilib.command3.Mechanism;
  *
  * <p>The drivetrain is not part of this state machine. It keeps its own commands.
  */
-public class IntakeSuperstructure implements Mechanism {
+public class Intake implements Mechanism {
     /** The states the robot can be in. */
     public enum Goal {
         /** Everything stopped and stowed. */
@@ -50,8 +50,8 @@ public class IntakeSuperstructure implements Mechanism {
      * @param slide the intake slide
      * @param roller the intake roller
      */
-    public IntakeSuperstructure(IntakeSlide slide, IntakeRoller roller) {
-        goals = new GoalStateMachine<>("IntakeSuperstructure", this, Goal.class, Goal.STOW);
+    public Intake(IntakeSlide slide, IntakeRoller roller) {
+        goals = new GoalStateMachine<>("Intake", this, Goal.class, Goal.STOW);
 
         goals.addState(Goal.STOW, c -> {
             // Keep the roller turning while the intake is pulled in so game pieces aren't dropped,

@@ -25,7 +25,7 @@ import frc.robot.subsystems.intake.IntakeLinearConstants;
 import frc.robot.subsystems.intake.IntakeRoller;
 import frc.robot.subsystems.intake.IntakeRollerConstants;
 import frc.robot.subsystems.intake.IntakeSlide;
-import frc.robot.subsystems.intake.IntakeSuperstructure;
+import frc.robot.subsystems.intake.Intake;
 import frc.robot.subsystems.shooter.Flywheel;
 import frc.robot.subsystems.shooter.FlywheelConstants;
 import frc.robot.subsystems.shooter.Hood;
@@ -56,7 +56,7 @@ public class RobotContainer {
     private final IntakeRoller intakeRoller;
 
     // Coordinates the intake's mechanisms
-    private final IntakeSuperstructure intakeSuperstructure;
+    private final Intake intake;
 
     private final Indexer indexer;
     private final Tower tower;
@@ -76,14 +76,14 @@ public class RobotContainer {
         intakeSlide = new IntakeSlide(IntakeLinearConstants.getMechanism());
         intakeRoller = new IntakeRoller(IntakeRollerConstants.getMechanism());
 
-        intakeSuperstructure = new IntakeSuperstructure(intakeSlide, intakeRoller);
+        intake = new Intake(intakeSlide, intakeRoller);
 
         indexer = IndexerConstants.get();
         tower = TowerConstants.get();
         flywheel = new Flywheel(FlywheelConstants.get());
         hood = new Hood(HoodConstants.get());
 
-        superstructure = new Superstructure(intakeSuperstructure, indexer, tower, flywheel, hood);
+        superstructure = new Superstructure(intake, indexer, tower, flywheel, hood);
 
         VisionConstants.create();
 

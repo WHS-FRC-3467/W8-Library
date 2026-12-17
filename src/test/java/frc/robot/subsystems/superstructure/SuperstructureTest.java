@@ -25,7 +25,7 @@ import frc.robot.subsystems.intake.IntakeLinearConstants;
 import frc.robot.subsystems.intake.IntakeRoller;
 import frc.robot.subsystems.intake.IntakeRollerConstants;
 import frc.robot.subsystems.intake.IntakeSlide;
-import frc.robot.subsystems.intake.IntakeSuperstructure;
+import frc.robot.subsystems.intake.Intake;
 import frc.robot.subsystems.shooter.Flywheel;
 import frc.robot.subsystems.shooter.FlywheelConstants;
 import frc.robot.subsystems.shooter.Hood;
@@ -53,7 +53,7 @@ class SuperstructureTest {
     private static IntakeSlide slide;
     private static IntakeRoller roller;
 
-    private static IntakeSuperstructure intake;
+    private static Intake intake;
 
     private static Indexer indexer;
     private static Tower tower;
@@ -72,7 +72,7 @@ class SuperstructureTest {
         slide = new IntakeSlide(IntakeLinearConstants.getMechanism());
         roller = new IntakeRoller(IntakeRollerConstants.getMechanism());
 
-        intake = new IntakeSuperstructure(slide, roller);
+        intake = new Intake(slide, roller);
 
         indexer = IndexerConstants.get();
         tower = TowerConstants.get();
