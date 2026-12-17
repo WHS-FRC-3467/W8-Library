@@ -21,14 +21,13 @@ import static org.wpilib.units.Units.MetersPerSecondPerSecond;
 import static org.wpilib.units.Units.RotationsPerSecond;
 import static org.wpilib.units.Units.RotationsPerSecondPerSecond;
 
+import frc.lib.util.AutoUtil;
 import frc.lib.util.DriveToPoseBase.DriveToPoseConfig;
 import frc.lib.util.GamePieceVisualizer;
 import frc.lib.util.PowerProfiler;
 import frc.robot.commands.DriveCommands;
-import frc.robot.commands.DriveToPose;
 import frc.robot.commands.autos.Auto;
 import frc.robot.commands.autos.AutoCtx;
-import frc.robot.commands.autos.AutoUtil;
 import frc.robot.commands.autos.Example;
 import frc.robot.subsystems.drive.Drive;
 import frc.robot.subsystems.drive.DriveConstants;
@@ -114,7 +113,6 @@ public class RobotContainer {
         AutoUtil.addToChooser(autoChooser, new Example("ExampleLeft", false));
         AutoUtil.addToChooser(autoChooser, new Example("ExampleRight", true));
         autoChooser.onChange(auto -> {
-            AutoUtil.driveToPoseClass = new DriveToPose(drive);
             var poses = auto.getPoses();
             startPose = poses.get(0);
             Logger.recordOutput("AutoPreview", poses.toArray(Pose2d[]::new));

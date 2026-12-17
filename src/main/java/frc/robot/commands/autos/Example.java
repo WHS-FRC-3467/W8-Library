@@ -14,25 +14,29 @@
  */
 package frc.robot.commands.autos;
 
+import frc.lib.util.AutoUtil;
 import java.util.List;
 import lombok.Getter;
-import lombok.RequiredArgsConstructor;
 import org.wpilib.command3.Command;
 import org.wpilib.math.geometry.Pose2d;
 
-@RequiredArgsConstructor
 public class Example implements Auto {
 
-    List<Pose2d> poses = List.of(AutoConstants.TRENCH_START, AutoConstants.BUMP_END, AutoConstants.SHOOT);
+    private List<Pose2d> poses = List.of(AutoConstants.TRENCH_START, AutoConstants.BUMP_END, AutoConstants.SHOOT);
 
     @Getter
     private final String name;
 
-    private final boolean mirrored;
+    private final boolean isMirrored;
+
+    public Example(String name, boolean isMirrored) {
+        this.isMirrored = isMirrored;
+        this.name = name;
+    }
 
     @Override
     public List<Pose2d> getPoses() {
-        return AutoUtil.flipPoses(poses, mirrored);
+        return AutoUtil.flipPoses(poses, isMirrored);
     }
 
     @Override
