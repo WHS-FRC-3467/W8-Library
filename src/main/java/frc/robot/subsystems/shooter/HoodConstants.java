@@ -19,14 +19,21 @@ import frc.lib.actuators.rotary.RotaryActuator.RotaryAxis;
 import frc.lib.actuators.rotary.RotaryActuator.RotaryMechCharacteristics;
 import frc.lib.actuators.rotary.RotaryActuatorReal;
 import frc.lib.actuators.rotary.RotaryActuatorSim;
+import frc.lib.io.absoluteencoder.AbsoluteEncoderIO;
+import frc.lib.io.absoluteencoder.AbsoluteEncoderIOCANCoder;
+import frc.lib.io.absoluteencoder.AbsoluteEncoderIOCANCoderSim;
+import frc.lib.io.absoluteencoder.AbsoluteEncoderIOSim;
 import frc.lib.io.motor.MotorIO;
 import frc.lib.io.motor.MotorIO.PIDSlot;
 import frc.lib.io.motor.MotorIOTalonFX;
+import frc.lib.io.motor.MotorIOTalonFX.TalonFXFollower;
 import frc.lib.io.motor.MotorIOTalonFXSim;
+import frc.lib.util.Device;
 import frc.lib.util.PID;
 import frc.robot.Constants;
 import frc.robot.Ports;
 import frc.robot.Robot;
+import java.security.InvalidParameterException;
 import java.util.Optional;
 import lombok.AccessLevel;
 import lombok.NoArgsConstructor;
@@ -46,13 +53,8 @@ import org.wpilib.units.measure.MomentOfInertia;
 public class HoodConstants {
     public static final String NAME = "Hood";
 
-    public static final Angle TOLERANCE = Degrees.of(1.5);
-
-    private static final double GEARING = (168.0 / 10.0) * (28.0 / 11.0);
-
     // Actual arm angle from horizontal is 15 to 39 deg
     public static final Angle MIN_ANGLE_OFFSET = Degrees.of(15.0);
-
     public static final Angle MIN_ANGLE = Degrees.of(0.0);
     public static final Angle MAX_ANGLE = Degrees.of(27.0);
     public static final Angle STARTING_ANGLE = Degrees.of(0.0);
@@ -61,7 +63,9 @@ public class HoodConstants {
     public static final RotaryMechCharacteristics CONSTANTS =
             new RotaryMechCharacteristics(ARM_LENGTH, MIN_ANGLE, MAX_ANGLE, STARTING_ANGLE, RotaryAxis.PITCH);
 
-    public static final DCMotor DCMOTOR = DCMotor.getKrakenX60(1);
+    private static final double GEARING = (168.0 / 10.0) * (28.0 / 11.0);
+    public static final Angle TOLERANCE = Degrees.of(1.5);
+
     public static final MomentOfInertia MOI = KilogramSquareMeters.of(0.01);
 
     private static PID getPID() {
@@ -74,6 +78,29 @@ public class HoodConstants {
 
     // Positional PID
     public static final PID SLOT0_PID = getPID();
+
+    private static final record FOLLOWER_CONFIG(Device.CAN port, boolean opposesMain) {}
+    ;
+
+    private static final record ENCODER_CONFIG(
+            Device.CAN id, CANcoderConfiguration config, double encoderToMechanismRatio) {}
+    ;
+
+    // The number of motors in the motor group, equal to the leader + all followers
+    private static final int NUM_MOTORS = 1;
+    // Motor type for use in electrical modeling
+    private static final MotorType MOTOR_TYPE = MotorType.KrakenX60;
+    // DC Motor model (qty = 1) for use in PowerProfiler mechanical calculations
+    private static final DCMotor MOTOR_MODEL = DCMotor.getKrakenX60Foc(1);
+    // DC Motor object (qty = NUM_MOTORS) for use in mechanism simulation
+    private static final DCMotor MOTOR_GROUP = DCMotor.getKrakenX60Foc(NUM_MOTORS);
+    // CAN port of the motor leader
+    private static final Device.CAN LEADER_PORT = Ports.hood;
+    // Follower data
+    private static final TalonFXFollower[] FOLLOWERS = getFollowers();
+    // Encoder data
+    private static final String ENCODER_NAME = "";
+    private static final ENCODER_CONFIG ENCODER_CONFIG = null;
 
     /**
      * Creates a TalonFX motor controller configuration for the hood mechanism. Configures current
@@ -125,30 +152,84 @@ public class HoodConstants {
     public static RotaryActuator<?, ?> get() {
         RotaryActuator<?, ?> mechanism;
         switch (Constants.CURRENT_MODE) {
-            case REAL:
+            case REAL ->
                 mechanism = new RotaryActuatorReal(
-                        NAME, new MotorIOTalonFX(NAME, getFXConfig(), Ports.hood), CONSTANTS, Optional.empty(), "");
-                break;
-            case SIM:
+                        NAME,
+                        new MotorIOTalonFX(NAME, MOTOR_MODEL, getFXConfig(), LEADER_PORT, FOLLOWERS),
+                        CONSTANTS,
+                        getRealEncoder(ENCODER_CONFIG),
+                        ENCODER_NAME);
+            case SIM ->
                 mechanism = new RotaryActuatorSim(
                         NAME,
-                        new MotorIOTalonFXSim(NAME, MotorType.KrakenX60, DCMOTOR, getFXConfig(), Ports.hood),
-                        DCMOTOR,
+                        new MotorIOTalonFXSim(NAME, MOTOR_TYPE, MOTOR_MODEL, getFXConfig(), LEADER_PORT, FOLLOWERS),
+                        MOTOR_GROUP,
                         GEARING,
-                        1,
+                        NUM_MOTORS,
                         MOI,
                         false,
                         CONSTANTS,
-                        Optional.empty(),
-                        "");
-                break;
-            case REPLAY:
-                mechanism = new RotaryActuator<>(NAME, CONSTANTS, new MotorIO() {}, Optional.empty(), "") {};
-                break;
-            default:
-                throw new IllegalStateException("Unrecognized Robot Mode");
+                        getSimulatedEncoder(ENCODER_CONFIG),
+                        ENCODER_NAME);
+            case REPLAY -> mechanism = new RotaryActuator<>(NAME, CONSTANTS, new MotorIO() {}, Optional.empty(), "") {};
+            default -> throw new IllegalStateException("Unrecognized Robot Mode");
         }
         mechanism.enableTunablePID(PIDSlot.SLOT_0, SLOT0_PID);
         return mechanism;
+    }
+
+    /**
+     * Return an array of TalonFX followers for use in mechanism generation. Providing an empty parameter
+     * list safely returns a zero length array of followers for mechanisms without followers.
+     *
+     * @param configs Relevant {@link FOLLOWER_CONFIG} objects, one for each follower
+     *
+     * @return An array of followers for use in mechanism generation
+     */
+    private static TalonFXFollower[] getFollowers(FOLLOWER_CONFIG... configs) {
+        int configsLength = configs.length;
+        int numFollowers = NUM_MOTORS - 1;
+        if (configsLength != numFollowers) {
+            throw new InvalidParameterException(String.format(
+                    "Number of followers (%d) doesn't match " + "passed number of follower config files (%d)",
+                    numFollowers, configsLength));
+        }
+        TalonFXFollower[] followers = new TalonFXFollower[numFollowers];
+        for (int i = 0; i < numFollowers; i++) {
+            followers[i] = new TalonFXFollower(configs[i].port(), configs[i].opposesMain());
+        }
+        return followers;
+    }
+
+    /**
+     * Return a real absolute CANcoder. Passing null into the parameter list safely returns an empty encoder
+     * object for mechanisms without an external encoder.
+     *
+     * @param config Relevant {@link ENCODER_CONFIG} object
+     *
+     * @return a real CANCoder object for use in mechanism generation
+     */
+    private static Optional<AbsoluteEncoderIO> getRealEncoder(ENCODER_CONFIG config) {
+        if (config == null) {
+            return Optional.empty();
+        }
+        return Optional.of(
+                new AbsoluteEncoderIOCANCoder(config.id(), config.config(), config.encoderToMechanismRatio()));
+    }
+
+    /**
+     * Return a simulated absolute CANcoder. Passing null into the parameter list safely returns an empty encoder
+     * object for mechanisms without an external encoder.
+     *
+     * @param config Relevant {@link ENCODER_CONFIG} object
+     *
+     * @return a simulated CANCoder object for use in mechanism generation
+     */
+    private static Optional<AbsoluteEncoderIOSim> getSimulatedEncoder(ENCODER_CONFIG config) {
+        if (config == null) {
+            return Optional.empty();
+        }
+        return Optional.of(
+                new AbsoluteEncoderIOCANCoderSim(config.id(), config.config(), config.encoderToMechanismRatio()));
     }
 }

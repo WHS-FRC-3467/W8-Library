@@ -122,8 +122,8 @@ public class TowerConstants {
         FlywheelActuator<?> mechanism;
         switch (Constants.CURRENT_MODE) {
             case REAL ->
-                mechanism =
-                        new FlywheelActuatorReal(NAME, new MotorIOTalonFX(NAME, getFXConfig(), LEADER_PORT, FOLLOWERS));
+                mechanism = new FlywheelActuatorReal(
+                        NAME, new MotorIOTalonFX(NAME, MOTOR_MODEL, getFXConfig(), LEADER_PORT, FOLLOWERS));
             case SIM ->
                 mechanism = new FlywheelActuatorSim(
                         NAME,
@@ -143,9 +143,9 @@ public class TowerConstants {
 
     /**
      * Return an array of TalonFX followers for use in mechanism generation. Providing an empty parameter
-     * list safely returns a zero length array of followers.
+     * list safely returns a zero length array of followers for mechanisms without followers.
      *
-     * @param configs Relevant {@link FOLLOWER_CONFIG} files, one for each follower
+     * @param configs Relevant {@link FOLLOWER_CONFIG} objects, one for each follower
      *
      * @return An array of followers for use in mechanism generation
      */
@@ -154,7 +154,7 @@ public class TowerConstants {
         int numFollowers = NUM_MOTORS - 1;
         if (configsLength != numFollowers) {
             throw new InvalidParameterException(String.format(
-                    "Number of followers (%.6f) doesn't match" + "passed number of follower config files (%.6f)",
+                    "Number of followers (%d) doesn't match " + "passed number of follower config files (%d)",
                     numFollowers, configsLength));
         }
         TalonFXFollower[] followers = new TalonFXFollower[numFollowers];
