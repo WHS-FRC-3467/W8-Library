@@ -24,8 +24,6 @@ import org.wpilib.command3.Mechanism;
  *
  * <p>Drivers and autos only ever talk to this class, through the command methods at the bottom.
  * They never request mechanism goals directly.
- *
- * <p>The drivetrain is not part of this state machine. It keeps its own commands.
  */
 public class Intake implements Mechanism {
     /** The states the robot can be in. */

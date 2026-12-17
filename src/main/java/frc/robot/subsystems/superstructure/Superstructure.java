@@ -18,8 +18,7 @@ package frc.robot.subsystems.superstructure;
 import frc.lib.statemachine.GoalStateMachine;
 import frc.robot.subsystems.indexer.Indexer;
 import frc.robot.subsystems.intake.Intake;
-import frc.robot.subsystems.shooter.Flywheel;
-import frc.robot.subsystems.shooter.Hood;
+import frc.robot.subsystems.shooter.Shooter;
 import frc.robot.subsystems.tower.Tower;
 import org.wpilib.command3.Command;
 import org.wpilib.command3.Mechanism;
@@ -67,11 +66,10 @@ public class Superstructure implements Mechanism {
      * @param intake the intake superstructure
      * @param indexer the indexer
      * @param tower the tower
-     * @param flywheel the shooter flywheel
-     * @param hood the shooter hood
+     * @param shooter the shooter
      */
-    public Superstructure(Intake intake, Indexer indexer, Tower tower, Flywheel flywheel, Hood hood) {
-        readyToShoot = flywheel.atShootSpeed.and(hood.atShootAngle);
+    public Superstructure(Intake intake, Indexer indexer, Tower tower, Shooter shooter) {
+        readyToShoot = shooter.readyToShoot;
 
         goals = new GoalStateMachine<>("Superstructure", this, Goal.class, Goal.STOW);
 
@@ -79,52 +77,53 @@ public class Superstructure implements Mechanism {
             intake.request(Intake.Goal.STOW);
             indexer.request(Indexer.Goal.STOP);
             tower.request(Tower.Goal.STOP);
-            flywheel.request(Flywheel.Goal.IDLE);
-            hood.request(Hood.Goal.STOW);
+            shooter.request(Shooter.Goal.STOW);
+        });
+
+        goals.addState(Goal.INTAKE_EXTEND, c -> {
+            intake.request(Intake.Goal.EXTEND);
+            indexer.request(Indexer.Goal.STOP);
+            tower.request(Tower.Goal.STOP);
+            shooter.request(Shooter.Goal.STOW);
         });
 
         goals.addState(Goal.INTAKE, c -> {
             intake.request(Intake.Goal.INTAKE);
             indexer.request(Indexer.Goal.STOP);
             tower.request(Tower.Goal.STOP);
-            flywheel.request(Flywheel.Goal.IDLE);
-            hood.request(Hood.Goal.STOW);
+            shooter.request(Shooter.Goal.STOW);
         });
 
         goals.addState(Goal.AIM, c -> {
             intake.request(Intake.Goal.STOW);
             indexer.request(Indexer.Goal.STOP);
             tower.request(Tower.Goal.STOP);
-            flywheel.request(Flywheel.Goal.SHOOT);
-            hood.request(Hood.Goal.SHOOT);
+            shooter.request(Shooter.Goal.SHOOT);
         });
 
         goals.addState(Goal.SHOOT, c -> {
             intake.request(Intake.Goal.STOW);
-            flywheel.request(Flywheel.Goal.SHOOT);
-            hood.request(Hood.Goal.SHOOT);
+            shooter.request(Shooter.Goal.SHOOT);
             indexer.request(Indexer.Goal.FEED);
             tower.request(Tower.Goal.FEED);
         });
 
         goals.addState(Goal.EJECT, c -> {
             intake.request(Intake.Goal.EJECT);
-            flywheel.request(Flywheel.Goal.IDLE);
-            hood.request(Hood.Goal.STOW);
+            shooter.request(Shooter.Goal.STOW);
             indexer.request(Indexer.Goal.EJECT);
             tower.request(Tower.Goal.EJECT);
         });
 
         goals.addState(Goal.HOME, c -> {
             intake.request(Intake.Goal.HOME);
-            flywheel.request(Flywheel.Goal.IDLE);
-            hood.request(Hood.Goal.STOW);
+            shooter.request(Shooter.Goal.STOW);
             indexer.request(Indexer.Goal.EJECT);
             tower.request(Tower.Goal.EJECT);
         });
 
         // The only way into SHOOT: the robot must be aiming and the shooter must be ready.
-        goals.addTransition(Goal.AIM, Goal.SHOOT, readyToShoot);
+        goals.addTransition(Goal.AIM, Goal.SHOOT, shooter.readyToShoot);
 
         goals.start();
 

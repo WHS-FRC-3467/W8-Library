@@ -21,15 +21,16 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import frc.robot.subsystems.indexer.Indexer;
 import frc.robot.subsystems.indexer.IndexerConstants;
+import frc.robot.subsystems.intake.Intake;
 import frc.robot.subsystems.intake.IntakeLinearConstants;
 import frc.robot.subsystems.intake.IntakeRoller;
 import frc.robot.subsystems.intake.IntakeRollerConstants;
 import frc.robot.subsystems.intake.IntakeSlide;
-import frc.robot.subsystems.intake.Intake;
 import frc.robot.subsystems.shooter.Flywheel;
 import frc.robot.subsystems.shooter.FlywheelConstants;
 import frc.robot.subsystems.shooter.Hood;
 import frc.robot.subsystems.shooter.HoodConstants;
+import frc.robot.subsystems.shooter.Shooter;
 import frc.robot.subsystems.superstructure.Superstructure.Goal;
 import frc.robot.subsystems.tower.Tower;
 import frc.robot.subsystems.tower.TowerConstants;
@@ -57,8 +58,11 @@ class SuperstructureTest {
 
     private static Indexer indexer;
     private static Tower tower;
+
     private static Flywheel flywheel;
     private static Hood hood;
+
+    private static Shooter shooter;
 
     private static Superstructure superstructure;
 
@@ -76,10 +80,13 @@ class SuperstructureTest {
 
         indexer = IndexerConstants.get();
         tower = TowerConstants.get();
+
         flywheel = new Flywheel(FlywheelConstants.get());
         hood = new Hood(HoodConstants.get());
 
-        superstructure = new Superstructure(intake, indexer, tower, flywheel, hood);
+        shooter = new Shooter(flywheel, hood);
+
+        superstructure = new Superstructure(intake, indexer, tower, shooter);
     }
 
     @AfterAll
