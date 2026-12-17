@@ -93,11 +93,7 @@
   "editor.formatOnSave": true,
   "[java]": {
     "editor.detectIndentation": false,
-    "editor.formatOnSave": false,
-    "editor.defaultFormatter": "richardwillis.vscode-spotless-gradle",
-    "editor.codeActionsOnSave": {
-      "source.fixAll.spotlessGradle": "always"
-    }
+    "editor.defaultFormatter": "josevseb.google-java-format-for-vs-code"
   },
   "java.project.sourcePaths": [
     "src/main/java",
@@ -109,6 +105,5 @@
   "java.compile.nullAnalysis.mode": "automatic",
   "java.format.settings.google.extra": "--aosp",
   "java.jdt.ls.vmargs": "-XX:+UseParallelGC -XX:GCTimeRatio=4 -XX:AdaptiveSizePolicyWeight=90 -Dsun.zip.disableMemoryMapping=true -Xmx16G -Xms100m -Xlog:disable",
-  "cmake.ignoreCMakeListsMissing": true,
-  "spotlessGradle.format.enable": true
+  "cmake.ignoreCMakeListsMissing": true
 }

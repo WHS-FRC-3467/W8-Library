@@ -50,7 +50,7 @@ public class AutoCtx {
     }
 
     public Command driveToPose(Pose2d pose) {
-        var newConfig = driveToPoseConfig.dup();
+        var newConfig = driveToPoseConfig.clone();
         newConfig.target = pose;
         return driveToPose.driveToPose(newConfig);
     }

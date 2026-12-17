@@ -38,7 +38,8 @@ public interface DriveToPoseBase {
         public LinearAcceleration maxLinearAcceleration;
         public AngularAcceleration maxAngularAcceleration;
 
-        public DriveToPoseConfig dup() {
+        @Override
+        public DriveToPoseConfig clone() {
             return new DriveToPoseConfig(
                     target,
                     linearTolerance,
