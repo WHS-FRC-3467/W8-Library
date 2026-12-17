@@ -17,8 +17,7 @@ package frc.robot.subsystems.superstructure;
 
 import frc.lib.statemachine.GoalStateMachine;
 import frc.robot.subsystems.indexer.Indexer;
-import frc.robot.subsystems.intake.IntakeRoller;
-import frc.robot.subsystems.intake.IntakeSlide;
+import frc.robot.subsystems.intake.IntakeSuperstructure;
 import frc.robot.subsystems.shooter.Flywheel;
 import frc.robot.subsystems.shooter.Hood;
 import frc.robot.subsystems.tower.Tower;
@@ -39,7 +38,7 @@ public class Superstructure implements Mechanism {
     /** The states the robot can be in. */
     public enum Goal {
         /** Everything stopped and stowed. */
-        IDLE,
+        STOW,
         /** Intake out and collecting. */
         INTAKE,
         /** Flywheel spinning up and hood rising. Switches to SHOOT by itself once both are ready. */
@@ -61,51 +60,35 @@ public class Superstructure implements Mechanism {
     /**
      * Constructs the superstructure.
      *
-     * @param slide the intake slide
-     * @param roller the intake roller
+     * @param intake the intake superstructure
      * @param indexer the indexer
      * @param tower the tower
      * @param flywheel the shooter flywheel
      * @param hood the shooter hood
      */
-    public Superstructure(
-            IntakeSlide slide, IntakeRoller roller, Indexer indexer, Tower tower, Flywheel flywheel, Hood hood) {
+    public Superstructure(IntakeSuperstructure intake, Indexer indexer, Tower tower, Flywheel flywheel, Hood hood) {
         readyToShoot = flywheel.atShootSpeed.and(hood.atShootAngle);
 
-        goals = new GoalStateMachine<>("Superstructure", this, Goal.class, Goal.IDLE);
+        goals = new GoalStateMachine<>("Superstructure", this, Goal.class, Goal.STOW);
 
-        goals.addState(Goal.IDLE, c -> {
+        goals.addState(Goal.STOW, c -> {
+            intake.request(IntakeSuperstructure.Goal.STOW);
             indexer.request(Indexer.Goal.STOP);
             tower.request(Tower.Goal.STOP);
             flywheel.request(Flywheel.Goal.IDLE);
             hood.request(Hood.Goal.STOW);
-
-            // Keep the roller turning while the intake is pulled in so game pieces aren't dropped,
-            // but stop it before it gets close enough to hit the robot.
-            slide.request(IntakeSlide.Goal.RETRACT);
-            if (slide.isRollerSafe.getAsBoolean()) {
-                roller.request(IntakeRoller.Goal.INTAKE);
-                c.waitUntil(slide.isRollerSafe.negate());
-            }
-            roller.request(IntakeRoller.Goal.STOP);
         });
 
         goals.addState(Goal.INTAKE, c -> {
+            intake.request(IntakeSuperstructure.Goal.INTAKE);
             indexer.request(Indexer.Goal.STOP);
             tower.request(Tower.Goal.STOP);
             flywheel.request(Flywheel.Goal.IDLE);
             hood.request(Hood.Goal.STOW);
-
-            // Don't spin the roller until the slide has carried it clear of the robot.
-            slide.request(IntakeSlide.Goal.EXTEND);
-            roller.request(IntakeRoller.Goal.STOP);
-            c.waitUntil(slide.isRollerSafe);
-            roller.request(IntakeRoller.Goal.INTAKE);
         });
 
         goals.addState(Goal.AIM, c -> {
-            slide.request(IntakeSlide.Goal.RETRACT);
-            roller.request(IntakeRoller.Goal.STOP);
+            intake.request(IntakeSuperstructure.Goal.STOW);
             indexer.request(Indexer.Goal.STOP);
             tower.request(Tower.Goal.STOP);
             flywheel.request(Flywheel.Goal.SHOOT);
@@ -113,8 +96,7 @@ public class Superstructure implements Mechanism {
         });
 
         goals.addState(Goal.SHOOT, c -> {
-            slide.request(IntakeSlide.Goal.RETRACT);
-            roller.request(IntakeRoller.Goal.STOP);
+            intake.request(IntakeSuperstructure.Goal.STOW);
             flywheel.request(Flywheel.Goal.SHOOT);
             hood.request(Hood.Goal.SHOOT);
             indexer.request(Indexer.Goal.FEED);
@@ -122,14 +104,11 @@ public class Superstructure implements Mechanism {
         });
 
         goals.addState(Goal.EJECT, c -> {
-            slide.request(IntakeSlide.Goal.EXTEND);
+            intake.request(IntakeSuperstructure.Goal.EJECT);
             flywheel.request(Flywheel.Goal.IDLE);
             hood.request(Hood.Goal.STOW);
             indexer.request(Indexer.Goal.EJECT);
             tower.request(Tower.Goal.EJECT);
-            roller.request(IntakeRoller.Goal.STOP);
-            c.waitUntil(slide.isRollerSafe);
-            roller.request(IntakeRoller.Goal.EJECT);
         });
 
         // The only way into SHOOT: the robot must be aiming and the shooter must be ready.
@@ -155,7 +134,7 @@ public class Superstructure implements Mechanism {
      * @return a command that finishes immediately
      */
     public Command stow() {
-        return goals.requestCommand(Goal.IDLE);
+        return goals.requestCommand(Goal.STOW);
     }
 
     /**

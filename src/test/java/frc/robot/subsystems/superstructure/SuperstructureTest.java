@@ -25,6 +25,7 @@ import frc.robot.subsystems.intake.IntakeLinearConstants;
 import frc.robot.subsystems.intake.IntakeRoller;
 import frc.robot.subsystems.intake.IntakeRollerConstants;
 import frc.robot.subsystems.intake.IntakeSlide;
+import frc.robot.subsystems.intake.IntakeSuperstructure;
 import frc.robot.subsystems.shooter.Flywheel;
 import frc.robot.subsystems.shooter.FlywheelConstants;
 import frc.robot.subsystems.shooter.Hood;
@@ -51,10 +52,14 @@ class SuperstructureTest {
 
     private static IntakeSlide slide;
     private static IntakeRoller roller;
+
+    private static IntakeSuperstructure intake;
+
     private static Indexer indexer;
     private static Tower tower;
     private static Flywheel flywheel;
     private static Hood hood;
+
     private static Superstructure superstructure;
 
     @BeforeAll
@@ -66,11 +71,15 @@ class SuperstructureTest {
 
         slide = new IntakeSlide(IntakeLinearConstants.getMechanism());
         roller = new IntakeRoller(IntakeRollerConstants.getMechanism());
+
+        intake = new IntakeSuperstructure(slide, roller);
+
         indexer = IndexerConstants.get();
         tower = TowerConstants.get();
         flywheel = new Flywheel(FlywheelConstants.get());
         hood = new Hood(HoodConstants.get());
-        superstructure = new Superstructure(slide, roller, indexer, tower, flywheel, hood);
+
+        superstructure = new Superstructure(intake, indexer, tower, flywheel, hood);
     }
 
     @AfterAll
@@ -112,7 +121,7 @@ class SuperstructureTest {
     @Test
     void fullCycle() {
         scheduler.run();
-        assertEquals(Goal.IDLE, superstructure.getState());
+        assertEquals(Goal.STOW, superstructure.getState());
 
         // Intake: the slide goes out, and the roller only starts once it is clear of the robot.
         scheduler.schedule(superstructure.intake());
@@ -134,7 +143,7 @@ class SuperstructureTest {
 
         // Stow: back to IDLE, and the shooter stops reporting ready.
         scheduler.schedule(superstructure.stow());
-        assertTrue(runUntil(() -> superstructure.getState() == Goal.IDLE));
+        assertTrue(runUntil(() -> superstructure.getState() == Goal.STOW));
         assertTrue(runUntil(slide.isRetracted), "slide never retracted");
         // The request takes a loop or two to pass down to the flywheel and back up through the
         // triggers, so give it a few loops rather than checking on the very next one.
