@@ -14,24 +14,35 @@
  */
 package frc.robot.commands.autos;
 
-import frc.lib.util.AutoFactory.AutoCommand;
-import frc.lib.util.AutoFactory.AutoFactoryCreator;
+import java.util.List;
+import lombok.Getter;
+import lombok.RequiredArgsConstructor;
+import org.wpilib.command3.Command;
+import org.wpilib.math.geometry.Pose2d;
 
+@RequiredArgsConstructor
 public class Example implements Auto {
 
+    List<Pose2d> poses = List.of(AutoConstants.TRENCH_START, AutoConstants.BUMP_END, AutoConstants.SHOOT);
+
+    @Getter
+    private final String name;
+
+    private final boolean mirrored;
+
     @Override
-    public AutoCommand create(AutoFactoryCreator creator, AutoCtx ctx) {
-        var factory = creator.config(config -> {
-            config.canMirror = true;
-            config.setStartPose(AutoConstants.TRENCH_START);
-        });
+    public List<Pose2d> getPoses() {
+        return AutoUtil.flipPoses(poses, mirrored);
+    }
 
-        var bumpEnd = factory.createPose(AutoConstants.BUMP_END);
-        var shoot = factory.createPose(AutoConstants.SHOOT);
+    @Override
+    public Command create(AutoCtx ctx) {
 
-        return factory.routine(routine -> {
-            routine.await(bumpEnd);
-            routine.await(shoot);
-        });
+        return Command.noRequirements(c -> {
+                    var poses = this.poses;
+                    c.await(ctx.driveToPose(poses.get(1)));
+                    c.await(ctx.driveToPose(poses.get(2)));
+                })
+                .named(name);
     }
 }

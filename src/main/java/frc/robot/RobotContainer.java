@@ -15,11 +15,19 @@
 
 package frc.robot;
 
-import frc.lib.util.AutoFactory.AutoCommand;
+import static org.wpilib.units.Units.Degrees;
+import static org.wpilib.units.Units.Meters;
+import static org.wpilib.units.Units.MetersPerSecondPerSecond;
+import static org.wpilib.units.Units.RotationsPerSecond;
+import static org.wpilib.units.Units.RotationsPerSecondPerSecond;
+
+import frc.lib.util.DriveToPoseBase.DriveToPoseConfig;
 import frc.lib.util.GamePieceVisualizer;
 import frc.lib.util.PowerProfiler;
 import frc.robot.commands.DriveCommands;
-import frc.robot.commands.autos.Auto.AutoCtx;
+import frc.robot.commands.DriveToPose;
+import frc.robot.commands.autos.Auto;
+import frc.robot.commands.autos.AutoCtx;
 import frc.robot.commands.autos.AutoUtil;
 import frc.robot.commands.autos.Example;
 import frc.robot.subsystems.drive.Drive;
@@ -34,7 +42,7 @@ import frc.robot.subsystems.tower.Tower;
 import frc.robot.subsystems.tower.TowerConstants;
 import frc.robot.subsystems.vision.VisionConstants;
 import java.util.List;
-import java.util.function.Supplier;
+import org.littletonrobotics.junction.Logger;
 import org.wpilib.command3.Command;
 import org.wpilib.command3.button.CommandXboxController;
 import org.wpilib.driverstation.GenericHID;
@@ -43,7 +51,6 @@ import org.wpilib.math.geometry.Pose2d;
 import org.wpilib.math.geometry.Pose3d;
 import org.wpilib.math.geometry.Rotation3d;
 import org.wpilib.math.geometry.Translation3d;
-import org.wpilib.smartdashboard.Field2d;
 import org.wpilib.tunable.Selectable;
 import org.wpilib.tunable.Tunables;
 
@@ -57,8 +64,8 @@ import org.wpilib.tunable.Tunables;
 public class RobotContainer {
     private final GlobalPoseEstimator robotState = GlobalPoseEstimator.getInstance();
     private final PowerProfiler powerProfiler = PowerProfiler.getInstance();
-    private final Selectable<Supplier<AutoCommand>> autoChooser = new Selectable<>();
-    private final Field2d autoPreview = new Field2d();
+    private final Selectable<Auto> autoChooser = new Selectable<>();
+    private final List<Pose2d> autoPreview = List.of();
     public Command autoCommand = null;
     public Pose2d startPose = Pose2d.ZERO;
 
@@ -87,13 +94,31 @@ public class RobotContainer {
         // Register mechanisms and generic power channels with the power profiler for logging
         //  registerMechanismsAndGenerics();
 
-        AutoUtil.createAutos(List.of(new Example()), autoChooser, new AutoCtx(drive, indexer, intake, shooter, tower));
         Tunables.publish("AutoOptions", autoChooser);
-        Tunables.publish("AutoPreview", autoPreview);
-        autoChooser.onChange(command -> {
-            var cmd = command.get();
-            autoCommand = cmd.command;
-            cmd.startPose.ifPresent(pose -> startPose = pose);
+
+        AutoCtx ctx = new AutoCtx(
+                drive,
+                indexer,
+                intake,
+                shooter,
+                tower,
+                new DriveToPoseConfig(
+                        new Pose2d(),
+                        Meters.of(0.2),
+                        Degrees.of(90.0),
+                        DriveConstants.kSpeedAt12Volts,
+                        RotationsPerSecond.of(3.0),
+                        MetersPerSecondPerSecond.of(10.0),
+                        RotationsPerSecondPerSecond.of(20.0)));
+
+        AutoUtil.addToChooser(autoChooser, new Example("ExampleLeft", false));
+        AutoUtil.addToChooser(autoChooser, new Example("ExampleRight", true));
+        autoChooser.onChange(auto -> {
+            AutoUtil.driveToPoseClass = new DriveToPose(drive);
+            var poses = auto.getPoses();
+            startPose = poses.get(0);
+            Logger.recordOutput("AutoPreview", poses.toArray(Pose2d[]::new));
+            autoCommand = auto.create(ctx);
         });
 
         GamePieceVisualizer algae =

@@ -20,43 +20,53 @@ import static org.wpilib.units.Units.MetersPerSecondPerSecond;
 import static org.wpilib.units.Units.RotationsPerSecond;
 import static org.wpilib.units.Units.RotationsPerSecondPerSecond;
 
-import frc.lib.util.AutoFactory.AutoCommand;
-import frc.lib.util.AutoFactory.AutoFactoryCreator;
 import frc.lib.util.DriveToPoseBase.DriveToPoseConfig;
 import frc.robot.commands.DriveToPose;
-import frc.robot.commands.autos.Auto.AutoCtx;
 import frc.robot.subsystems.drive.DriveConstants;
 import java.util.List;
-import java.util.function.Consumer;
-import java.util.function.Supplier;
+import org.wpilib.command3.Command;
+import org.wpilib.driverstation.Alliance;
+import org.wpilib.driverstation.MatchState;
 import org.wpilib.math.geometry.Pose2d;
+import org.wpilib.math.geometry.Rotation2d;
+import org.wpilib.math.geometry.Translation2d;
 import org.wpilib.tunable.Selectable;
 
 public class AutoUtil {
+    public static DriveToPose driveToPoseClass = null;
+    public static DriveToPoseConfig driveToPoseConfig = new DriveToPoseConfig(
+            new Pose2d(),
+            Meters.of(0.2),
+            Degrees.of(90.0),
+            DriveConstants.kSpeedAt12Volts,
+            RotationsPerSecond.of(3.0),
+            MetersPerSecondPerSecond.of(10.0),
+            RotationsPerSecondPerSecond.of(20.0));
 
-    public static void createAutos(List<Auto> autos, Selectable<Supplier<AutoCommand>> autoSelector, AutoCtx ctx) {
+    public static Command driveToPose(Pose2d pose2d) {
+        if (driveToPoseClass == null) return Command.noRequirements(_ -> {}).named("Could not find drive to pose");
+        var newConfig = driveToPoseConfig.dup();
+        newConfig.target = pose2d;
+        return driveToPoseClass.driveToPose(newConfig);
+    }
 
-        for (Auto auto : autos) {
-            String name = auto.getClass().getName();
-            Consumer<AutoFactoryCreator> autoCreator = creator -> {
-                auto.create(creator, ctx);
-                autoSelector.add(creator.getName(), () -> auto.create(creator, ctx));
-            };
+    private static Pose2d transformPose(Pose2d pose, boolean mirrored) {
+        return new Pose2d(
+                        pose.getX(),
+                        pose.getY() * (mirrored ? -1.0 : 1.0),
+                        pose.getRotation().plus(mirrored ? pose.getRotation().times(-2.0) : Rotation2d.ZERO))
+                .rotateAround(
+                        Translation2d.ZERO,
+                        MatchState.getAlliance()
+                                .map(alliance -> alliance == Alliance.BLUE ? Rotation2d.k180deg : Rotation2d.ZERO)
+                                .orElse(Rotation2d.ZERO));
+    }
 
-            AutoFactoryCreator factoryCreator = new AutoFactoryCreator(
-                    name.substring(name.lastIndexOf('.') + 1),
-                    new DriveToPoseConfig(
-                            new Pose2d(),
-                            Meters.of(0.2),
-                            Degrees.of(90.0),
-                            DriveConstants.kSpeedAt12Volts,
-                            RotationsPerSecond.of(3.0),
-                            MetersPerSecondPerSecond.of(10.0),
-                            RotationsPerSecondPerSecond.of(20.0)),
-                    () -> new DriveToPose(ctx.drive()),
-                    autoCreator);
+    public static List<Pose2d> flipPoses(List<Pose2d> poses, boolean mirrored) {
+        return poses.stream().map(p -> transformPose(p, mirrored)).toList();
+    }
 
-            autoCreator.accept(factoryCreator);
-        }
+    public static <A extends Auto> void addToChooser(Selectable<Auto> chooser, A auto) {
+        chooser.add(auto.getName(), auto);
     }
 }

@@ -25,6 +25,7 @@ import frc.robot.GlobalPoseEstimator;
 import frc.robot.subsystems.drive.Drive;
 import org.wpilib.command3.Command;
 import org.wpilib.math.geometry.Rotation2d;
+import org.wpilib.math.geometry.Transform2d;
 import org.wpilib.math.geometry.Translation2d;
 import org.wpilib.math.kinematics.ChassisVelocities;
 
@@ -57,12 +58,16 @@ public class DriveToPose implements DriveToPoseBase {
                     angularController.reset(
                             poseEstimator.getEstimatedPose().getRotation().getRadians(), fieldVelocity.omega);
 
-                    boolean withinDistanceTolerance = false;
+                    Transform2d transformToTarget = config.target.minus(poseEstimator.getEstimatedPose());
 
-                    boolean withinAngularTolerance = false;
+                    boolean withinDistanceTolerance =
+                            Math.abs(transformToTarget.getTranslation().getNorm()) < config.linearTolerance.in(Meters);
 
-                    do {
+                    boolean withinAngularTolerance =
+                            Math.abs(transformToTarget.getRotation().getRadians())
+                                    < config.angularTolerance.in(Radians);
 
+                    while (!(withinDistanceTolerance && withinAngularTolerance)) {
                         linearController.updatePID();
                         angularController.updatePID();
 
@@ -95,7 +100,7 @@ public class DriveToPose implements DriveToPoseBase {
                                 Math.abs(angularController.getPositionError()) < config.angularTolerance.in(Radians);
 
                         c.yield();
-                    } while (!(withinDistanceTolerance && withinAngularTolerance));
+                    }
                 })
                 .named("DriveToPose");
     }

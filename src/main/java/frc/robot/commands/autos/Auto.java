@@ -14,17 +14,15 @@
  */
 package frc.robot.commands.autos;
 
-import frc.lib.util.AutoFactory.AutoCommand;
-import frc.lib.util.AutoFactory.AutoFactoryCreator;
-import frc.robot.subsystems.drive.Drive;
-import frc.robot.subsystems.indexer.Indexer;
-import frc.robot.subsystems.intake.IntakeSuperstructure;
-import frc.robot.subsystems.shooter.ShooterSuperstructure;
-import frc.robot.subsystems.tower.Tower;
+import java.util.List;
+import org.wpilib.command3.Command;
+import org.wpilib.math.geometry.Pose2d;
 
 public interface Auto {
-    public record AutoCtx(
-            Drive drive, Indexer indexer, IntakeSuperstructure intake, ShooterSuperstructure shooter, Tower tower) {}
 
-    abstract AutoCommand create(AutoFactoryCreator creator, AutoCtx ctx);
+    abstract Command create(AutoCtx ctx);
+
+    abstract List<Pose2d> getPoses();
+
+    abstract String getName();
 }
