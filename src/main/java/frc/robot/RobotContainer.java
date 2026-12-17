@@ -104,12 +104,14 @@ public class RobotContainer {
                 drive, () -> -controller.getLeftY(), () -> -controller.getLeftX(), () -> -controller.getRightX()));
 
         // Buttons only request robot states. The superstructure decides what each mechanism does.
-        controller.leftTrigger().onTrue(superstructure.intake()).onFalse(superstructure.stow());
+        controller
+                .leftTrigger()
+                .onTrue(superstructure.intake())
+                .onFalse(superstructure.extendIntake() /* Retain intake extension */);
         controller.rightTrigger().onTrue(superstructure.score()).onFalse(superstructure.stow());
         controller.b().onTrue(superstructure.eject()).onFalse(superstructure.stow());
 
-        // An override command: takes the slide from its state machine while the button is held.
-        controller.menu().whileTrue(intakeSlide.home());
+        controller.menu().onTrue(superstructure.home()).onFalse(superstructure.stow());
     }
 
     /** Register all of the subsystems' mechanisms and generic power channels. */

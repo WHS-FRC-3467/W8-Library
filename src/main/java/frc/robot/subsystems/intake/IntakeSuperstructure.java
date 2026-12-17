@@ -32,10 +32,14 @@ public class IntakeSuperstructure implements Mechanism {
     public enum Goal {
         /** Everything stopped and stowed. */
         STOW,
+        /** Intake out but with an idle roller */
+        EXTEND,
         /** Intake out and collecting. */
         INTAKE,
         /** Extended and running backwards. */
-        EJECT
+        EJECT,
+        /** Homing the slide */
+        HOME
     }
 
     private final GoalStateMachine<Goal> goals;
@@ -68,6 +72,11 @@ public class IntakeSuperstructure implements Mechanism {
             roller.request(IntakeRoller.Goal.INTAKE);
         });
 
+        goals.addState(Goal.EXTEND, c -> {
+            slide.request(IntakeSlide.Goal.EXTEND);
+            roller.request(IntakeRoller.Goal.STOP);
+        });
+
         goals.addState(Goal.EJECT, c -> {
             slide.request(IntakeSlide.Goal.EXTEND);
 
@@ -77,6 +86,11 @@ public class IntakeSuperstructure implements Mechanism {
             }
 
             roller.request(IntakeRoller.Goal.EJECT);
+        });
+
+        goals.addState(Goal.HOME, c -> {
+            roller.request(IntakeRoller.Goal.STOP);
+            slide.request(IntakeSlide.Goal.HOME);
         });
 
         goals.start();

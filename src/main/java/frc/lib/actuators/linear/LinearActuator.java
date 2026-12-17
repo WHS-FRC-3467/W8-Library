@@ -98,6 +98,17 @@ public abstract class LinearActuator<T extends MotorIO> extends Actuator<T> {
                 tolerance.in(BaseUnits.DistanceUnit));
     }
 
+    /**
+     * Sets the motor's internal encoder to interpret the current mechanism position as "position".
+     * For example, if you call MotorIOTalonFX.setEncoderPosition(Rotations.of(0.0)), the motor's
+     * internal encoder will read the current mechanism position as zero.
+     *
+     * @param position The new encoder reading for the current mechanism position.
+     */
+    public void setEncoderPosition(Distance position) {
+        io.setEncoderPosition(Radians.of(position.in(Meters) / drumRadiusMeters));
+    }
+
     @Override
     public void periodic() {
         super.periodic();
