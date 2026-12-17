@@ -34,11 +34,15 @@ public class Hood implements Mechanism, AutoCloseable {
         /** Fully lowered. */
         STOW,
         /** Raised to the shooting angle. */
-        SHOOT
+        SHOOT,
+        /** Homing the hood */
+        HOME,
     }
 
     private static final LoggedTunableNumber SHOOT_ANGLE_DEGREES =
             new LoggedTunableNumber(HoodConstants.NAME + "/ShootAngleDegrees", 15.0);
+    private static final LoggedTunableNumber HOME_DUTY_CYCLE =
+            new LoggedTunableNumber(HoodConstants.NAME + "/HomingDutyCycle", -0.1);
 
     private final RotaryActuator<?, ?> io;
     private final GoalStateMachine<Goal> goals;
@@ -57,11 +61,23 @@ public class Hood implements Mechanism, AutoCloseable {
         goals = new GoalStateMachine<>(HoodConstants.NAME, this, Goal.class, Goal.STOW);
         goals.addState(Goal.STOW, c -> io.runUnprofiledPosition(HoodConstants.MIN_ANGLE, PIDSlot.SLOT_0));
         goals.addState(Goal.SHOOT, c -> io.runUnprofiledPosition(getShootAngle(), PIDSlot.SLOT_0));
+
+        goals.addState(Goal.HOME, c -> this.home());
+        goals.onExit(Goal.HOME, this::zero);
+
         goals.start();
 
         atShootAngle = goals.is(Goal.SHOOT).and(() -> io.nearGoal(getShootAngle(), HoodConstants.TOLERANCE));
 
         Scheduler.getDefault().addPeriodic(io::periodic);
+    }
+
+    private void home() {
+        io.runDutyCycle(HOME_DUTY_CYCLE.getAsDouble(), true);
+    }
+
+    private void zero() {
+        io.setEncoderPosition(HoodConstants.MIN_ANGLE);
     }
 
     /**
