@@ -39,6 +39,8 @@ public class Superstructure implements Mechanism {
     public enum Goal {
         /** Everything stopped and stowed. */
         STOW,
+        /** Intake out but otherwise stowed */
+        INTAKE_EXTEND,
         /** Intake out and collecting. */
         INTAKE,
         /** Flywheel spinning up and hood rising. Switches to SHOOT by itself once both are ready. */
@@ -46,7 +48,9 @@ public class Superstructure implements Mechanism {
         /** Feeding game pieces into the spinning flywheel. */
         SHOOT,
         /** Everything running backwards to clear a jam. */
-        EJECT
+        EJECT,
+        /** Slowly move all subsystems to their homing position, zero them on state exit */
+        HOME,
     }
 
     private final GoalStateMachine<Goal> goals;
@@ -111,6 +115,14 @@ public class Superstructure implements Mechanism {
             tower.request(Tower.Goal.EJECT);
         });
 
+        goals.addState(Goal.HOME, c -> {
+            intake.request(IntakeSuperstructure.Goal.HOME);
+            flywheel.request(Flywheel.Goal.IDLE);
+            hood.request(Hood.Goal.STOW);
+            indexer.request(Indexer.Goal.EJECT);
+            tower.request(Tower.Goal.EJECT);
+        });
+
         // The only way into SHOOT: the robot must be aiming and the shooter must be ready.
         goals.addTransition(Goal.AIM, Goal.SHOOT, readyToShoot);
 
@@ -135,6 +147,15 @@ public class Superstructure implements Mechanism {
      */
     public Command stow() {
         return goals.requestCommand(Goal.STOW);
+    }
+
+    /**
+     * Creates a command that extends the intake but otherwise stows.
+     *
+     * @return a command that finishes immediately
+     */
+    public Command extendIntake() {
+        return goals.requestCommand(Goal.INTAKE_EXTEND);
     }
 
     /**
@@ -163,5 +184,15 @@ public class Superstructure implements Mechanism {
      */
     public Command eject() {
         return goals.requestCommand(Goal.EJECT);
+    }
+
+    /**
+     * Creates a command that begins moving mechanisms to their homing positions,
+     * while idling/stowing all others.
+     *
+     * @return a command that finishes immediately
+     */
+    public Command home() {
+        return goals.requestCommand(Goal.HOME);
     }
 }

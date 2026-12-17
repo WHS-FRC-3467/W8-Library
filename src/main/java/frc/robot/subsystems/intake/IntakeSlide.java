@@ -16,14 +16,12 @@
 package frc.robot.subsystems.intake;
 
 import static org.wpilib.units.Units.Inches;
-import static org.wpilib.units.Units.Rotations;
 
 import frc.lib.actuators.linear.LinearActuator;
 import frc.lib.io.motor.MotorIO.PIDSlot;
 import frc.lib.statemachine.GoalStateMachine;
 import frc.lib.util.LoggedTunableNumber;
 import frc.lib.util.PowerProfiler;
-import org.wpilib.command3.Command;
 import org.wpilib.command3.Mechanism;
 import org.wpilib.command3.Scheduler;
 import org.wpilib.command3.Trigger;
@@ -36,11 +34,15 @@ public class IntakeSlide implements Mechanism, AutoCloseable {
         /** Pulled fully inside the robot. */
         RETRACT,
         /** Pushed fully out to collect game pieces. */
-        EXTEND
+        EXTEND,
+        /** In the process of homing */
+        HOME
     }
 
     private static final LoggedTunableNumber MIN_SAFE_ROLLER_DISTANCE =
             new LoggedTunableNumber(IntakeLinearConstants.NAME + "/MinSafeRollerDistanceInches", 5.0);
+    private static final LoggedTunableNumber HOME_DUTY_CYCLE =
+            new LoggedTunableNumber(IntakeLinearConstants.NAME + "/HomingDutyCycle", 0.25);
 
     private final LinearActuator<?> io;
     private final GoalStateMachine<Goal> goals;
@@ -65,6 +67,10 @@ public class IntakeSlide implements Mechanism, AutoCloseable {
         goals = new GoalStateMachine<>(IntakeLinearConstants.NAME, this, Goal.class, Goal.RETRACT);
         goals.addState(Goal.RETRACT, c -> moveTo(IntakeLinearConstants.MIN_DISTANCE));
         goals.addState(Goal.EXTEND, c -> moveTo(IntakeLinearConstants.MAX_DISTANCE));
+
+        goals.addState(Goal.HOME, c -> homeExtension());
+        goals.onExit(Goal.HOME, this::zeroFullExtension);
+
         goals.start();
 
         isRollerSafe = new Trigger(() -> io.getLinearPosition().gte(Inches.of(MIN_SAFE_ROLLER_DISTANCE.get())));
@@ -84,6 +90,14 @@ public class IntakeSlide implements Mechanism, AutoCloseable {
                 IntakeLinearConstants.MAX_ACCELERATION);
     }
 
+    private void homeExtension() {
+        io.runDutyCycle(HOME_DUTY_CYCLE.getAsDouble(), true);
+    }
+
+    private void zeroFullExtension() {
+        io.setEncoderPosition(IntakeLinearConstants.MAX_DISTANCE);
+    }
+
     /**
      * Asks the slide to switch to a goal.
      *
@@ -91,25 +105,6 @@ public class IntakeSlide implements Mechanism, AutoCloseable {
      */
     public void request(Goal goal) {
         goals.request(goal);
-    }
-
-    /**
-     * Creates a command that drives the slide outward against its hard stop for as long as the
-     * command runs, then resets the encoder to the hard stop position when it ends.
-     *
-     * <p>This is an example of an override command. It is a normal command that requires the
-     * slide, so while it runs it takes the slide away from the goal state machine. When it ends,
-     * the state machine starts again by itself.
-     *
-     * @return the homing command
-     */
-    public Command home() {
-        return run(c -> {
-                    io.runDutyCycle(0.25, true);
-                    c.park();
-                })
-                .whenCanceled(() -> io.setEncoderPosition(Rotations.of(3.7)))
-                .named("Home Intake Slide");
     }
 
     /** Register the slide with the power profiler. */
