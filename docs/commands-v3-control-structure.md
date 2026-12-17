@@ -108,6 +108,14 @@ Command.noRequirements(c -> {
 }).named("Shoot Preload");
 ```
 
+## Enter and exit hooks
+
+`goals.onEnter(Goal.X, runnable)` and `goals.onExit(Goal.X, runnable)` run every time the machine
+enters or leaves a state, whether it got there by a request or an automatic transition. Use them
+for "whenever we leave INTAKE, do X" instead of repeating X in every other state. Add them before
+`start()`. Several hooks per state run in the order added. Exit hooks run before the next state's
+body starts.
+
 ## What `GoalStateMachine` adds on top of WPILib's `StateMachine`
 
 [GoalStateMachine](../src/main/java/frc/lib/statemachine/GoalStateMachine.java) is a thin wrapper.

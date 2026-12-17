@@ -79,6 +79,8 @@ public class GoalStateMachine<G extends Enum<G>> {
 
     private final Map<G, Consumer<Coroutine>> bodies;
     private final List<PendingTransition<G>> pendingTransitions = new ArrayList<>();
+    private final Map<G, List<Runnable>> enterHooks;
+    private final Map<G, List<Runnable>> exitHooks;
 
     private Command defaultCommand = null;
 
@@ -109,6 +111,8 @@ public class GoalStateMachine<G extends Enum<G>> {
         this.goalType = goalType;
         this.initialGoal = initialGoal;
         this.bodies = new EnumMap<>(goalType);
+        this.enterHooks = new EnumMap<>(goalType);
+        this.exitHooks = new EnumMap<>(goalType);
         this.active = initialGoal;
         this.lastRequested = initialGoal;
     }
@@ -131,6 +135,32 @@ public class GoalStateMachine<G extends Enum<G>> {
             throw new IllegalArgumentException(name + " already has a state for " + goal);
         }
         bodies.put(goal, body);
+    }
+
+    /**
+     * Adds code that runs every time the machine enters a state, however it got there (request or
+     * automatic transition). It runs right after the state's body has been started, so a body that
+     * waits has not finished yet. Hooks run in the order they were added.
+     *
+     * @param goal the state being entered
+     * @param hook the code to run
+     */
+    public void onEnter(G goal, Runnable hook) {
+        requireNotStarted();
+        enterHooks.computeIfAbsent(goal, g -> new ArrayList<>()).add(hook);
+    }
+
+    /**
+     * Adds code that runs every time the machine leaves a state, however it leaves (request or
+     * automatic transition). It runs before the next state is entered, so it sees the mechanism as
+     * the leaving state left it. Hooks run in the order they were added.
+     *
+     * @param goal the state being left
+     * @param hook the code to run
+     */
+    public void onExit(G goal, Runnable hook) {
+        requireNotStarted();
+        exitHooks.computeIfAbsent(goal, g -> new ArrayList<>()).add(hook);
     }
 
     /**
@@ -171,6 +201,9 @@ public class GoalStateMachine<G extends Enum<G>> {
                     })
                     .named(name + "/" + goal));
             state.onEnter(() -> enter(goal));
+            // Registered after the wrapper's own callback, so hooks see the state as already active.
+            enterHooks.getOrDefault(goal, List.of()).forEach(state::onEnter);
+            exitHooks.getOrDefault(goal, List.of()).forEach(state::onExit);
             states.put(goal, state);
         }
         machine.setInitialState(states.get(initialGoal));
