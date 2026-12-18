@@ -51,7 +51,7 @@ import org.wpilib.units.measure.LinearVelocity;
 import org.wpilib.units.measure.Mass;
 
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
-public class IntakeLinearConstants {
+public class IntakeSlideConstants {
 
     public static final String NAME = "Intake Linear";
 
@@ -130,12 +130,12 @@ public class IntakeLinearConstants {
     }
 
     /**
-     * Factory method to create a LinearActuator instance for the intake linear subsystem. Creates
-     * the appropriate mechanism based on the current robot mode (REAL, SIM, or REPLAY).
+     * Creates and configures the intake slide based on the current robot mode. Selects the
+     * appropriate implementation (real, sim, or replay) and enables tunable PID.
      *
-     * @return A configured LinearActuator instance
+     * @return configured intake slide
      */
-    public static LinearActuator<?> getMechanism() {
+    public static IntakeSlide get() {
         LinearActuator<?> mechanism;
         switch (Constants.CURRENT_MODE) {
             case REAL:
@@ -161,6 +161,6 @@ public class IntakeLinearConstants {
         }
         mechanism.enableTunablePID(PIDSlot.SLOT_0, SLOT0_PID);
         mechanism.withRadius(DRUM_RADIUS);
-        return mechanism;
+        return new IntakeSlide(mechanism);
     }
 }

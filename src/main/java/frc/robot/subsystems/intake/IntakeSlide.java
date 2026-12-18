@@ -40,9 +40,9 @@ public class IntakeSlide implements Mechanism, AutoCloseable {
     }
 
     private static final LoggedTunableNumber MIN_SAFE_ROLLER_DISTANCE =
-            new LoggedTunableNumber(IntakeLinearConstants.NAME + "/MinSafeRollerDistanceInches", 5.0);
+            new LoggedTunableNumber(IntakeSlideConstants.NAME + "/MinSafeRollerDistanceInches", 5.0);
     private static final LoggedTunableNumber HOME_DUTY_CYCLE =
-            new LoggedTunableNumber(IntakeLinearConstants.NAME + "/HomingDutyCycle", 0.25);
+            new LoggedTunableNumber(IntakeSlideConstants.NAME + "/HomingDutyCycle", 0.25);
 
     private final LinearActuator<?> io;
     private final GoalStateMachine<Goal> goals;
@@ -64,9 +64,9 @@ public class IntakeSlide implements Mechanism, AutoCloseable {
     public IntakeSlide(LinearActuator<?> io) {
         this.io = io;
 
-        goals = new GoalStateMachine<>(IntakeLinearConstants.NAME, this, Goal.class, Goal.RETRACT);
-        goals.addState(Goal.RETRACT, c -> moveTo(IntakeLinearConstants.MIN_DISTANCE));
-        goals.addState(Goal.EXTEND, c -> moveTo(IntakeLinearConstants.MAX_DISTANCE));
+        goals = new GoalStateMachine<>(IntakeSlideConstants.NAME, this, Goal.class, Goal.RETRACT);
+        goals.addState(Goal.RETRACT, c -> moveTo(IntakeSlideConstants.MIN_DISTANCE));
+        goals.addState(Goal.EXTEND, c -> moveTo(IntakeSlideConstants.MAX_DISTANCE));
 
         goals.addState(Goal.HOME, c -> homeExtension());
         goals.onExit(Goal.HOME, this::zeroFullExtension);
@@ -75,9 +75,9 @@ public class IntakeSlide implements Mechanism, AutoCloseable {
 
         isRollerSafe = new Trigger(() -> io.getLinearPosition().gte(Inches.of(MIN_SAFE_ROLLER_DISTANCE.get())));
         isExtended =
-                new Trigger(() -> io.nearGoal(IntakeLinearConstants.MAX_DISTANCE, IntakeLinearConstants.TOLERANCE));
+                new Trigger(() -> io.nearGoal(IntakeSlideConstants.MAX_DISTANCE, IntakeSlideConstants.TOLERANCE));
         isRetracted =
-                new Trigger(() -> io.nearGoal(IntakeLinearConstants.MIN_DISTANCE, IntakeLinearConstants.TOLERANCE));
+                new Trigger(() -> io.nearGoal(IntakeSlideConstants.MIN_DISTANCE, IntakeSlideConstants.TOLERANCE));
 
         Scheduler.getDefault().addPeriodic(io::periodic);
     }
@@ -86,8 +86,8 @@ public class IntakeSlide implements Mechanism, AutoCloseable {
         io.runLinearPosition(
                 position,
                 PIDSlot.SLOT_0,
-                IntakeLinearConstants.CRUISE_VELOCITY,
-                IntakeLinearConstants.MAX_ACCELERATION);
+                IntakeSlideConstants.CRUISE_VELOCITY,
+                IntakeSlideConstants.MAX_ACCELERATION);
     }
 
     private void homeExtension() {
@@ -95,7 +95,7 @@ public class IntakeSlide implements Mechanism, AutoCloseable {
     }
 
     private void zeroFullExtension() {
-        io.setEncoderPosition(IntakeLinearConstants.MAX_DISTANCE);
+        io.setEncoderPosition(IntakeSlideConstants.MAX_DISTANCE);
     }
 
     /**
@@ -109,7 +109,7 @@ public class IntakeSlide implements Mechanism, AutoCloseable {
 
     /** Register the slide with the power profiler. */
     public void registerMechanisms(PowerProfiler powerProfiler) {
-        powerProfiler.registerMechanism(IntakeLinearConstants.NAME, io);
+        powerProfiler.registerMechanism(IntakeSlideConstants.NAME, io);
     }
 
     @Override

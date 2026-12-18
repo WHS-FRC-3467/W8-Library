@@ -104,12 +104,12 @@ public class ShooterFlywheelConstants {
     }
 
     /**
-     * Creates and configures the flywheel mechanism based on the current robot mode. Selects the
+     * Creates and configures the flywheel based on the current robot mode. Selects the
      * appropriate implementation (real, sim, or replay) and enables tunable PID.
      *
-     * @return configured flywheel mechanism
+     * @return configured flywheel
      */
-    public static FlywheelActuator<?> get() {
+    public static ShooterFlywheel get() {
         FlywheelActuator<?> mechanism;
         switch (Constants.CURRENT_MODE) {
             case REAL:
@@ -150,6 +150,6 @@ public class ShooterFlywheelConstants {
         }
         mechanism.enableTunablePID(PIDSlot.SLOT_0, SLOT0_PID);
         mechanism.withRadius(FLYWHEEL_RADIUS);
-        return mechanism;
+        return new ShooterFlywheel(mechanism);
     }
 }

@@ -22,7 +22,7 @@ import frc.robot.subsystems.drive.DriveConstants;
 import frc.robot.subsystems.indexer.Indexer;
 import frc.robot.subsystems.indexer.IndexerConstants;
 import frc.robot.subsystems.intake.Intake;
-import frc.robot.subsystems.intake.IntakeLinearConstants;
+import frc.robot.subsystems.intake.IntakeSlideConstants;
 import frc.robot.subsystems.intake.IntakeRoller;
 import frc.robot.subsystems.intake.IntakeRollerConstants;
 import frc.robot.subsystems.intake.IntakeSlide;
@@ -65,6 +65,7 @@ public class RobotContainer {
     private final ShooterFlywheel flywheel;
     private final ShooterHood hood;
 
+    // Coordinates the shooter's mechanisms
     private final Shooter shooter;
 
     // Coordinates every mechanism above. Bindings and autos talk to this, not to the mechanisms.
@@ -77,16 +78,16 @@ public class RobotContainer {
     public RobotContainer() {
         drive = DriveConstants.get();
 
-        intakeSlide = new IntakeSlide(IntakeLinearConstants.getMechanism());
-        intakeRoller = new IntakeRoller(IntakeRollerConstants.getMechanism());
+        intakeSlide = IntakeSlideConstants.get();
+        intakeRoller = IntakeRollerConstants.get();
 
         intake = new Intake(intakeSlide, intakeRoller);
 
         indexer = IndexerConstants.get();
         tower = TowerConstants.get();
 
-        flywheel = new ShooterFlywheel(ShooterFlywheelConstants.get());
-        hood = new ShooterHood(ShooterHoodConstants.get());
+        flywheel = ShooterFlywheelConstants.get();
+        hood = ShooterHoodConstants.get();
 
         shooter = new Shooter(flywheel, hood);
 
