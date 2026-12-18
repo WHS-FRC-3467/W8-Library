@@ -22,7 +22,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import frc.robot.subsystems.indexer.Indexer;
 import frc.robot.subsystems.indexer.IndexerConstants;
 import frc.robot.subsystems.intake.Intake;
-import frc.robot.subsystems.intake.IntakeLinearConstants;
+import frc.robot.subsystems.intake.IntakeSlideConstants;
 import frc.robot.subsystems.intake.IntakeRoller;
 import frc.robot.subsystems.intake.IntakeRollerConstants;
 import frc.robot.subsystems.intake.IntakeSlide;
@@ -73,16 +73,16 @@ class SuperstructureTest {
         DriverStationSim.setEnabled(true);
         DriverStationSim.notifyNewData();
 
-        slide = new IntakeSlide(IntakeLinearConstants.getMechanism());
-        roller = new IntakeRoller(IntakeRollerConstants.getMechanism());
+        slide = IntakeSlideConstants.get();
+        roller = IntakeRollerConstants.get();
 
         intake = new Intake(slide, roller);
 
         indexer = IndexerConstants.get();
         tower = TowerConstants.get();
 
-        flywheel = new ShooterFlywheel(ShooterFlywheelConstants.get());
-        hood = new ShooterHood(ShooterHoodConstants.get());
+        flywheel = ShooterFlywheelConstants.get();
+        hood = ShooterHoodConstants.get();
 
         shooter = new Shooter(flywheel, hood);
 

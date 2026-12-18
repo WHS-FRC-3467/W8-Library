@@ -100,12 +100,12 @@ public class IntakeRollerConstants {
     }
 
     /**
-     * Factory method to create a FlywheelActuator instance for the intake roller subsystem. Creates
-     * the appropriate mechanism based on the current robot mode (REAL, SIM, or REPLAY).
+     * Creates and configures the intake roller based on the current robot mode. Selects the
+     * appropriate implementation (real, sim, or replay) and enables tunable PID.
      *
-     * @return A configured FlywheelActuator instance
+     * @return configured intake roller
      */
-    public static FlywheelActuator<?> getMechanism() {
+    public static IntakeRoller get() {
         FlywheelActuator<?> mechanism;
         switch (Constants.CURRENT_MODE) {
             case REAL:
@@ -128,6 +128,6 @@ public class IntakeRollerConstants {
                 throw new IllegalStateException("Unrecognized Robot Mode");
         }
         mechanism.enableTunablePID(PIDSlot.SLOT_0, SLOT0_PID);
-        return mechanism;
+        return new IntakeRoller(mechanism);
     }
 }
