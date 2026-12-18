@@ -39,18 +39,36 @@ public abstract class RotaryActuator<T extends MotorIO, E extends AbsoluteEncode
     protected final Optional<E> absoluteEncoder;
     private final String encoderName;
 
-    private final RotaryActuatorVisualizer visualizer;
+    private final Optional<RotaryActuatorVisualizer> visualizer;
 
+    /**
+     * @param name the mechanism name
+     * @param characteristics the mechanism's limits and geometry. Empty for an unbounded mechanism
+     *     (e.g. a swerve steer), which has no limits to show and so gets no visualizer.
+     * @param io the motor IO
+     * @param absoluteEncoder the absolute encoder, if any
+     * @param encoderName the absolute encoder's log name
+     */
     public RotaryActuator(
             String name,
-            RotaryMechCharacteristics characteristics,
+            Optional<RotaryMechCharacteristics> characteristics,
             T io,
             Optional<E> absoluteEncoder,
             String encoderName) {
         super(name, io);
         this.absoluteEncoder = absoluteEncoder;
         this.encoderName = encoderName;
-        visualizer = new RotaryActuatorVisualizer(name, characteristics);
+        visualizer = characteristics.map(c -> new RotaryActuatorVisualizer(name, c));
+    }
+
+    /** Returns whether this mechanism has an absolute encoder. */
+    public boolean hasAbsoluteEncoder() {
+        return absoluteEncoder.isPresent();
+    }
+
+    /** Returns whether the absolute encoder is connected; false if there is none. */
+    public boolean isAbsoluteEncoderConnected() {
+        return absoluteEncoder.isPresent() && absoluteEncoderInputs.connected;
     }
 
     private Optional<Angle> getTrajectoryAngle() {
@@ -83,9 +101,11 @@ public abstract class RotaryActuator<T extends MotorIO, E extends AbsoluteEncode
         super.periodic();
 
         // Then, use the up-to-date inputs to update the visualizer.
-        visualizer.setCurrentAngle(inputs.position);
-        visualizer.setTrajectoryAngle(getTrajectoryAngle());
-        visualizer.setGoalAngle(getGoalAngle());
+        visualizer.ifPresent(v -> {
+            v.setCurrentAngle(inputs.position);
+            v.setTrajectoryAngle(getTrajectoryAngle());
+            v.setGoalAngle(getGoalAngle());
+        });
 
         // Finally, update and log absolute encoder inputs if present.
         absoluteEncoder.ifPresent(encoder -> {

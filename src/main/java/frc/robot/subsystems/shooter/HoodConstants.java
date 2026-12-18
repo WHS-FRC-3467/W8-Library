@@ -129,7 +129,7 @@ public class HoodConstants {
                         new RotaryActuatorReal(
                                 NAME,
                                 new MotorIOTalonFX(NAME, getFXConfig(), Ports.hood),
-                                CONSTANTS,
+                                Optional.of(CONSTANTS),
                                 Optional.empty(),
                                 "");
                     case SIM ->
@@ -141,10 +141,11 @@ public class HoodConstants {
                                 1,
                                 MOI,
                                 false,
-                                CONSTANTS,
+                                Optional.of(CONSTANTS),
                                 Optional.empty(),
                                 "");
-                    case REPLAY -> new RotaryActuator<>(NAME, CONSTANTS, new MotorIO() {}, Optional.empty(), "") {};
+                    case REPLAY ->
+                        new RotaryActuator<>(NAME, Optional.of(CONSTANTS), new MotorIO() {}, Optional.empty(), "") {};
                     default -> throw new IllegalStateException("Unrecognized Robot Mode");
                 };
         mechanism.enableTunablePID(PIDSlot.SLOT_0, SLOT0_PID);
