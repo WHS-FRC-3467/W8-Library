@@ -26,10 +26,10 @@ import frc.robot.subsystems.intake.IntakeLinearConstants;
 import frc.robot.subsystems.intake.IntakeRoller;
 import frc.robot.subsystems.intake.IntakeRollerConstants;
 import frc.robot.subsystems.intake.IntakeSlide;
-import frc.robot.subsystems.shooter.Flywheel;
-import frc.robot.subsystems.shooter.FlywheelConstants;
-import frc.robot.subsystems.shooter.Hood;
-import frc.robot.subsystems.shooter.HoodConstants;
+import frc.robot.subsystems.shooter.ShooterFlywheel;
+import frc.robot.subsystems.shooter.ShooterFlywheelConstants;
+import frc.robot.subsystems.shooter.ShooterHood;
+import frc.robot.subsystems.shooter.ShooterHoodConstants;
 import frc.robot.subsystems.shooter.Shooter;
 import frc.robot.subsystems.superstructure.Superstructure;
 import frc.robot.subsystems.tower.Tower;
@@ -62,8 +62,8 @@ public class RobotContainer {
     private final Indexer indexer;
     private final Tower tower;
 
-    private final Flywheel flywheel;
-    private final Hood hood;
+    private final ShooterFlywheel flywheel;
+    private final ShooterHood hood;
 
     private final Shooter shooter;
 
@@ -85,8 +85,8 @@ public class RobotContainer {
         indexer = IndexerConstants.get();
         tower = TowerConstants.get();
 
-        flywheel = new Flywheel(FlywheelConstants.get());
-        hood = new Hood(HoodConstants.get());
+        flywheel = new ShooterFlywheel(ShooterFlywheelConstants.get());
+        hood = new ShooterHood(ShooterHoodConstants.get());
 
         shooter = new Shooter(flywheel, hood);
 

@@ -43,7 +43,7 @@ import org.wpilib.units.measure.MomentOfInertia;
  * RotaryActuator} instance for different robot modes.
  */
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
-public class HoodConstants {
+public class ShooterHoodConstants {
     public static final String NAME = "Hood";
 
     public static final Angle TOLERANCE = Degrees.of(1.5);

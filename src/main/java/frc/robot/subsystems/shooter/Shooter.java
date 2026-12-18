@@ -47,22 +47,22 @@ public class Shooter implements Mechanism {
      * @param flywheel the shooter flywheel
      * @param hood the shooter hood
      */
-    public Shooter(Flywheel flywheel, Hood hood) {
+    public Shooter(ShooterFlywheel flywheel, ShooterHood hood) {
         goals = new GoalStateMachine<>("Shooter", this, Goal.class, Goal.STOW);
 
         goals.addState(Goal.STOW, c -> {
-            flywheel.request(Flywheel.Goal.IDLE);
-            hood.request(Hood.Goal.STOW);
+            flywheel.request(ShooterFlywheel.Goal.IDLE);
+            hood.request(ShooterHood.Goal.STOW);
         });
 
         goals.addState(Goal.SHOOT, c -> {
-            flywheel.request(Flywheel.Goal.SHOOT);
-            hood.request(Hood.Goal.SHOOT);
+            flywheel.request(ShooterFlywheel.Goal.SHOOT);
+            hood.request(ShooterHood.Goal.SHOOT);
         });
 
         goals.addState(Goal.HOME, c -> {
-            flywheel.request(Flywheel.Goal.IDLE);
-            hood.request(Hood.Goal.HOME);
+            flywheel.request(ShooterFlywheel.Goal.IDLE);
+            hood.request(ShooterHood.Goal.HOME);
         });
 
         goals.start();

@@ -34,7 +34,7 @@ import org.wpilib.units.measure.Distance;
 import org.wpilib.units.measure.MomentOfInertia;
 
 /** Constants and factory methods for the shooter flywheel. */
-public class FlywheelConstants {
+public class ShooterFlywheelConstants {
 
     public static final String NAME = "Flywheel";
 
