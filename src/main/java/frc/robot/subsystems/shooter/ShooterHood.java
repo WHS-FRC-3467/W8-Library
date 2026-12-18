@@ -28,7 +28,7 @@ import org.wpilib.command3.Trigger;
 import org.wpilib.units.measure.Angle;
 
 /** The shooter hood, which sets the angle the game piece leaves at. */
-public class Hood implements Mechanism, AutoCloseable {
+public class ShooterHood implements Mechanism, AutoCloseable {
     /** What the hood can be asked to do. */
     public enum Goal {
         /** Fully lowered. */
@@ -40,9 +40,9 @@ public class Hood implements Mechanism, AutoCloseable {
     }
 
     private static final LoggedTunableNumber SHOOT_ANGLE_DEGREES =
-            new LoggedTunableNumber(HoodConstants.NAME + "/ShootAngleDegrees", 15.0);
+            new LoggedTunableNumber(ShooterHoodConstants.NAME + "/ShootAngleDegrees", 15.0);
     private static final LoggedTunableNumber HOME_DUTY_CYCLE =
-            new LoggedTunableNumber(HoodConstants.NAME + "/HomingDutyCycle", -0.1);
+            new LoggedTunableNumber(ShooterHoodConstants.NAME + "/HomingDutyCycle", -0.1);
 
     private final RotaryActuator<?, ?> io;
     private final GoalStateMachine<Goal> goals;
@@ -55,11 +55,11 @@ public class Hood implements Mechanism, AutoCloseable {
      *
      * @param io the hood actuator
      */
-    public Hood(RotaryActuator<?, ?> io) {
+    public ShooterHood(RotaryActuator<?, ?> io) {
         this.io = io;
 
-        goals = new GoalStateMachine<>(HoodConstants.NAME, this, Goal.class, Goal.STOW);
-        goals.addState(Goal.STOW, c -> io.runUnprofiledPosition(HoodConstants.MIN_ANGLE, PIDSlot.SLOT_0));
+        goals = new GoalStateMachine<>(ShooterHoodConstants.NAME, this, Goal.class, Goal.STOW);
+        goals.addState(Goal.STOW, c -> io.runUnprofiledPosition(ShooterHoodConstants.MIN_ANGLE, PIDSlot.SLOT_0));
         goals.addState(Goal.SHOOT, c -> io.runUnprofiledPosition(getShootAngle(), PIDSlot.SLOT_0));
 
         goals.addState(Goal.HOME, c -> this.home());
@@ -67,7 +67,7 @@ public class Hood implements Mechanism, AutoCloseable {
 
         goals.start();
 
-        atShootAngle = goals.is(Goal.SHOOT).and(() -> io.nearGoal(getShootAngle(), HoodConstants.TOLERANCE));
+        atShootAngle = goals.is(Goal.SHOOT).and(() -> io.nearGoal(getShootAngle(), ShooterHoodConstants.TOLERANCE));
 
         Scheduler.getDefault().addPeriodic(io::periodic);
     }
@@ -77,7 +77,7 @@ public class Hood implements Mechanism, AutoCloseable {
     }
 
     private void zero() {
-        io.setEncoderPosition(HoodConstants.MIN_ANGLE);
+        io.setEncoderPosition(ShooterHoodConstants.MIN_ANGLE);
     }
 
     /**
@@ -104,7 +104,7 @@ public class Hood implements Mechanism, AutoCloseable {
 
     /** Register the hood with the power profiler. */
     public void registerMechanisms(PowerProfiler powerProfiler) {
-        powerProfiler.registerMechanism(HoodConstants.NAME, io);
+        powerProfiler.registerMechanism(ShooterHoodConstants.NAME, io);
     }
 
     @Override

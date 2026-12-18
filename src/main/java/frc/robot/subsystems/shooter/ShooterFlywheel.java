@@ -28,7 +28,7 @@ import org.wpilib.command3.Trigger;
 import org.wpilib.units.measure.AngularVelocity;
 
 /** The shooter flywheel. It either coasts or holds the shooting speed. */
-public class Flywheel implements Mechanism, AutoCloseable {
+public class ShooterFlywheel implements Mechanism, AutoCloseable {
     /** What the flywheel can be asked to do. */
     public enum Goal {
         /** Coast with no power applied. */
@@ -38,7 +38,7 @@ public class Flywheel implements Mechanism, AutoCloseable {
     }
 
     private static final LoggedTunableNumber SHOOT_SPEED_RPS =
-            new LoggedTunableNumber(FlywheelConstants.NAME + "/ShootSpeedRPS", 50.0);
+            new LoggedTunableNumber(ShooterFlywheelConstants.NAME + "/ShootSpeedRPS", 50.0);
 
     private final FlywheelActuator<?> io;
     private final GoalStateMachine<Goal> goals;
@@ -51,17 +51,17 @@ public class Flywheel implements Mechanism, AutoCloseable {
      *
      * @param io the flywheel actuator
      */
-    public Flywheel(FlywheelActuator<?> io) {
+    public ShooterFlywheel(FlywheelActuator<?> io) {
         this.io = io;
 
-        goals = new GoalStateMachine<>(FlywheelConstants.NAME, this, Goal.class, Goal.IDLE);
+        goals = new GoalStateMachine<>(ShooterFlywheelConstants.NAME, this, Goal.class, Goal.IDLE);
         goals.addState(Goal.IDLE, c -> io.runCoast());
         goals.addState(
-                Goal.SHOOT, c -> io.runVelocity(getShootSpeed(), FlywheelConstants.MAX_ACCELERATION, PIDSlot.SLOT_0));
+                Goal.SHOOT, c -> io.runVelocity(getShootSpeed(), ShooterFlywheelConstants.MAX_ACCELERATION, PIDSlot.SLOT_0));
         goals.start();
 
         atShootSpeed =
-                goals.is(Goal.SHOOT).and(() -> io.getVelocity().isNear(getShootSpeed(), FlywheelConstants.TOLERANCE));
+                goals.is(Goal.SHOOT).and(() -> io.getVelocity().isNear(getShootSpeed(), ShooterFlywheelConstants.TOLERANCE));
 
         Scheduler.getDefault().addPeriodic(io::periodic);
     }
@@ -90,7 +90,7 @@ public class Flywheel implements Mechanism, AutoCloseable {
 
     /** Register the flywheel with the power profiler. */
     public void registerMechanisms(PowerProfiler powerProfiler) {
-        powerProfiler.registerMechanism(FlywheelConstants.NAME, io);
+        powerProfiler.registerMechanism(ShooterFlywheelConstants.NAME, io);
     }
 
     @Override
