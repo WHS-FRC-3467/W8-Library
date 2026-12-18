@@ -13,18 +13,19 @@
  * not, see <https://www.gnu.org/licenses/>.
  */
 
-package frc.robot.subsystems.drive;
+package frc.lib.io.odometry;
 
 import com.ctre.phoenix6.StatusSignal;
 import frc.lib.io.motor.MotorIOTalonFX;
+import frc.lib.swerve.PhoenixOdometryThread;
 import java.util.Queue;
 import org.wpilib.math.geometry.Rotation2d;
 import org.wpilib.math.util.Units;
 import org.wpilib.units.measure.Angle;
 
 /**
- * Samples a module's drive and steer position at {@link Drive#ODOMETRY_FREQUENCY} through the
- * {@link PhoenixOdometryThread}. The motors themselves are owned by the module's actuators.
+ * Samples a module's drive and steer position at the {@link PhoenixOdometryThread}'s rate through that
+ * thread. The motors themselves are owned by the module's actuators.
  */
 public class ModuleOdometryIOTalonFX implements ModuleOdometryIO {
     private final Queue<Double> timestampQueue;
@@ -32,11 +33,11 @@ public class ModuleOdometryIOTalonFX implements ModuleOdometryIO {
     private final Queue<Double> turnPositionQueue;
 
     /**
+     * @param thread the odometry thread to sample through; its rate is used for the position signals
      * @param drive the drive motor, reporting wheel rotations
      * @param steer the steer motor, reporting module rotations
      */
-    public ModuleOdometryIOTalonFX(MotorIOTalonFX drive, MotorIOTalonFX steer) {
-        PhoenixOdometryThread thread = PhoenixOdometryThread.getInstance();
+    public ModuleOdometryIOTalonFX(PhoenixOdometryThread thread, MotorIOTalonFX drive, MotorIOTalonFX steer) {
         StatusSignal<Angle> drivePosition = drive.getOdometryPositionSignal();
         StatusSignal<Angle> turnPosition = steer.getOdometryPositionSignal();
 
@@ -44,8 +45,8 @@ public class ModuleOdometryIOTalonFX implements ModuleOdometryIO {
         drivePositionQueue = thread.registerSignal(drivePosition);
         turnPositionQueue = thread.registerSignal(turnPosition);
 
-        drive.setPositionUpdateFrequency(Drive.ODOMETRY_FREQUENCY);
-        steer.setPositionUpdateFrequency(Drive.ODOMETRY_FREQUENCY);
+        drive.setPositionUpdateFrequency(thread.getFrequencyHz());
+        steer.setPositionUpdateFrequency(thread.getFrequencyHz());
     }
 
     @Override

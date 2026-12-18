@@ -7,8 +7,16 @@ import com.ctre.phoenix6.hardware.*;
 import com.ctre.phoenix6.signals.*;
 import com.ctre.phoenix6.swerve.*;
 import com.ctre.phoenix6.swerve.SwerveModuleConstants.*;
+import frc.lib.io.gyro.GyroIO;
+import frc.lib.io.gyro.GyroIOPigeon2;
+import frc.lib.swerve.ModuleFactory;
+import frc.lib.swerve.PhoenixOdometryThread;
+import frc.lib.util.Device;
+import frc.lib.util.PID;
 import frc.robot.Constants;
 import frc.robot.Ports;
+import java.util.Optional;
+import java.util.concurrent.locks.ReentrantLock;
 import lombok.Getter;
 import org.wpilib.math.linalg.Matrix;
 import org.wpilib.math.numbers.N1;
@@ -113,10 +121,19 @@ public class DriveConstants {
     private static final Voltage kSteerFrictionVoltage = Volts.of(0.2);
     private static final Voltage kDriveFrictionVoltage = Volts.of(0.2);
 
+    /**
+     * Steer gains for the sim. Deliberately soft: the real gains are sized for a motor controller
+     * closing the loop at 1 kHz, and chatter when the sim steps the steer once per robot loop.
+     */
+    private static final PID SIM_STEER_PID = new PID(30.0, 0.0, 8.0);
+
     public static final SwerveDrivetrainConstants drivetrainConstants = new SwerveDrivetrainConstants()
             .withNetwork(Ports.DRIVETRAIN_BUS)
             .withPigeon2Id(kPigeonId)
             .withPigeon2Configs(pigeonConfigs);
+
+    // TunerConstants doesn't include this, so it is declared here
+    public static final double ODOMETRY_FREQUENCY = drivetrainConstants.Network.isNetworkFD() ? 250.0 : 100.0;
 
     private static final SwerveModuleConstantsFactory<TalonFXConfiguration, TalonFXConfiguration, CANcoderConfiguration>
             ConstantCreator = new SwerveModuleConstantsFactory<
@@ -322,20 +339,45 @@ public class DriveConstants {
      * @return Drive subsystem instance with appropriate IO implementations
      */
     public static Drive get() {
-        GyroIO gyro =
-                switch (Constants.CURRENT_MODE) {
-                    case REAL -> new GyroIOPigeon2();
-                    case SIM, REPLAY -> new GyroIO() {};
-                    default -> throw new IllegalStateException("Unrecognized Robot Mode");
-                };
+        ModuleFactory modules = new ModuleFactory(
+                Ports.DRIVETRAIN_BUS.getName(),
+                new PID(SlotConfigs.from(FrontLeft.DriveMotorGains)),
+                Constants.CURRENT_MODE == Constants.Mode.SIM
+                        ? SIM_STEER_PID
+                        : new PID(SlotConfigs.from(FrontLeft.SteerMotorGains)),
+                turnCurrentMax);
 
-        ModuleFactory modules = new ModuleFactory();
-        return new Drive(
-                gyro,
-                modules.create("FrontLeft", FrontLeft),
-                modules.create("FrontRight", FrontRight),
-                modules.create("BackLeft", BackLeft),
-                modules.create("BackRight", BackRight));
+        return switch (Constants.CURRENT_MODE) {
+            case REAL -> {
+                PhoenixOdometryThread thread = new PhoenixOdometryThread(
+                        drivetrainConstants.Network.isNetworkFD(), ODOMETRY_FREQUENCY, new ReentrantLock());
+                Device.CAN pigeon = new Device.CAN(drivetrainConstants.Pigeon2Id, Ports.DRIVETRAIN_BUS.getName());
+                yield new Drive(
+                        new GyroIOPigeon2(pigeon, PIGEON_CONFIGURATION, thread),
+                        Optional.of(thread),
+                        modules.real("FrontLeft", FrontLeft, thread),
+                        modules.real("FrontRight", FrontRight, thread),
+                        modules.real("BackLeft", BackLeft, thread),
+                        modules.real("BackRight", BackRight, thread));
+            }
+            case SIM ->
+                new Drive(
+                        new GyroIO() {},
+                        Optional.empty(),
+                        modules.sim("FrontLeft", FrontLeft),
+                        modules.sim("FrontRight", FrontRight),
+                        modules.sim("BackLeft", BackLeft),
+                        modules.sim("BackRight", BackRight));
+            case REPLAY ->
+                new Drive(
+                        new GyroIO() {},
+                        Optional.empty(),
+                        modules.replay("FrontLeft", FrontLeft),
+                        modules.replay("FrontRight", FrontRight),
+                        modules.replay("BackLeft", BackLeft),
+                        modules.replay("BackRight", BackRight));
+            default -> throw new IllegalStateException("Unrecognized Robot Mode");
+        };
     }
 
     /**
