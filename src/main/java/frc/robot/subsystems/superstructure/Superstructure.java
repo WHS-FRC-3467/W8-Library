@@ -73,49 +73,49 @@ public class Superstructure implements Mechanism {
 
         goals = new GoalStateMachine<>("Superstructure", this, Goal.class, Goal.STOW);
 
-        goals.addState(Goal.STOW, c -> {
+        goals.addState(Goal.STOW, () -> {
             intake.request(Intake.Goal.STOW);
             indexer.request(Indexer.Goal.STOP);
             tower.request(Tower.Goal.STOP);
             shooter.request(Shooter.Goal.STOW);
         });
 
-        goals.addState(Goal.INTAKE_EXTEND, c -> {
+        goals.addState(Goal.INTAKE_EXTEND, () -> {
             intake.request(Intake.Goal.EXTEND);
             indexer.request(Indexer.Goal.STOP);
             tower.request(Tower.Goal.STOP);
             shooter.request(Shooter.Goal.STOW);
         });
 
-        goals.addState(Goal.INTAKE, c -> {
+        goals.addState(Goal.INTAKE, () -> {
             intake.request(Intake.Goal.INTAKE);
             indexer.request(Indexer.Goal.STOP);
             tower.request(Tower.Goal.STOP);
             shooter.request(Shooter.Goal.STOW);
         });
 
-        goals.addState(Goal.AIM, c -> {
+        goals.addState(Goal.AIM, () -> {
             intake.request(Intake.Goal.STOW);
             indexer.request(Indexer.Goal.STOP);
             tower.request(Tower.Goal.STOP);
             shooter.request(Shooter.Goal.SHOOT);
         });
 
-        goals.addState(Goal.SHOOT, c -> {
+        goals.addState(Goal.SHOOT, () -> {
             intake.request(Intake.Goal.STOW);
             shooter.request(Shooter.Goal.SHOOT);
             indexer.request(Indexer.Goal.FEED);
             tower.request(Tower.Goal.FEED);
         });
 
-        goals.addState(Goal.EJECT, c -> {
+        goals.addState(Goal.EJECT, () -> {
             intake.request(Intake.Goal.EJECT);
             shooter.request(Shooter.Goal.STOW);
             indexer.request(Indexer.Goal.EJECT);
             tower.request(Tower.Goal.EJECT);
         });
 
-        goals.addState(Goal.HOME, c -> {
+        goals.addState(Goal.HOME, () -> {
             intake.request(Intake.Goal.HOME);
             shooter.request(Shooter.Goal.HOME);
             indexer.request(Indexer.Goal.STOP);

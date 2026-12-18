@@ -65,10 +65,10 @@ public class IntakeSlide implements Mechanism, AutoCloseable {
         this.io = io;
 
         goals = new GoalStateMachine<>(IntakeSlideConstants.NAME, this, Goal.class, Goal.RETRACT);
-        goals.addState(Goal.RETRACT, c -> moveTo(IntakeSlideConstants.MIN_DISTANCE));
-        goals.addState(Goal.EXTEND, c -> moveTo(IntakeSlideConstants.MAX_DISTANCE));
+        goals.addState(Goal.RETRACT, () -> moveTo(IntakeSlideConstants.MIN_DISTANCE));
+        goals.addState(Goal.EXTEND, () -> moveTo(IntakeSlideConstants.MAX_DISTANCE));
 
-        goals.addState(Goal.HOME, c -> homeExtension());
+        goals.addState(Goal.HOME, () -> homeExtension());
         goals.onExit(Goal.HOME, this::zeroFullExtension);
 
         goals.start();

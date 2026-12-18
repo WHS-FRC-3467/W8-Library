@@ -50,17 +50,17 @@ public class Shooter implements Mechanism {
     public Shooter(ShooterFlywheel flywheel, ShooterHood hood) {
         goals = new GoalStateMachine<>("Shooter", this, Goal.class, Goal.STOW);
 
-        goals.addState(Goal.STOW, c -> {
+        goals.addState(Goal.STOW, () -> {
             flywheel.request(ShooterFlywheel.Goal.IDLE);
             hood.request(ShooterHood.Goal.STOW);
         });
 
-        goals.addState(Goal.SHOOT, c -> {
+        goals.addState(Goal.SHOOT, () -> {
             flywheel.request(ShooterFlywheel.Goal.SHOOT);
             hood.request(ShooterHood.Goal.SHOOT);
         });
 
-        goals.addState(Goal.HOME, c -> {
+        goals.addState(Goal.HOME, () -> {
             flywheel.request(ShooterFlywheel.Goal.IDLE);
             hood.request(ShooterHood.Goal.HOME);
         });

@@ -55,10 +55,10 @@ public class ShooterFlywheel implements Mechanism, AutoCloseable {
         this.io = io;
 
         goals = new GoalStateMachine<>(ShooterFlywheelConstants.NAME, this, Goal.class, Goal.IDLE);
-        goals.addState(Goal.IDLE, c -> io.runCoast());
+        goals.addState(Goal.IDLE, () -> io.runCoast());
         goals.addState(
                 Goal.SHOOT,
-                c -> io.runVelocity(getShootSpeed(), ShooterFlywheelConstants.MAX_ACCELERATION, PIDSlot.SLOT_0));
+                () -> io.runVelocity(getShootSpeed(), ShooterFlywheelConstants.MAX_ACCELERATION, PIDSlot.SLOT_0));
         goals.start();
 
         atShootSpeed = goals.is(Goal.SHOOT)
