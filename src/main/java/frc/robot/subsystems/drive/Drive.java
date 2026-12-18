@@ -27,6 +27,7 @@ import frc.lib.util.PowerProfiler;
 import frc.robot.Constants;
 import frc.robot.Constants.Mode;
 import frc.robot.GlobalPoseEstimator;
+import frc.robot.generated.TunerConstants;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.locks.Lock;
@@ -54,17 +55,17 @@ public class Drive implements Mechanism, AutoCloseable {
 
     public static final double DRIVE_BASE_RADIUS = Math.max(
             Math.max(
-                    Math.hypot(DriveConstants.FrontLeft.LocationX, DriveConstants.FrontLeft.LocationY),
-                    Math.hypot(DriveConstants.FrontRight.LocationX, DriveConstants.FrontRight.LocationY)),
+                    Math.hypot(TunerConstants.FrontLeft.LocationX, TunerConstants.FrontLeft.LocationY),
+                    Math.hypot(TunerConstants.FrontRight.LocationX, TunerConstants.FrontRight.LocationY)),
             Math.max(
-                    Math.hypot(DriveConstants.BackLeft.LocationX, DriveConstants.BackLeft.LocationY),
-                    Math.hypot(DriveConstants.BackRight.LocationX, DriveConstants.BackRight.LocationY)));
+                    Math.hypot(TunerConstants.BackLeft.LocationX, TunerConstants.BackLeft.LocationY),
+                    Math.hypot(TunerConstants.BackRight.LocationX, TunerConstants.BackRight.LocationY)));
 
     public static final List<Translation2d> MODULE_TRANSLATIONS = List.of(
-            new Translation2d(DriveConstants.FrontLeft.LocationX, DriveConstants.FrontLeft.LocationY),
-            new Translation2d(DriveConstants.FrontRight.LocationX, DriveConstants.FrontRight.LocationY),
-            new Translation2d(DriveConstants.BackLeft.LocationX, DriveConstants.BackLeft.LocationY),
-            new Translation2d(DriveConstants.BackRight.LocationX, DriveConstants.BackRight.LocationY));
+            new Translation2d(TunerConstants.FrontLeft.LocationX, TunerConstants.FrontLeft.LocationY),
+            new Translation2d(TunerConstants.FrontRight.LocationX, TunerConstants.FrontRight.LocationY),
+            new Translation2d(TunerConstants.BackLeft.LocationX, TunerConstants.BackLeft.LocationY),
+            new Translation2d(TunerConstants.BackRight.LocationX, TunerConstants.BackRight.LocationY));
 
     private static final LoggedTunableNumber AUTO_TRANSLATION_KP =
             new LoggedTunableNumber("Drive/AutoTranslationPID/kP", 6.0);
@@ -217,7 +218,7 @@ public class Drive implements Mechanism, AutoCloseable {
         ChassisVelocities discreteSpeeds = speeds.discretize(loop_period_seconds);
         SwerveModuleVelocity[] setpointStates = kinematics.toSwerveModuleVelocities(discreteSpeeds);
         setpointStates =
-                SwerveDriveKinematics.desaturateWheelVelocities(setpointStates, DriveConstants.kSpeedAt12Volts);
+                SwerveDriveKinematics.desaturateWheelVelocities(setpointStates, TunerConstants.kSpeedAt12Volts);
 
         // Log unoptimized setpoints and setpoint speeds
         Logger.recordOutput("SwerveStates/Setpoints", setpointStates);
@@ -334,7 +335,7 @@ public class Drive implements Mechanism, AutoCloseable {
      * @return Maximum linear speed in meters per second
      */
     public double getMaxLinearSpeedMetersPerSec() {
-        return DriveConstants.kSpeedAt12Volts.in(MetersPerSecond);
+        return TunerConstants.kSpeedAt12Volts.in(MetersPerSecond);
     }
 
     /**
