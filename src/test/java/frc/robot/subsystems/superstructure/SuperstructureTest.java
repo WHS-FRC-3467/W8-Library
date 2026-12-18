@@ -156,4 +156,59 @@ class SuperstructureTest {
         // triggers, so give it a few loops rather than checking on the very next one.
         assertTrue(runUntil(() -> !superstructure.readyToShoot.getAsBoolean()), "shooter still reports ready");
     }
+
+    @Test
+    void releasingAnOlderButtonDoesNotOverrideANewerState() {
+        scheduler.cancelAll();
+        scheduler.schedule(superstructure.stow());
+        scheduler.run();
+        assertEquals(Goal.STOW, superstructure.getState());
+
+        // Hold intake, then also hold eject. Eject wins.
+        var intake = superstructure.intake();
+        scheduler.schedule(intake);
+        scheduler.run();
+        assertEquals(Goal.INTAKE, superstructure.getState());
+        var eject = superstructure.eject();
+        scheduler.schedule(eject);
+        scheduler.run();
+        assertEquals(Goal.EJECT, superstructure.getState());
+
+        // Releasing intake (the older button) must not change the state.
+        scheduler.cancel(intake);
+        scheduler.run();
+        assertEquals(Goal.EJECT, superstructure.getState());
+
+        // Releasing eject stows.
+        scheduler.cancel(eject);
+        scheduler.run();
+        assertEquals(Goal.STOW, superstructure.getState());
+
+        // A stale release after a newer request does nothing.
+        var staleEject = superstructure.eject();
+        scheduler.schedule(staleEject);
+        scheduler.run();
+        scheduler.schedule(superstructure.score());
+        scheduler.run();
+        assertEquals(Goal.AIM, superstructure.getState());
+        scheduler.cancel(staleEject);
+        scheduler.run();
+        assertEquals(Goal.AIM, superstructure.getState());
+
+        // Releasing intake alone keeps the intake extended.
+        scheduler.cancelAll();
+        scheduler.schedule(superstructure.stow());
+        scheduler.run();
+        var intakeAlone = superstructure.intake();
+        scheduler.schedule(intakeAlone);
+        scheduler.run();
+        scheduler.cancel(intakeAlone);
+        scheduler.run();
+        assertEquals(Goal.INTAKE_EXTEND, superstructure.getState());
+
+        // The superstructure is shared between tests, so leave it stowed.
+        scheduler.schedule(superstructure.stow());
+        scheduler.run();
+        assertEquals(Goal.STOW, superstructure.getState());
+    }
 }

@@ -20,6 +20,7 @@ import frc.robot.subsystems.indexer.Indexer;
 import frc.robot.subsystems.intake.Intake;
 import frc.robot.subsystems.shooter.Shooter;
 import frc.robot.subsystems.tower.Tower;
+import java.util.List;
 import org.wpilib.command3.Command;
 import org.wpilib.command3.Mechanism;
 import org.wpilib.command3.Trigger;
@@ -149,49 +150,64 @@ public class Superstructure implements Mechanism {
     }
 
     /**
-     * Creates a command that extends the intake but otherwise stows.
+     * Creates a command that intakes while it runs. Meant for {@code whileTrue}. When canceled the
+     * intake stays extended, unless another state was requested in the meantime.
      *
-     * @return a command that finishes immediately
-     */
-    public Command extendIntake() {
-        return goals.requestCommand(Goal.INTAKE_EXTEND);
-    }
-
-    /**
-     * Creates a command that starts intaking.
-     *
-     * @return a command that finishes immediately
+     * @return a command that runs until canceled
      */
     public Command intake() {
-        return goals.requestCommand(Goal.INTAKE);
+        return held("Intake", Goal.INTAKE, Goal.INTAKE_EXTEND, Goal.INTAKE);
     }
 
     /**
-     * Creates a command that starts a shot. The robot aims first, then shoots by itself once the
-     * shooter is ready, and keeps shooting until another state is requested.
+     * Creates a command that takes a shot while it runs. Meant for {@code whileTrue}. The robot
+     * aims first, then shoots by itself once the shooter is ready. When canceled it stows, unless
+     * another state was requested in the meantime.
      *
-     * @return a command that finishes immediately
+     * @return a command that runs until canceled
      */
     public Command score() {
-        return goals.requestCommand(Goal.AIM);
+        return held("Score", Goal.AIM, Goal.STOW, Goal.AIM, Goal.SHOOT);
     }
 
     /**
-     * Creates a command that starts ejecting.
+     * Creates a command that ejects while it runs. Meant for {@code whileTrue}. When canceled it
+     * stows, unless another state was requested in the meantime.
      *
-     * @return a command that finishes immediately
+     * @return a command that runs until canceled
      */
     public Command eject() {
-        return goals.requestCommand(Goal.EJECT);
+        return held("Eject", Goal.EJECT, Goal.STOW, Goal.EJECT);
     }
 
     /**
-     * Creates a command that begins moving mechanisms to their homing positions,
-     * while idling/stowing all others.
+     * Creates a command that moves mechanisms to their homing positions, while idling/stowing all
+     * others, for as long as it runs. Meant for {@code whileTrue}. When canceled it stows, unless
+     * another state was requested in the meantime.
      *
-     * @return a command that finishes immediately
+     * @return a command that runs until canceled
      */
     public Command home() {
-        return goals.requestCommand(Goal.HOME);
+        return held("Home", Goal.HOME, Goal.STOW, Goal.HOME);
+    }
+
+    /**
+     * Makes a command that requests {@code goal} and holds it until canceled. On cancel it requests
+     * {@code release}, but only if the robot is still in one of the {@code owned} states. If
+     * something else was requested since (another button, an auto transition out of the owned
+     * states), the cancel leaves that state alone.
+     */
+    private Command held(String name, Goal goal, Goal release, Goal... owned) {
+        List<Goal> ownedGoals = List.of(owned);
+        return Command.noRequirements(c -> {
+                    goals.request(goal);
+                    c.park();
+                })
+                .whenCanceled(() -> {
+                    if (ownedGoals.contains(getState())) {
+                        goals.request(release);
+                    }
+                })
+                .named("Superstructure " + name);
     }
 }
