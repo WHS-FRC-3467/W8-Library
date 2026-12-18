@@ -13,7 +13,7 @@
  * not, see <https://www.gnu.org/licenses/>.
  */
 
-package frc.robot.subsystems.drive;
+package frc.lib.swerve;
 
 import static org.wpilib.units.Units.Amps;
 import static org.wpilib.units.Units.Radians;
@@ -28,6 +28,8 @@ import com.ctre.phoenix6.swerve.SwerveModuleConstants;
 import frc.lib.actuators.flywheel.FlywheelActuator;
 import frc.lib.actuators.rotary.RotaryActuator;
 import frc.lib.io.motor.MotorIO.PIDSlot;
+import frc.lib.io.odometry.ModuleOdometryIO;
+import frc.lib.io.odometry.ModuleOdometryIOInputsAutoLogged;
 import frc.lib.util.PowerProfiler;
 import org.littletonrobotics.junction.Logger;
 import org.wpilib.math.geometry.Rotation2d;
@@ -65,7 +67,7 @@ public class Module implements AutoCloseable {
      * Constructs a new Module.
      *
      * @param name Name of the module, used for logging
-     * @param constants Module-specific constants from DriveConstants
+     * @param constants Module-specific constants from the drivetrain constants
      * @param driveActuator the wheel drive motor, reporting wheel rotations
      * @param steerActuator the steering motor, reporting module rotations; if it has an absolute
      *     encoder, the module watches it for the disconnect alert

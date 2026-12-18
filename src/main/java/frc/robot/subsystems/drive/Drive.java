@@ -17,7 +17,11 @@ package frc.robot.subsystems.drive;
 
 import static org.wpilib.units.Units.*;
 
+import frc.lib.io.gyro.GyroIO;
+import frc.lib.io.gyro.GyroIOInputsAutoLogged;
 import frc.lib.posestimator.SwerveOdometry.OdometryObservation;
+import frc.lib.swerve.Module;
+import frc.lib.swerve.PhoenixOdometryThread;
 import frc.lib.util.LoggedTunableNumber;
 import frc.lib.util.PowerProfiler;
 import frc.robot.Constants;
@@ -48,9 +52,6 @@ import org.wpilib.util.Alert.Level;
 public class Drive implements Mechanism, AutoCloseable {
     public final GlobalPoseEstimator globalPoseEstimator = GlobalPoseEstimator.getInstance();
 
-    // TunerConstants doesn't include these constants, so they are declared locally
-    static final double ODOMETRY_FREQUENCY = DriveConstants.drivetrainConstants.Network.isNetworkFD() ? 250.0 : 100.0;
-
     public static final double DRIVE_BASE_RADIUS = Math.max(
             Math.max(
                     Math.hypot(DriveConstants.FrontLeft.LocationX, DriveConstants.FrontLeft.LocationY),
@@ -65,8 +66,6 @@ public class Drive implements Mechanism, AutoCloseable {
             new Translation2d(DriveConstants.BackLeft.LocationX, DriveConstants.BackLeft.LocationY),
             new Translation2d(DriveConstants.BackRight.LocationX, DriveConstants.BackRight.LocationY));
 
-    static final Lock odometryLock = new ReentrantLock();
-
     private static final LoggedTunableNumber AUTO_TRANSLATION_KP =
             new LoggedTunableNumber("Drive/AutoTranslationPID/kP", 6.0);
     private static final LoggedTunableNumber AUTO_TRANSLATION_KI =
@@ -78,6 +77,10 @@ public class Drive implements Mechanism, AutoCloseable {
     private static final LoggedTunableNumber AUTO_THETA_KD = new LoggedTunableNumber("Drive/AutoThetaPID/kD", 0.1);
 
     private static final double loop_period_seconds = Constants.LOOP_PERIOD.in(Seconds);
+
+    // Held while reading anything the odometry thread fills. Unused in sim and replay, which have
+    // no thread.
+    private final Lock odometryLock;
 
     private final GyroIO gyroIO;
     private final GyroIOInputsAutoLogged gyroInputs = new GyroIOInputsAutoLogged();
@@ -101,13 +104,23 @@ public class Drive implements Mechanism, AutoCloseable {
      * Constructs a new Drive subsystem.
      *
      * @param gyroIO IO interface for the gyro
+     * @param odometryThread the thread filling the modules' and gyro's odometry queues, if there
+     *     is one. It is started here, so everything must already be registered with it
      * @param flModule the front left module
      * @param frModule the front right module
      * @param blModule the back left module
      * @param brModule the back right module
      */
-    public Drive(GyroIO gyroIO, Module flModule, Module frModule, Module blModule, Module brModule) {
+    public Drive(
+            GyroIO gyroIO,
+            Optional<PhoenixOdometryThread> odometryThread,
+            Module flModule,
+            Module frModule,
+            Module blModule,
+            Module brModule) {
         this.gyroIO = gyroIO;
+        this.odometryLock =
+                odometryThread.map(PhoenixOdometryThread::getOdometryLock).orElseGet(ReentrantLock::new);
 
         modules[0] = flModule;
         modules[1] = frModule;
@@ -115,7 +128,7 @@ public class Drive implements Mechanism, AutoCloseable {
         modules[3] = brModule;
 
         // Start odometry thread
-        PhoenixOdometryThread.getInstance().start();
+        odometryThread.ifPresent(Thread::start);
 
         autoThetaController.enableContinuousInput(-Math.PI, Math.PI);
 
