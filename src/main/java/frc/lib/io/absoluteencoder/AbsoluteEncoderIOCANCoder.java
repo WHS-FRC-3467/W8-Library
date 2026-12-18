@@ -36,6 +36,9 @@ import org.wpilib.units.measure.Angle;
 public class AbsoluteEncoderIOCANCoder implements AbsoluteEncoderIO {
     private static final Logger LOGGER = Logger.getLogger(AbsoluteEncoderIOCANCoder.class.getName());
 
+    /** Matches the 50 Hz robot loop: the inputs are read once per loop, so faster is wasted. */
+    private static final double DEFAULT_UPDATE_FREQUENCY_HZ = 50.0;
+
     protected final CANcoder CANCoder;
 
     /** Measured angle in encoder-space. 0 <= r < 1 with r in rotations. */
@@ -55,6 +58,25 @@ public class AbsoluteEncoderIOCANCoder implements AbsoluteEncoderIO {
      */
     public AbsoluteEncoderIOCANCoder(
             Device.CAN id, CANcoderConfiguration configuration, double encoderToMechanismRatio) {
+        this(id, configuration, encoderToMechanismRatio, DEFAULT_UPDATE_FREQUENCY_HZ);
+    }
+
+    /**
+     * Constructs a CANcoder interface with the specified configuration and signal update rate. Use a
+     * low rate when the encoder is only monitored (e.g. a fused swerve steer CANcoder, whose
+     * position the motor reads itself).
+     *
+     * @param id CAN device identifier (ID and bus name)
+     * @param configuration CANcoder configuration including magnet offset and sensor direction
+     * @param encoderToMechanismRatio Ratio of sensor rotations to mechanism rotations. 1.0 means
+     *     the encoder is mounted directly onto the output shaft of the mechanism.
+     * @param updateFrequencyHz Update frequency of the absolute position signal, in Hz
+     */
+    public AbsoluteEncoderIOCANCoder(
+            Device.CAN id,
+            CANcoderConfiguration configuration,
+            double encoderToMechanismRatio,
+            double updateFrequencyHz) {
         CANCoder = new CANcoder(id.id(), new CANBus(id.bus()));
 
         updateThread
@@ -68,10 +90,12 @@ public class AbsoluteEncoderIOCANCoder implements AbsoluteEncoderIO {
 
         angle = CANCoder.getAbsolutePosition();
 
-        updateThread.ctreCheckErrorAndRetry(() -> angle.setUpdateFrequency(200)).exceptionally(ex -> {
-            LOGGER.log(Level.SEVERE, ex.toString(), ex);
-            return null;
-        });
+        updateThread
+                .ctreCheckErrorAndRetry(() -> angle.setUpdateFrequency(updateFrequencyHz))
+                .exceptionally(ex -> {
+                    LOGGER.log(Level.SEVERE, ex.toString(), ex);
+                    return null;
+                });
     }
 
     @Override

@@ -15,24 +15,46 @@
 
 package frc.robot.subsystems.drive;
 
+import static org.wpilib.units.Units.Amps;
+import static org.wpilib.units.Units.Radians;
+import static org.wpilib.units.Units.RadiansPerSecond;
+import static org.wpilib.units.Units.Rotations;
+import static org.wpilib.units.Units.RotationsPerSecond;
+import static org.wpilib.units.Units.Volts;
+
 import com.ctre.phoenix6.configs.CANcoderConfiguration;
 import com.ctre.phoenix6.configs.TalonFXConfiguration;
 import com.ctre.phoenix6.swerve.SwerveModuleConstants;
-import frc.lib.util.PID;
+import frc.lib.actuators.flywheel.FlywheelActuator;
+import frc.lib.actuators.rotary.RotaryActuator;
+import frc.lib.io.motor.MotorIO.PIDSlot;
 import frc.lib.util.PowerProfiler;
 import org.littletonrobotics.junction.Logger;
 import org.wpilib.math.geometry.Rotation2d;
 import org.wpilib.math.kinematics.SwerveModulePosition;
 import org.wpilib.math.kinematics.SwerveModuleVelocity;
-import org.wpilib.math.util.Units;
 import org.wpilib.util.Alert;
 import org.wpilib.util.Alert.Level;
 
-public class Module {
-    private final ModuleIO io;
-    private final ModuleIOInputsAutoLogged inputs = new ModuleIOInputsAutoLogged();
-    private final SwerveModuleConstants<TalonFXConfiguration, TalonFXConfiguration, CANcoderConfiguration> constants;
+/**
+ * One swerve module: a drive actuator (wheel velocity), a steer actuator (module angle) and a source
+ * of high-frequency odometry samples.
+ *
+ * <p>The drive actuator is an unbounded rotating mechanism, a {@link FlywheelActuator}. The steer
+ * actuator is a {@link RotaryActuator} with no limits, which also owns the steer CANcoder's
+ * monitoring. PID gains are not tuned here: they are {@link
+ * frc.lib.actuators.Actuator.SharedTunablePid}s shared by all four modules and attached by {@link
+ * ModuleFactory}.
+ */
+public class Module implements AutoCloseable {
     private final String name;
+    private final SwerveModuleConstants<TalonFXConfiguration, TalonFXConfiguration, CANcoderConfiguration> constants;
+
+    private final FlywheelActuator<?> driveActuator;
+    private final RotaryActuator<?, ?> steerActuator;
+
+    private final ModuleOdometryIO odometryIO;
+    private final ModuleOdometryIOInputsAutoLogged odometryInputs = new ModuleOdometryIOInputsAutoLogged();
 
     private final Alert driveDisconnectedAlert;
     private final Alert turnDisconnectedAlert;
@@ -40,17 +62,26 @@ public class Module {
     private SwerveModulePosition[] odometryPositions = new SwerveModulePosition[] {};
 
     /**
-     * Constructs a new Module instance.
+     * Constructs a new Module.
      *
-     * @param io IO interface for the module
+     * @param name Name of the module, used for logging
      * @param constants Module-specific constants from DriveConstants
+     * @param driveActuator the wheel drive motor, reporting wheel rotations
+     * @param steerActuator the steering motor, reporting module rotations; if it has an absolute
+     *     encoder, the module watches it for the disconnect alert
+     * @param odometryIO source of high-frequency odometry samples
      */
     public Module(
-            ModuleIO io,
-            SwerveModuleConstants<TalonFXConfiguration, TalonFXConfiguration, CANcoderConfiguration> constants) {
-        this.io = io;
-        this.name = io.getName();
+            String name,
+            SwerveModuleConstants<TalonFXConfiguration, TalonFXConfiguration, CANcoderConfiguration> constants,
+            FlywheelActuator<?> driveActuator,
+            RotaryActuator<?, ?> steerActuator,
+            ModuleOdometryIO odometryIO) {
+        this.name = name;
         this.constants = constants;
+        this.driveActuator = driveActuator;
+        this.steerActuator = steerActuator;
+        this.odometryIO = odometryIO;
 
         driveDisconnectedAlert = new Alert(
                 "drivetrain_drive_motor_" + name + "_disconnect",
@@ -68,22 +99,25 @@ public class Module {
 
     /** Updates inputs, processes odometry data, and updates connection alerts. */
     public void periodic() {
-        io.updateInputs(inputs);
-        Logger.processInputs("Drive/Module" + name, inputs);
+        driveActuator.periodic();
+        steerActuator.periodic();
+
+        odometryIO.updateInputs(odometryInputs);
+        Logger.processInputs("Drive/Module" + name + "/Odometry", odometryInputs);
 
         // Calculate positions for odometry
-        int sampleCount = inputs.odometryTimestamps.length; // All signals are sampled together
+        int sampleCount = odometryInputs.timestamps.length; // All signals are sampled together
         odometryPositions = new SwerveModulePosition[sampleCount];
         for (int i = 0; i < sampleCount; i++) {
-            double positionMeters = inputs.odometryDrivePositionsRad[i] * constants.WheelRadius;
-            Rotation2d angle = inputs.odometryTurnPositions[i];
-            odometryPositions[i] = new SwerveModulePosition(positionMeters, angle);
+            double positionMeters = odometryInputs.drivePositionsRad[i] * constants.WheelRadius;
+            odometryPositions[i] = new SwerveModulePosition(positionMeters, odometryInputs.turnPositions[i]);
         }
 
         // Update alerts
-        driveDisconnectedAlert.set(!inputs.driveConnected);
-        turnDisconnectedAlert.set(!inputs.turnConnected);
-        turnEncoderDisconnectedAlert.set(!inputs.turnEncoderConnected);
+        driveDisconnectedAlert.set(!driveActuator.isConnected());
+        turnDisconnectedAlert.set(!steerActuator.isConnected());
+        turnEncoderDisconnectedAlert.set(
+                steerActuator.hasAbsoluteEncoder() && !steerActuator.isAbsoluteEncoderConnected());
     }
 
     /**
@@ -95,144 +129,94 @@ public class Module {
     public SwerveModuleVelocity runSetpoint(SwerveModuleVelocity state) {
         // Optimize velocity setpoint
         state = state.optimize(getAngle());
-        state = state.cosineScale(inputs.turnPosition);
+        state = state.cosineScale(getAngle());
 
         // Apply setpoints
-        io.setDriveVelocity(state.velocity / constants.WheelRadius);
-        io.setTurnPosition(state.angle);
+        driveActuator.runVelocity(RadiansPerSecond.of(state.velocity / constants.WheelRadius), PIDSlot.SLOT_0);
+        steerActuator.runUnprofiledPosition(Rotations.of(state.angle.getRotations()), PIDSlot.SLOT_0);
         return state;
     }
 
     /**
      * Runs the module with the specified output while controlling to zero degrees.
      *
-     * @param output Drive motor output voltage
+     * @param output Drive motor torque current in amps (the drive uses torque-current control)
      */
     public void runCharacterization(double output) {
-        io.setDriveOpenLoop(output);
-        io.setTurnPosition(new Rotation2d());
+        driveActuator.runCurrent(Amps.of(output));
+        steerActuator.runUnprofiledPosition(Rotations.zero(), PIDSlot.SLOT_0);
     }
 
     /** Disables all outputs to motors. */
     public void stop() {
-        io.setDriveOpenLoop(0.0);
-        io.setTurnOpenLoop(0.0);
+        driveActuator.runVoltage(Volts.zero());
+        steerActuator.runVoltage(Volts.zero());
     }
 
-    /**
-     * Returns the current turn angle of the module.
-     *
-     * @return Current module angle
-     */
+    /** Returns the current turn angle of the module. */
     public Rotation2d getAngle() {
-        return inputs.turnPosition;
+        return new Rotation2d(steerActuator.getPosition().in(Radians));
     }
 
-    /**
-     * Returns the current drive position of the module in meters.
-     *
-     * @return Drive position in meters
-     */
+    /** Returns the current drive position of the module in meters. */
     public double getPositionMeters() {
-        return inputs.drivePositionRad * constants.WheelRadius;
+        return driveActuator.getPosition().in(Radians) * constants.WheelRadius;
     }
 
-    /**
-     * Returns the current drive velocity of the module in meters per second.
-     *
-     * @return Drive velocity in meters per second
-     */
+    /** Returns the current drive velocity of the module in meters per second. */
     public double getVelocityMetersPerSec() {
-        return inputs.driveVelocityRadPerSec * constants.WheelRadius;
+        return driveActuator.getVelocity().in(RadiansPerSecond) * constants.WheelRadius;
     }
 
-    /**
-     * Returns the module position (turn angle and drive position).
-     *
-     * @return Module position containing angle and distance
-     */
+    /** Returns the module position (turn angle and drive position). */
     public SwerveModulePosition getPosition() {
         return new SwerveModulePosition(getPositionMeters(), getAngle());
     }
 
-    /**
-     * Returns the module state (turn angle and drive velocity).
-     *
-     * @return Module state containing angle and velocity
-     */
+    /** Returns the module state (turn angle and drive velocity). */
     public SwerveModuleVelocity getState() {
         return new SwerveModuleVelocity(getVelocityMetersPerSec(), getAngle());
     }
 
-    /**
-     * Returns the module positions received this cycle.
-     *
-     * @return Array of module positions from this cycle
-     */
+    /** Returns the module positions received this cycle. */
     public SwerveModulePosition[] getOdometryPositions() {
         return odometryPositions;
     }
 
-    /**
-     * Returns the timestamps of the samples received this cycle.
-     *
-     * @return Array of timestamps in seconds
-     */
+    /** Returns the timestamps of the samples received this cycle, in seconds. */
     public double[] getOdometryTimestamps() {
-        return inputs.odometryTimestamps;
+        return odometryInputs.timestamps;
     }
 
-    /**
-     * Returns the module position in radians.
-     *
-     * @return Drive position in radians
-     */
+    /** Returns the drive position in radians. */
     public double getWheelRadiusCharacterizationPosition() {
-        return inputs.drivePositionRad;
+        return driveActuator.getPosition().in(Radians);
     }
 
-    /**
-     * Returns the module velocity in rotations/sec (Phoenix native units).
-     *
-     * @return Drive velocity in rotations per second
-     */
+    /** Returns the drive velocity in rotations/sec (Phoenix native units). */
     public double getFFCharacterizationVelocity() {
-        return Units.radiansToRotations(inputs.driveVelocityRadPerSec);
+        return driveActuator.getVelocity().in(RotationsPerSecond);
     }
 
     /**
-     * Updates the main PID slot on the drive motor
-     *
-     * @param pid The PID to set
-     */
-    public void setDrivePID(PID pid) {
-        io.setDrivePID(pid);
-    }
-
-    /**
-     * Updates the main PID slot on the turn motor
-     *
-     * @param pid The PID to set
-     */
-    public void setTurnPID(PID pid) {
-        io.setTurnPID(pid);
-    }
-
-    /**
-     * Registers the module's drive and turn current and voltage to the power profiler.
+     * Registers the module's drive and turn motors to the power profiler.
      *
      * @param key The key to use for the module in the power profiler
-     * @param powerProfiler The power profiler to register the module's current and voltage to
+     * @param powerProfiler The power profiler to register the module's motors to
      */
     public void registerModules(String key, PowerProfiler powerProfiler) {
-        powerProfiler.registerGeneric(
-                key + "/Drive", () -> inputs.driveSupplyCurrentAmps, () -> inputs.driveSupplyVoltageVolts);
-        powerProfiler.registerGeneric(
-                key + "/Turn", () -> inputs.turnSupplyCurrentAmps, () -> inputs.turnSupplyVoltageVolts);
+        powerProfiler.registerMechanism(key + "/Drive", driveActuator);
+        powerProfiler.registerMechanism(key + "/Turn", steerActuator);
     }
 
-    /** Return the name of the {@link ModuleIO} object associated with this module. */
+    /** Return the name of this module. */
     public String getName() {
         return name;
+    }
+
+    @Override
+    public void close() {
+        driveActuator.close();
+        steerActuator.close();
     }
 }

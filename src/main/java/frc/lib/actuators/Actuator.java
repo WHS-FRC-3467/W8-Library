@@ -413,6 +413,11 @@ public abstract class Actuator<T extends MotorIO> {
         return inputs.appliedVoltage;
     }
 
+    /** Returns whether the motor controller is currently reporting to the robot. */
+    public boolean isConnected() {
+        return inputs.connected;
+    }
+
     /**
      * Gets the mechanism position.
      *
