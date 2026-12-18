@@ -57,11 +57,12 @@ public class ShooterFlywheel implements Mechanism, AutoCloseable {
         goals = new GoalStateMachine<>(ShooterFlywheelConstants.NAME, this, Goal.class, Goal.IDLE);
         goals.addState(Goal.IDLE, c -> io.runCoast());
         goals.addState(
-                Goal.SHOOT, c -> io.runVelocity(getShootSpeed(), ShooterFlywheelConstants.MAX_ACCELERATION, PIDSlot.SLOT_0));
+                Goal.SHOOT,
+                c -> io.runVelocity(getShootSpeed(), ShooterFlywheelConstants.MAX_ACCELERATION, PIDSlot.SLOT_0));
         goals.start();
 
-        atShootSpeed =
-                goals.is(Goal.SHOOT).and(() -> io.getVelocity().isNear(getShootSpeed(), ShooterFlywheelConstants.TOLERANCE));
+        atShootSpeed = goals.is(Goal.SHOOT)
+                .and(() -> io.getVelocity().isNear(getShootSpeed(), ShooterFlywheelConstants.TOLERANCE));
 
         Scheduler.getDefault().addPeriodic(io::periodic);
     }
