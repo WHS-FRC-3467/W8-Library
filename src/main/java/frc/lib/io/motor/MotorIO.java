@@ -140,12 +140,20 @@ public interface MotorIO extends AutoCloseable {
         /** The motor's torque constant Kt ((N*m)/A). Returns -1.0 when a Kt is not set. */
         public double motorTorqueConstant = -1.0;
 
-        public Trigger stalled =
+        private static final double STALL_CURRENT_AMPS = 6.0;
+        private static final double STALL_VELOCITY_RPS = 1.0;
+
+        /**
+         * Activates when the control is not coast or brake and the current is under {@value
+         * #STALL_CURRENT_AMPS} Amps or the velocity is under {@value #STALL_VELOCITY_RPS}
+         * RotationsPerSecond
+         */
+        public final Trigger isStalled =
                 new Trigger(() ->
-                        controlType != ControlType.BRAKE
-                                && controlType != ControlType.COAST
-                                && goalVelocity != RadiansPerSecond.zero()
-                                && velocity.lte(RadiansPerSecond.of(0.05)));
+                        controlType != ControlType.COAST
+                                        && controlType != ControlType.BRAKE
+                                        && supplyCurrent.lt(Amps.of(STALL_CURRENT_AMPS))
+                                || velocity.lt(RotationsPerSecond.of(STALL_VELOCITY_RPS)));
     }
 
     /**
