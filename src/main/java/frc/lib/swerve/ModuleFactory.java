@@ -51,6 +51,7 @@ import frc.lib.util.PID;
 import java.util.Optional;
 import org.wpilib.math.system.DCMotor;
 import org.wpilib.units.measure.Current;
+import org.wpilib.units.measure.MomentOfInertia;
 
 /**
  * Builds {@link Module}s. One factory is used for all four modules of a drivetrain, so they share
@@ -70,6 +71,7 @@ public final class ModuleFactory {
     private final String canBus;
     private final PID steerGains;
     private final Current simSteerCurrentLimit;
+    private final MomentOfInertia simDriveInertia;
     private final SharedTunablePid drivePid;
     private final SharedTunablePid steerPid;
 
@@ -84,11 +86,19 @@ public final class ModuleFactory {
      *     while the sim steps the mechanism once per robot loop, and a swerve steer's tiny inertia
      *     makes stiff gains chatter.
      * @param simSteerCurrentLimit the simulated steer motors' torque-current limit
+     * @param simDriveInertia the inertia the simulated drive motors see at the wheel shaft. Used in
+     *     place of the module constants' DriveInertia, which the Tuner generates as a placeholder
      */
-    public ModuleFactory(String canBus, PID driveGains, PID steerGains, Current simSteerCurrentLimit) {
+    public ModuleFactory(
+            String canBus,
+            PID driveGains,
+            PID steerGains,
+            Current simSteerCurrentLimit,
+            MomentOfInertia simDriveInertia) {
         this.canBus = canBus;
         this.steerGains = steerGains;
         this.simSteerCurrentLimit = simSteerCurrentLimit;
+        this.simDriveInertia = simDriveInertia;
         this.drivePid = new SharedTunablePid("Drive/PID/Drive", driveGains);
         this.steerPid = new SharedTunablePid("Drive/PID/Steer", steerGains);
     }
@@ -166,7 +176,7 @@ public final class ModuleFactory {
                 DRIVE_MOTOR,
                 constants.DriveMotorGearRatio,
                 1,
-                KilogramSquareMeters.of(constants.DriveInertia),
+                simDriveInertia,
                 RotationsPerSecond.of(1.0));
         RotaryActuator<?, ?> steer = new RotaryActuatorSim(
                 steerName,

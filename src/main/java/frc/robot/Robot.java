@@ -21,7 +21,7 @@ import com.ctre.phoenix6.swerve.SwerveModuleConstants.SteerMotorArrangement;
 import frc.lib.util.BatteryModel;
 import frc.lib.util.PowerProfiler;
 import frc.robot.Constants.Mode;
-import frc.robot.subsystems.drive.DriveConstants;
+import frc.robot.generated.TunerConstants;
 import org.littletonrobotics.junction.LogFileUtil;
 import org.littletonrobotics.junction.LoggedRobot;
 import org.littletonrobotics.junction.Logger;
@@ -79,7 +79,7 @@ public class Robot extends LoggedRobot {
 
         // Check for valid swerve config
         var modules = new SwerveModuleConstants[] {
-            DriveConstants.FrontLeft, DriveConstants.FrontRight, DriveConstants.BackLeft, DriveConstants.BackRight
+            TunerConstants.FrontLeft, TunerConstants.FrontRight, TunerConstants.BackLeft, TunerConstants.BackRight
         };
         for (var constants : modules) {
             if (constants.DriveMotorType != DriveMotorArrangement.TalonFX_Integrated
