@@ -58,9 +58,11 @@ public class RotaryActuatorSim extends RotaryActuator<MotorIOSim, AbsoluteEncode
      *     will be thrown if the MotorIO implementation reports a different number than what is
      *     provided here.
      * @param momentOfInertia The moment of inertia of the rotor in kg*m^2
-     * @param useGravity Whether to simulate gravity effects (applies when orientation is vertical)
+     * @param useGravity Whether to simulate gravity effects (applies when orientation is vertical).
+     *     Ignored when the mechanism is unbounded
      * @param characteristics RotaryMechCharacteristics object containing arm length, min/max
-     *     angles, starting angle, and axis
+     *     angles, starting angle, and axis. Empty for an unbounded mechanism, which is simulated
+     *     with no angle limits, no gravity and a starting angle of zero
      * @param absoluteEncoder Optional AbsoluteEncoderIOSim implementation for absolute encoder
      *     feedback
      * @param encoderName Name of the absolute encoder (used for logging)
@@ -73,7 +75,7 @@ public class RotaryActuatorSim extends RotaryActuator<MotorIOSim, AbsoluteEncode
             int numMotors,
             MomentOfInertia momentOfInertia,
             Boolean useGravity,
-            RotaryMechCharacteristics characteristics,
+            Optional<RotaryMechCharacteristics> characteristics,
             Optional<AbsoluteEncoderIOSim> absoluteEncoder,
             String encoderName) {
         super(name, characteristics, io, absoluteEncoder, encoderName);
@@ -97,15 +99,26 @@ public class RotaryActuatorSim extends RotaryActuator<MotorIOSim, AbsoluteEncode
          * Both the sim requires an unreduced DCMotor object with the proper number of motors to properly
          * model the gearbox; gearing is manually applied.
          */
-        sim = new SingleJointedArmSim(
-                motor,
-                rotorToMechanismRatio,
-                momentOfInertia.in(KilogramSquareMeters),
-                characteristics.armLength().in(Meters),
-                characteristics.minAngle().in(Radians),
-                characteristics.maxAngle().in(Radians),
-                useGravity,
-                characteristics.startingAngle().in(Radians));
+        sim = characteristics
+                .map(c -> new SingleJointedArmSim(
+                        motor,
+                        rotorToMechanismRatio,
+                        momentOfInertia.in(KilogramSquareMeters),
+                        c.armLength().in(Meters),
+                        c.minAngle().in(Radians),
+                        c.maxAngle().in(Radians),
+                        useGravity,
+                        c.startingAngle().in(Radians)))
+                .orElseGet(() -> new SingleJointedArmSim(
+                        motor,
+                        rotorToMechanismRatio,
+                        momentOfInertia.in(KilogramSquareMeters),
+                        // Arm length only matters for gravity, which an unbounded mechanism lacks
+                        1.0,
+                        Double.NEGATIVE_INFINITY,
+                        Double.POSITIVE_INFINITY,
+                        false,
+                        0.0));
     }
 
     @Override

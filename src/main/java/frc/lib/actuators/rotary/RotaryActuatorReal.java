@@ -16,7 +16,7 @@ public class RotaryActuatorReal extends RotaryActuator<MotorIO, AbsoluteEncoderI
     public RotaryActuatorReal(
             String name,
             MotorIO io,
-            RotaryMechCharacteristics characteristics,
+            Optional<RotaryMechCharacteristics> characteristics,
             Optional<AbsoluteEncoderIO> absoluteEncoder,
             String encoderName) {
         super(name, characteristics, io, absoluteEncoder, encoderName);
