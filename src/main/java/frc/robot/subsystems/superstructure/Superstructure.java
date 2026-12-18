@@ -117,9 +117,9 @@ public class Superstructure implements Mechanism {
 
         goals.addState(Goal.HOME, c -> {
             intake.request(Intake.Goal.HOME);
-            shooter.request(Shooter.Goal.STOW);
-            indexer.request(Indexer.Goal.EJECT);
-            tower.request(Tower.Goal.EJECT);
+            shooter.request(Shooter.Goal.HOME);
+            indexer.request(Indexer.Goal.STOP);
+            tower.request(Tower.Goal.STOP);
         });
 
         // The only way into SHOOT: the robot must be aiming and the shooter must be ready.
