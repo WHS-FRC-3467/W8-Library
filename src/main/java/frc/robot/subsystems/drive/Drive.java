@@ -22,7 +22,6 @@ import frc.lib.io.gyro.GyroIOInputsAutoLogged;
 import frc.lib.posestimator.SwerveOdometry.OdometryObservation;
 import frc.lib.swerve.Module;
 import frc.lib.swerve.PhoenixOdometryThread;
-import frc.lib.util.LoggedTunableNumber;
 import frc.lib.util.PowerProfiler;
 import frc.robot.Constants;
 import frc.robot.Constants.Mode;
@@ -38,7 +37,6 @@ import org.wpilib.command3.Mechanism;
 import org.wpilib.command3.Scheduler;
 import org.wpilib.driverstation.RobotState;
 import org.wpilib.framework.RobotBase;
-import org.wpilib.math.controller.PIDController;
 import org.wpilib.math.geometry.Rotation2d;
 import org.wpilib.math.geometry.Translation2d;
 import org.wpilib.math.kinematics.ChassisVelocities;
@@ -67,16 +65,6 @@ public class Drive implements Mechanism, AutoCloseable {
             new Translation2d(TunerConstants.BackLeft.LocationX, TunerConstants.BackLeft.LocationY),
             new Translation2d(TunerConstants.BackRight.LocationX, TunerConstants.BackRight.LocationY));
 
-    private static final LoggedTunableNumber AUTO_TRANSLATION_KP =
-            new LoggedTunableNumber("Drive/AutoTranslationPID/kP", 6.0);
-    private static final LoggedTunableNumber AUTO_TRANSLATION_KI =
-            new LoggedTunableNumber("Drive/AutoTranslationPID/kI", 0.0);
-    private static final LoggedTunableNumber AUTO_TRANSLATION_KD =
-            new LoggedTunableNumber("Drive/AutoTranslationPID/kD", 0.0);
-    private static final LoggedTunableNumber AUTO_THETA_KP = new LoggedTunableNumber("Drive/AutoThetaPID/kP", 8.0);
-    private static final LoggedTunableNumber AUTO_THETA_KI = new LoggedTunableNumber("Drive/AutoThetaPID/kI", 0.0);
-    private static final LoggedTunableNumber AUTO_THETA_KD = new LoggedTunableNumber("Drive/AutoThetaPID/kD", 0.1);
-
     private static final double loop_period_seconds = Constants.LOOP_PERIOD.in(Seconds);
 
     // Held while reading anything the odometry thread fills. Unused in sim and replay, which have
@@ -93,13 +81,6 @@ public class Drive implements Mechanism, AutoCloseable {
 
     private SwerveDriveKinematics kinematics =
             new SwerveDriveKinematics(MODULE_TRANSLATIONS.toArray(Translation2d[]::new));
-
-    private final PIDController autoXController =
-            new PIDController(AUTO_TRANSLATION_KP.get(), AUTO_TRANSLATION_KI.get(), AUTO_TRANSLATION_KD.get());
-    private final PIDController autoYController =
-            new PIDController(AUTO_TRANSLATION_KP.get(), AUTO_TRANSLATION_KI.get(), AUTO_TRANSLATION_KD.get());
-    private final PIDController autoThetaController =
-            new PIDController(AUTO_THETA_KP.get(), AUTO_THETA_KI.get(), AUTO_THETA_KD.get());
 
     /**
      * Constructs a new Drive subsystem.
@@ -131,8 +112,6 @@ public class Drive implements Mechanism, AutoCloseable {
         // Start odometry thread
         odometryThread.ifPresent(Thread::start);
 
-        autoThetaController.enableContinuousInput(-Math.PI, Math.PI);
-
         Scheduler.getDefault().addPeriodic(this::periodic);
     }
 
@@ -158,25 +137,6 @@ public class Drive implements Mechanism, AutoCloseable {
             Logger.recordOutput("SwerveStates/Setpoints", new SwerveModuleVelocity[] {});
             Logger.recordOutput("SwerveStates/SetpointsOptimized", new SwerveModuleVelocity[] {});
         }
-
-        LoggedTunableNumber.ifChanged(
-                hashCode(),
-                () -> {
-                    autoXController.setPID(
-                            AUTO_TRANSLATION_KP.get(), AUTO_TRANSLATION_KI.get(), AUTO_TRANSLATION_KD.get());
-                    autoYController.setPID(
-                            AUTO_TRANSLATION_KP.get(), AUTO_TRANSLATION_KI.get(), AUTO_TRANSLATION_KD.get());
-                },
-                AUTO_TRANSLATION_KP,
-                AUTO_TRANSLATION_KI,
-                AUTO_TRANSLATION_KD);
-
-        LoggedTunableNumber.ifChanged(
-                hashCode(),
-                () -> autoThetaController.setPID(AUTO_THETA_KP.get(), AUTO_THETA_KI.get(), AUTO_THETA_KD.get()),
-                AUTO_THETA_KP,
-                AUTO_THETA_KI,
-                AUTO_THETA_KD);
 
         // Update gyro alert
         gyroDisconnectedAlert.set(!gyroInputs.connected && Constants.CURRENT_MODE != Mode.SIM);
@@ -247,13 +207,6 @@ public class Drive implements Mechanism, AutoCloseable {
     /** Stops the drive. */
     public void stop() {
         runVelocity(new ChassisVelocities());
-    }
-
-    /** Resets the internal PID state used for trajectory following. */
-    public void resetTrajectoryControllers() {
-        autoXController.reset();
-        autoYController.reset();
-        autoThetaController.reset();
     }
 
     /**
