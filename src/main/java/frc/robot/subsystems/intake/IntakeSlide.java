@@ -74,20 +74,15 @@ public class IntakeSlide implements Mechanism, AutoCloseable {
         goals.start();
 
         isRollerSafe = new Trigger(() -> io.getLinearPosition().gte(Inches.of(MIN_SAFE_ROLLER_DISTANCE.get())));
-        isExtended =
-                new Trigger(() -> io.nearGoal(IntakeSlideConstants.MAX_DISTANCE, IntakeSlideConstants.TOLERANCE));
-        isRetracted =
-                new Trigger(() -> io.nearGoal(IntakeSlideConstants.MIN_DISTANCE, IntakeSlideConstants.TOLERANCE));
+        isExtended = new Trigger(() -> io.nearGoal(IntakeSlideConstants.MAX_DISTANCE, IntakeSlideConstants.TOLERANCE));
+        isRetracted = new Trigger(() -> io.nearGoal(IntakeSlideConstants.MIN_DISTANCE, IntakeSlideConstants.TOLERANCE));
 
         Scheduler.getDefault().addPeriodic(io::periodic);
     }
 
     private void moveTo(Distance position) {
         io.runLinearPosition(
-                position,
-                PIDSlot.SLOT_0,
-                IntakeSlideConstants.CRUISE_VELOCITY,
-                IntakeSlideConstants.MAX_ACCELERATION);
+                position, PIDSlot.SLOT_0, IntakeSlideConstants.CRUISE_VELOCITY, IntakeSlideConstants.MAX_ACCELERATION);
     }
 
     private void homeExtension() {
