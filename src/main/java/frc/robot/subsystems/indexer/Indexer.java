@@ -59,9 +59,9 @@ public class Indexer implements Mechanism, AutoCloseable {
         this.io = io;
 
         goals = new GoalStateMachine<>(IndexerConstants.NAME, this, Goal.class, Goal.STOP);
-        goals.addState(Goal.STOP, c -> io.runCoast());
-        goals.addState(Goal.FEED, c -> io.runCurrent(Amps.of(FEED_TORQUE_CURRENT.get())));
-        goals.addState(Goal.EJECT, c -> io.runCurrent(Amps.of(EJECT_TORQUE_CURRENT.get())));
+        goals.addState(Goal.STOP, () -> io.runCoast());
+        goals.addState(Goal.FEED, () -> io.runCurrent(Amps.of(FEED_TORQUE_CURRENT.get())));
+        goals.addState(Goal.EJECT, () -> io.runCurrent(Amps.of(EJECT_TORQUE_CURRENT.get())));
         goals.start();
 
         Scheduler.getDefault().addPeriodic(io::periodic);

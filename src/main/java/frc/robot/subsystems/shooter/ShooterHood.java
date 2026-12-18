@@ -59,10 +59,10 @@ public class ShooterHood implements Mechanism, AutoCloseable {
         this.io = io;
 
         goals = new GoalStateMachine<>(ShooterHoodConstants.NAME, this, Goal.class, Goal.STOW);
-        goals.addState(Goal.STOW, c -> io.runUnprofiledPosition(ShooterHoodConstants.MIN_ANGLE, PIDSlot.SLOT_0));
-        goals.addState(Goal.SHOOT, c -> io.runUnprofiledPosition(getShootAngle(), PIDSlot.SLOT_0));
+        goals.addState(Goal.STOW, () -> io.runUnprofiledPosition(ShooterHoodConstants.MIN_ANGLE, PIDSlot.SLOT_0));
+        goals.addState(Goal.SHOOT, () -> io.runUnprofiledPosition(getShootAngle(), PIDSlot.SLOT_0));
 
-        goals.addState(Goal.HOME, c -> this.home());
+        goals.addState(Goal.HOME, () -> this.home());
         goals.onExit(Goal.HOME, this::zero);
 
         goals.start();

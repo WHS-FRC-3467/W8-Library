@@ -51,42 +51,52 @@ public class Intake implements Mechanism {
     public Intake(IntakeSlide slide, IntakeRoller roller) {
         goals = new GoalStateMachine<>("Intake", this, Goal.class, Goal.STOW);
 
-        goals.addState(Goal.STOW, c -> {
-            // Keep the roller turning while the intake is pulled in so game pieces aren't dropped,
-            // but stop it before it gets close enough to hit the robot.
-            slide.request(IntakeSlide.Goal.RETRACT);
-            if (slide.isRollerSafe.getAsBoolean()) {
-                roller.request(IntakeRoller.Goal.INTAKE);
-                c.waitUntil(slide.isRollerSafe.negate());
-            }
-            roller.request(IntakeRoller.Goal.STOP);
-        });
+        goals.addState(
+                Goal.STOW,
+                () -> {
+                    // Keep the roller turning while the intake is pulled in so game pieces aren't
+                    // dropped, but stop it before it gets close enough to hit the robot.
+                    slide.request(IntakeSlide.Goal.RETRACT);
+                    roller.request(
+                            slide.isRollerSafe.getAsBoolean() ? IntakeRoller.Goal.INTAKE : IntakeRoller.Goal.STOP);
+                },
+                c -> {
+                    c.waitUntil(slide.isRollerSafe.negate());
+                    roller.request(IntakeRoller.Goal.STOP);
+                });
 
-        goals.addState(Goal.INTAKE, c -> {
-            // Don't spin the roller until the slide has carried it clear of the robot.
+        goals.addState(
+                Goal.INTAKE,
+                () -> {
+                    // Don't spin the roller until the slide has carried it clear of the robot.
+                    slide.request(IntakeSlide.Goal.EXTEND);
+                    roller.request(
+                            slide.isRollerSafe.getAsBoolean() ? IntakeRoller.Goal.INTAKE : IntakeRoller.Goal.STOP);
+                },
+                c -> {
+                    c.waitUntil(slide.isRollerSafe);
+                    roller.request(IntakeRoller.Goal.INTAKE);
+                });
+
+        goals.addState(Goal.EXTEND, () -> {
             slide.request(IntakeSlide.Goal.EXTEND);
             roller.request(IntakeRoller.Goal.STOP);
-            c.waitUntil(slide.isRollerSafe);
-            roller.request(IntakeRoller.Goal.INTAKE);
         });
 
-        goals.addState(Goal.EXTEND, c -> {
-            slide.request(IntakeSlide.Goal.EXTEND);
-            roller.request(IntakeRoller.Goal.STOP);
-        });
+        goals.addState(
+                Goal.EJECT,
+                () -> {
+                    // Same rule as intaking: the roller waits until it is clear of the robot.
+                    slide.request(IntakeSlide.Goal.EXTEND);
+                    roller.request(
+                            slide.isRollerSafe.getAsBoolean() ? IntakeRoller.Goal.EJECT : IntakeRoller.Goal.STOP);
+                },
+                c -> {
+                    c.waitUntil(slide.isRollerSafe);
+                    roller.request(IntakeRoller.Goal.EJECT);
+                });
 
-        goals.addState(Goal.EJECT, c -> {
-            slide.request(IntakeSlide.Goal.EXTEND);
-
-            if (!slide.isRollerSafe.getAsBoolean()) {
-                roller.request(IntakeRoller.Goal.STOP);
-                c.waitUntil(slide.isRollerSafe);
-            }
-
-            roller.request(IntakeRoller.Goal.EJECT);
-        });
-
-        goals.addState(Goal.HOME, c -> {
+        goals.addState(Goal.HOME, () -> {
             roller.request(IntakeRoller.Goal.STOP);
             slide.request(IntakeSlide.Goal.HOME);
         });
