@@ -17,18 +17,13 @@ package frc.robot.subsystems.drive;
 
 import static org.wpilib.units.Units.*;
 
-import com.ctre.phoenix6.configs.SlotConfigs;
-import frc.lib.actuators.Actuator.TunablePidConfig;
-import frc.lib.io.motor.MotorIO.PIDSlot;
 import frc.lib.posestimator.SwerveOdometry.OdometryObservation;
 import frc.lib.util.LoggedTunableNumber;
-import frc.lib.util.PID;
 import frc.lib.util.PowerProfiler;
 import frc.robot.Constants;
 import frc.robot.Constants.Mode;
 import frc.robot.GlobalPoseEstimator;
 import java.util.List;
-import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.locks.Lock;
 import java.util.concurrent.locks.ReentrantLock;
@@ -50,7 +45,7 @@ import org.wpilib.units.measure.LinearAcceleration;
 import org.wpilib.util.Alert;
 import org.wpilib.util.Alert.Level;
 
-public class Drive implements Mechanism {
+public class Drive implements Mechanism, AutoCloseable {
     public final GlobalPoseEstimator globalPoseEstimator = GlobalPoseEstimator.getInstance();
 
     // TunerConstants doesn't include these constants, so they are declared locally
@@ -95,9 +90,6 @@ public class Drive implements Mechanism {
     private SwerveDriveKinematics kinematics =
             new SwerveDriveKinematics(MODULE_TRANSLATIONS.toArray(Translation2d[]::new));
 
-    private final TunablePidConfig driveTunablePID;
-    private final TunablePidConfig steerTunablePID;
-
     private final PIDController autoXController =
             new PIDController(AUTO_TRANSLATION_KP.get(), AUTO_TRANSLATION_KI.get(), AUTO_TRANSLATION_KD.get());
     private final PIDController autoYController =
@@ -105,40 +97,26 @@ public class Drive implements Mechanism {
     private final PIDController autoThetaController =
             new PIDController(AUTO_THETA_KP.get(), AUTO_THETA_KI.get(), AUTO_THETA_KD.get());
 
-    private TunablePidConfig makeTunablePID(String prefix, PID defaultPid) {
-        LoggedTunableNumber kp = new LoggedTunableNumber("Drive/PID/" + prefix + "/kP", defaultPid.P());
-        LoggedTunableNumber ki = new LoggedTunableNumber("Drive/PID/" + prefix + "/kI", defaultPid.I());
-        LoggedTunableNumber kd = new LoggedTunableNumber("Drive/PID/" + prefix + "/kD", defaultPid.D());
-        LoggedTunableNumber ka = new LoggedTunableNumber("Drive/PID/" + prefix + "/kA", defaultPid.A());
-        LoggedTunableNumber kv = new LoggedTunableNumber("Drive/PID/" + prefix + "/kV", defaultPid.V());
-        LoggedTunableNumber kg = new LoggedTunableNumber("Drive/PID/" + prefix + "/kG", defaultPid.G());
-        LoggedTunableNumber ks = new LoggedTunableNumber("Drive/PID/" + prefix + "/kS", defaultPid.S());
-        int id = Objects.hash(this, prefix);
-        return new TunablePidConfig(PIDSlot.SLOT_0, kp, ki, kd, ka, kv, kg, ks, id);
-    }
-
     /**
      * Constructs a new Drive subsystem.
      *
      * @param gyroIO IO interface for the gyro
-     * @param flModuleIO IO interface for the front left module
-     * @param frModuleIO IO interface for the front right module
-     * @param blModuleIO IO interface for the back left module
-     * @param brModuleIO IO interface for the back right module
+     * @param flModule the front left module
+     * @param frModule the front right module
+     * @param blModule the back left module
+     * @param brModule the back right module
      */
-    public Drive(GyroIO gyroIO, ModuleIO flModuleIO, ModuleIO frModuleIO, ModuleIO blModuleIO, ModuleIO brModuleIO) {
+    public Drive(GyroIO gyroIO, Module flModule, Module frModule, Module blModule, Module brModule) {
         this.gyroIO = gyroIO;
 
-        modules[0] = new Module(flModuleIO, DriveConstants.FrontLeft);
-        modules[1] = new Module(frModuleIO, DriveConstants.FrontRight);
-        modules[2] = new Module(blModuleIO, DriveConstants.BackLeft);
-        modules[3] = new Module(brModuleIO, DriveConstants.BackRight);
+        modules[0] = flModule;
+        modules[1] = frModule;
+        modules[2] = blModule;
+        modules[3] = brModule;
 
         // Start odometry thread
         PhoenixOdometryThread.getInstance().start();
 
-        driveTunablePID = makeTunablePID("Drive", new PID(SlotConfigs.from(DriveConstants.FrontLeft.DriveMotorGains)));
-        steerTunablePID = makeTunablePID("Steer", new PID(SlotConfigs.from(DriveConstants.FrontLeft.SteerMotorGains)));
         autoThetaController.enableContinuousInput(-Math.PI, Math.PI);
 
         Scheduler.getDefault().addPeriodic(this::periodic);
@@ -166,50 +144,6 @@ public class Drive implements Mechanism {
             Logger.recordOutput("SwerveStates/Setpoints", new SwerveModuleVelocity[] {});
             Logger.recordOutput("SwerveStates/SetpointsOptimized", new SwerveModuleVelocity[] {});
         }
-
-        LoggedTunableNumber.ifChanged(
-                driveTunablePID.id,
-                () -> {
-                    for (Module module : modules) {
-                        module.setDrivePID(new PID(
-                                driveTunablePID.kp.get(),
-                                driveTunablePID.ki.get(),
-                                driveTunablePID.kd.get(),
-                                driveTunablePID.ka.get(),
-                                driveTunablePID.kv.get(),
-                                driveTunablePID.kg.get(),
-                                driveTunablePID.ks.get()));
-                    }
-                },
-                driveTunablePID.kp,
-                driveTunablePID.ki,
-                driveTunablePID.kd,
-                driveTunablePID.ka,
-                driveTunablePID.kv,
-                driveTunablePID.kg,
-                driveTunablePID.ks);
-
-        LoggedTunableNumber.ifChanged(
-                steerTunablePID.id,
-                () -> {
-                    for (Module module : modules) {
-                        module.setTurnPID(new PID(
-                                steerTunablePID.kp.get(),
-                                steerTunablePID.ki.get(),
-                                steerTunablePID.kd.get(),
-                                steerTunablePID.ka.get(),
-                                steerTunablePID.kv.get(),
-                                steerTunablePID.kg.get(),
-                                steerTunablePID.ks.get()));
-                    }
-                },
-                steerTunablePID.kp,
-                steerTunablePID.ki,
-                steerTunablePID.kd,
-                steerTunablePID.ka,
-                steerTunablePID.kv,
-                steerTunablePID.kg,
-                steerTunablePID.ks);
 
         LoggedTunableNumber.ifChanged(
                 hashCode(),
@@ -454,6 +388,13 @@ public class Drive implements Mechanism {
             // FL, FR, BL, BR
             String moduleName = modules[i].getName();
             modules[i].registerModules("DriveBase/" + moduleName, powerProfiler);
+        }
+    }
+
+    @Override
+    public void close() {
+        for (Module module : modules) {
+            module.close();
         }
     }
 }

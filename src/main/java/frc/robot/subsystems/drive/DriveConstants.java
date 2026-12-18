@@ -322,50 +322,20 @@ public class DriveConstants {
      * @return Drive subsystem instance with appropriate IO implementations
      */
     public static Drive get() {
-        return switch (Constants.CURRENT_MODE) {
-            case REAL ->
-                new Drive(
-                        new GyroIOPigeon2(),
-                        new ModuleIOTalonFX("FrontLeft", DriveConstants.FrontLeft),
-                        new ModuleIOTalonFX("FrontRight", DriveConstants.FrontRight),
-                        new ModuleIOTalonFX("BackLeft", DriveConstants.BackLeft),
-                        new ModuleIOTalonFX("BackRight", DriveConstants.BackRight));
-            case SIM ->
-                new Drive(
-                        new GyroIO() {},
-                        new ModuleIOSim("FrontLeft", DriveConstants.FrontLeft),
-                        new ModuleIOSim("FrontRight", DriveConstants.FrontRight),
-                        new ModuleIOSim("BackLeft", DriveConstants.BackLeft),
-                        new ModuleIOSim("BackRight", DriveConstants.BackRight));
-            case REPLAY ->
-                new Drive(
-                        new GyroIO() {},
-                        new ModuleIO() {
-                            @Override
-                            public String getName() {
-                                return "FrontLeft";
-                            }
-                        },
-                        new ModuleIO() {
-                            @Override
-                            public String getName() {
-                                return "FrontRight";
-                            }
-                        },
-                        new ModuleIO() {
-                            @Override
-                            public String getName() {
-                                return "BackLeft";
-                            }
-                        },
-                        new ModuleIO() {
-                            @Override
-                            public String getName() {
-                                return "BackRight";
-                            }
-                        });
-            default -> throw new IllegalStateException("Unrecognized Robot Mode");
-        };
+        GyroIO gyro =
+                switch (Constants.CURRENT_MODE) {
+                    case REAL -> new GyroIOPigeon2();
+                    case SIM, REPLAY -> new GyroIO() {};
+                    default -> throw new IllegalStateException("Unrecognized Robot Mode");
+                };
+
+        ModuleFactory modules = new ModuleFactory();
+        return new Drive(
+                gyro,
+                modules.create("FrontLeft", FrontLeft),
+                modules.create("FrontRight", FrontRight),
+                modules.create("BackLeft", BackLeft),
+                modules.create("BackRight", BackRight));
     }
 
     /**

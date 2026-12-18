@@ -252,6 +252,32 @@ public class MotorIOTalonFX implements MotorIO {
     }
 
     /**
+     * Returns the main motor's position signal (in mechanism units) so that a high-frequency
+     * odometry thread can sample it. The caller owns that signal: do not refresh it from the robot
+     * loop.
+     *
+     * @return the position status signal
+     */
+    public StatusSignal<Angle> getOdometryPositionSignal() {
+        return motor.getPosition();
+    }
+
+    /**
+     * Raises (or lowers) the CAN update frequency of the position signal. Queued behind the
+     * constructor's own frequency configuration so that this call is the one that sticks.
+     *
+     * @param frequencyHz the new update frequency
+     */
+    public void setPositionUpdateFrequency(double frequencyHz) {
+        updateThread
+                .ctreCheckErrorAndRetry(() -> motor.getPosition().setUpdateFrequency(frequencyHz))
+                .exceptionally(ex -> {
+                    LOGGER.log(java.util.logging.Level.SEVERE, ex.toString(), ex);
+                    return null;
+                });
+    }
+
+    /**
      * Checks if the motor is currently running a position control mode.
      *
      * @return True if the motor is using a position control mode.
