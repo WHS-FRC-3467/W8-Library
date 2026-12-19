@@ -17,7 +17,7 @@ package frc.lib.io.absoluteencoder;
 
 import com.ctre.phoenix6.configs.CANcoderConfiguration;
 import com.ctre.phoenix6.sim.CANcoderSimState;
-import frc.lib.util.Device.CAN;
+import frc.lib.util.Device;
 import org.wpilib.system.RobotController;
 import org.wpilib.units.measure.Angle;
 
@@ -33,16 +33,22 @@ public class AbsoluteEncoderIOCANCoderSim extends AbsoluteEncoderIOCANCoder impl
     private final CANcoderSimState simState;
 
     /**
-     * Constructs a CANcoder interface with the specified configuration.
+     * Constructs a CANcoder interface with the specified configuration and signal update rate. Use a
+     * low rate when the encoder is only monitored (e.g. a fused swerve steer CANcoder, whose
+     * position the motor reads itself).
      *
      * @param id CAN device identifier (ID and bus name)
      * @param configuration CANcoder configuration including magnet offset and sensor direction
-     * @param encoderToMechanismRatio Returns the ratio of measured encoder rotations to mechanism
-     *     rotations. 1.0 means the encoder is mounted directly onto the output shaft of the
-     *     mechanism.
+     * @param encoderToMechanismRatio Ratio of sensor rotations to mechanism rotations. 1.0 means
+     *     the encoder is mounted directly onto the output shaft of the mechanism.
+     * @param updateFrequencyHz Update frequency of the absolute position signal, in Hz
      */
-    public AbsoluteEncoderIOCANCoderSim(CAN id, CANcoderConfiguration configuration, double encoderToMechanismRatio) {
-        super(id, configuration, encoderToMechanismRatio);
+    public AbsoluteEncoderIOCANCoderSim(
+            Device.CAN id,
+            CANcoderConfiguration configuration,
+            double encoderToMechanismRatio,
+            double updateFrequencyHz) {
+        super(id, configuration, encoderToMechanismRatio, updateFrequencyHz);
         simState = CANCoder.getSimState();
     }
 
