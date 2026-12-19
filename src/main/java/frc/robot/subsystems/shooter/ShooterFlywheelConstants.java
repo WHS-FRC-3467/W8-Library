@@ -34,7 +34,7 @@ import org.wpilib.units.measure.Distance;
 import org.wpilib.units.measure.MomentOfInertia;
 
 /** Constants and factory methods for the shooter flywheel. */
-public class FlywheelConstants {
+public class ShooterFlywheelConstants {
 
     public static final String NAME = "Flywheel";
 
@@ -104,12 +104,12 @@ public class FlywheelConstants {
     }
 
     /**
-     * Creates and configures the flywheel mechanism based on the current robot mode. Selects the
+     * Creates and configures the flywheel based on the current robot mode. Selects the
      * appropriate implementation (real, sim, or replay) and enables tunable PID.
      *
-     * @return configured flywheel mechanism
+     * @return configured flywheel
      */
-    public static FlywheelActuator<?> get() {
+    public static ShooterFlywheel get() {
         FlywheelActuator<?> mechanism =
                 switch (Constants.CURRENT_MODE) {
                     case REAL ->
@@ -144,6 +144,6 @@ public class FlywheelConstants {
                 };
         mechanism.enableTunablePID(PIDSlot.SLOT_0, SLOT0_PID);
         mechanism.withRadius(FLYWHEEL_RADIUS);
-        return mechanism;
+        return new ShooterFlywheel(mechanism);
     }
 }

@@ -43,7 +43,7 @@ import org.wpilib.units.measure.MomentOfInertia;
  * RotaryActuator} instance for different robot modes.
  */
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
-public class HoodConstants {
+public class ShooterHoodConstants {
     public static final String NAME = "Hood";
 
     public static final Angle TOLERANCE = Degrees.of(1.5);
@@ -117,12 +117,12 @@ public class HoodConstants {
     }
 
     /**
-     * Creates and configures the hood mechanism based on the current robot mode. Selects the
+     * Creates and configures the hood based on the current robot mode. Selects the
      * appropriate implementation (real, sim, or replay) and enables tunable PID.
      *
-     * @return configured hood mechanism
+     * @return configured hood
      */
-    public static RotaryActuator<?, ?> get() {
+    public static ShooterHood get() {
         RotaryActuator<?, ?> mechanism =
                 switch (Constants.CURRENT_MODE) {
                     case REAL ->
@@ -148,6 +148,6 @@ public class HoodConstants {
                     default -> throw new IllegalStateException("Unrecognized Robot Mode");
                 };
         mechanism.enableTunablePID(PIDSlot.SLOT_0, SLOT0_PID);
-        return mechanism;
+        return new ShooterHood(mechanism);
     }
 }
