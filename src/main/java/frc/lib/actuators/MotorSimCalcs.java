@@ -126,7 +126,7 @@ public final class MotorSimCalcs {
      */
     public static double getTorqueCurrentAmps(DCMotorSim sim, double motorKtNmPerAmp) {
         // Gearing = motor-to-mechanism speed ratio (magnitude)
-        return sim.getTorque() / (Math.abs(sim.getGearing() * motorKtNmPerAmp));
+        return sim.getTorque() / Math.abs(sim.getGearing() * motorKtNmPerAmp);
     }
 
     /**

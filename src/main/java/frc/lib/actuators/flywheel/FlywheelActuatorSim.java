@@ -132,7 +132,8 @@ public class FlywheelActuatorSim extends FlywheelActuator<MotorIOSim> {
 
         // Angular displacement kinematic equation (trapezoidal integration of theta)
         AngularVelocity currentVelocity = RadiansPerSecond.of(sim.getAngularVelocity());
-        Angle positionChange = (lastVelocity.plus(currentVelocity).times(Seconds.of(deltaTime))).times(0.5);
+        Angle positionChange =
+                lastVelocity.plus(currentVelocity).times(Seconds.of(deltaTime)).times(0.5);
 
         lastTime = currentTime;
         simPosition = simPosition.plus(positionChange);

@@ -17,7 +17,6 @@ package frc.lib.util;
 
 import frc.lib.posestimator.PoseEstimator.VisionPoseObservation;
 import frc.robot.GlobalPoseEstimator;
-import frc.robot.Robot;
 import org.littletonrobotics.junction.Logger;
 import org.wpilib.math.geometry.Pose2d;
 import org.wpilib.math.geometry.Transform2d;
@@ -310,11 +309,8 @@ public class VisionOdometryCharacterizer {
 
     /** Generate noise in sim to verify functionality before deployment */
     private static double generateSimNoise() {
-        if (Robot.isSimulation()) {
-            return 0.0; // NOISE_DISTRIBUTION.nextGaussian() * 0.02;
-        } else {
-            return 0.0;
-        }
+        // NOISE_DISTRIBUTION.nextGaussian() * 0.02;
+        return 0.0;
     }
 
     /** Print result to AScope for analysis */
