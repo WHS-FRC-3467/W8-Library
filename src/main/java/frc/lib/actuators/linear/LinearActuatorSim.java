@@ -24,6 +24,7 @@ import static org.wpilib.units.Units.Seconds;
 import static org.wpilib.units.Units.Volts;
 
 import frc.lib.actuators.MotorSimCalcs;
+import frc.lib.actuators.SimFriction;
 import frc.lib.io.motor.MotorIOSim;
 import frc.lib.util.BatteryModel;
 import org.wpilib.math.system.DCMotor;
@@ -41,7 +42,16 @@ import org.wpilib.units.measure.Time;
  * rotation) determines the angle from horizontal, affecting gravity simulation.
  */
 public class LinearActuatorSim extends LinearActuator<MotorIOSim> {
+    // Matches the gravitational acceleration ElevatorSim uses
+    private static final double GRAVITY_METERS_PER_SECOND_SQUARED = 9.8;
+
     private final ElevatorSim sim;
+    private final SimFriction friction;
+    private final SimFriction.Plant plant = new ElevatorPlant();
+
+    // Gravity as the motor voltage that would produce the same carriage acceleration; zero when the
+    // sim does not simulate gravity
+    private final double gravityVolts;
 
     private Time lastTime = RobotController.getMeasureTime();
     private AngularVelocity lastVelocity = RadiansPerSecond.zero();
@@ -79,6 +89,42 @@ public class LinearActuatorSim extends LinearActuator<MotorIOSim> {
             Mass mass,
             Boolean useGravity,
             LinearMechCharacteristics characteristics) {
+        this(name, io, motor, rotorToMechanismRatio, numMotors, mass, useGravity, characteristics, SimFriction.NONE);
+    }
+
+    /**
+     * Creates a new LinearActuatorSim with friction.
+     *
+     * @param name The name of the mechanism
+     * @param io The motor IO simulation
+     * @param motor The bare (unreduced) DCMotor model representing the entire motor group,
+     *     including the leaders + all followers. For example, DCMotor.getKrakenX60Foc(numMotors)
+     *     for numMotors -- this is the same numMotors provided as a separate parameter in this
+     *     call. Gear reduction is applied separately, internal to this simulation, using the
+     *     provided ratio.
+     * @param rotorToMechanismRatio The ratio of the rotor to mechanism movement. This value should
+     *     match what is provided in MotorIO implementation's config file. An error will be thrown
+     *     if the MotorIO implementation reports a different ratio than what is provided here.
+     * @param numMotors The number of motors (leader + all followers) utilized in this mechanism.
+     *     This is the same value provided separately to the motor parameter. Additionally, this
+     *     parameter should match what is provided in MotorIO implementation's config file. An error
+     *     will be thrown if the MotorIO implementation reports a different number than what is
+     *     provided here.
+     * @param mass The mass of the carriage
+     * @param useGravity Whether to simulate gravity effects (applies when orientation is vertical)
+     * @param characteristics The mechanism characteristics including orientation
+     * @param friction Friction in the mechanism, in motor volts against carriage velocity in m/s
+     */
+    public LinearActuatorSim(
+            String name,
+            MotorIOSim io,
+            DCMotor motor,
+            double rotorToMechanismRatio,
+            int numMotors,
+            Mass mass,
+            Boolean useGravity,
+            LinearMechCharacteristics characteristics,
+            SimFriction friction) {
         super(name, characteristics, io);
 
         if (!Double.isFinite(rotorToMechanismRatio) || rotorToMechanismRatio <= 0.0) {
@@ -92,6 +138,14 @@ public class LinearActuatorSim extends LinearActuator<MotorIOSim> {
 
         this.rotorToMechanismRatio = rotorToMechanismRatio;
         this.numMotors = numMotors;
+        this.friction = friction;
+
+        // Carriage acceleration per input volt: the B term Models.elevatorFromPhysicalConstants
+        // builds the sim's plant with
+        double accelerationPerVolt = rotorToMechanismRatio
+                * motor.Kt
+                / (motor.R * characteristics.drumRadius().in(Meters) * mass.in(Kilograms));
+        gravityVolts = useGravity ? -GRAVITY_METERS_PER_SECOND_SQUARED / accelerationPerVolt : 0.0;
 
         /*
          * Both the underlying plant and sim API require an unreduced DCMotor object with the proper number of
@@ -126,8 +180,8 @@ public class LinearActuatorSim extends LinearActuator<MotorIOSim> {
         // The visualization and 3D pose correctly reflect the orientation, but physics
         // simulation uses the orientation set at construction time.
         // For accurate physics at arbitrary angles, consider using a custom LinearSystemSim.
-        sim.setInputVoltage(inputs.appliedVoltage.in(Volts));
-        sim.update(deltaTime);
+        double batteryVolts = RobotController.getBatteryVoltage();
+        friction.step(plant, Math.clamp(inputs.appliedVoltage.in(Volts), -batteryVolts, batteryVolts), deltaTime);
         /*
          * Calculate the motor group's supply current for BatteryModel loading.
          * PowerProfiler independently reports CTRE's simulated supply current,
@@ -186,5 +240,33 @@ public class LinearActuatorSim extends LinearActuator<MotorIOSim> {
     @Override
     public void setEncoderPosition(Angle position) {
         sim.setState(toDistance(position).in(Meters), sim.getVelocity());
+    }
+
+    /** The elevator sim as friction sees it, with gravity as its load. */
+    private final class ElevatorPlant implements SimFriction.Plant {
+        @Override
+        public double velocity() {
+            return sim.getVelocity();
+        }
+
+        @Override
+        public double loadVolts() {
+            return gravityVolts;
+        }
+
+        @Override
+        public void setInputVolts(double volts) {
+            sim.setInput(volts);
+        }
+
+        @Override
+        public void update(double dtSeconds) {
+            sim.update(dtSeconds);
+        }
+
+        @Override
+        public void stop() {
+            sim.setState(sim.getPosition(), 0.0);
+        }
     }
 }

@@ -24,6 +24,7 @@ import static org.wpilib.units.Units.Seconds;
 import static org.wpilib.units.Units.Volts;
 
 import frc.lib.actuators.MotorSimCalcs;
+import frc.lib.actuators.SimFriction;
 import frc.lib.io.motor.MotorIOSim;
 import frc.lib.util.BatteryModel;
 import org.wpilib.math.system.DCMotor;
@@ -42,6 +43,8 @@ import org.wpilib.util.Color;
  */
 public class FlywheelActuatorSim extends FlywheelActuator<MotorIOSim> {
     private final FlywheelSim sim;
+    private final SimFriction friction;
+    private final SimFriction.Plant plant = new FlywheelPlant();
     private final FlywheelActuatorVisualizer visualizer;
     private final AngularVelocity tolerance;
     private final double rotorToMechanismRatio;
@@ -80,6 +83,41 @@ public class FlywheelActuatorSim extends FlywheelActuator<MotorIOSim> {
             int numMotors,
             MomentOfInertia momentOfInertia,
             AngularVelocity tolerance) {
+        this(name, io, motor, rotorToMechanismRatio, numMotors, momentOfInertia, tolerance, SimFriction.NONE);
+    }
+
+    /**
+     * Constructs a simulated flywheel mechanism with friction.
+     *
+     * @param name Name of the flywheel mechanism
+     * @param io MotorIOSim implementation (e.g. TalonFX) for the flywheel
+     * @param motor The bare (unreduced) DCMotor model representing the entire motor group,
+     *     including the leaders + all followers. For example, DCMotor.getKrakenX60Foc(numMotors)
+     *     for numMotors -- this is the same numMotors provided as a separate parameter in this
+     *     call. Gear reduction is applied separately, internal to this simulation, using the
+     *     provided ratio.
+     * @param rotorToMechanismRatio The ratio of the rotor to mechanism movement. This value should
+     *     match what is provided in MotorIO implementation's config file. An error will be thrown
+     *     if the MotorIO implementation reports a different ratio than what is provided here.
+     * @param numMotors The number of motors (leader + all followers) utilized in this mechanism.
+     *     This is the same value provided separately to the motor parameter. Additionally, this
+     *     parameter should match what is provided in MotorIO implementation's config file. An error
+     *     will be thrown if the MotorIO implementation reports a different number than what is
+     *     provided here.
+     * @param momentOfInertia The moment of inertia of the flywheel in kg*m^2
+     * @param tolerance The acceptable angular velocity error tolerance for the flywheel in rad/s
+     * @param friction Friction in the mechanism, in motor volts against mechanism velocity in
+     *     rad/s
+     */
+    public FlywheelActuatorSim(
+            String name,
+            MotorIOSim io,
+            DCMotor motor,
+            double rotorToMechanismRatio,
+            int numMotors,
+            MomentOfInertia momentOfInertia,
+            AngularVelocity tolerance,
+            SimFriction friction) {
         super(name, io);
 
         if (!Double.isFinite(rotorToMechanismRatio) || rotorToMechanismRatio <= 0.0) {
@@ -97,6 +135,7 @@ public class FlywheelActuatorSim extends FlywheelActuator<MotorIOSim> {
         this.rotorToMechanismRatio = rotorToMechanismRatio;
         this.numMotors = numMotors;
         this.tolerance = tolerance;
+        this.friction = friction;
 
         /*
          * Both the sim API and plant require an unreduced DCMotor object with the proper number of motors to properly
@@ -115,8 +154,8 @@ public class FlywheelActuatorSim extends FlywheelActuator<MotorIOSim> {
         Time currentTime = RobotController.getMeasureTime();
         double deltaTime = currentTime.minus(lastTime).in(Seconds);
 
-        sim.setInputVoltage(inputs.appliedVoltage.in(Volts));
-        sim.update(deltaTime);
+        double batteryVolts = RobotController.getBatteryVoltage();
+        friction.step(plant, Math.clamp(inputs.appliedVoltage.in(Volts), -batteryVolts, batteryVolts), deltaTime);
         /*
          * Calculate the motor group's supply current for BatteryModel loading.
          * PowerProfiler independently reports CTRE's simulated supply current,
@@ -180,5 +219,28 @@ public class FlywheelActuatorSim extends FlywheelActuator<MotorIOSim> {
     @Override
     public void setEncoderPosition(Angle position) {
         simPosition = position;
+    }
+
+    /** The flywheel sim as friction sees it. A flywheel has no external load. */
+    private final class FlywheelPlant implements SimFriction.Plant {
+        @Override
+        public double velocity() {
+            return sim.getAngularVelocity();
+        }
+
+        @Override
+        public void setInputVolts(double volts) {
+            sim.setInput(volts);
+        }
+
+        @Override
+        public void update(double dtSeconds) {
+            sim.update(dtSeconds);
+        }
+
+        @Override
+        public void stop() {
+            sim.setAngularVelocity(0.0);
+        }
     }
 }

@@ -135,18 +135,51 @@ public abstract class Actuator<T extends MotorIO> {
      * @param defaultPid The default PID values
      */
     public void enableTunablePID(PIDSlot slot, PID defaultPid) {
-        LoggedTunableNumber kp = new LoggedTunableNumber(name + "/PID/" + slot + "/kP", defaultPid.P());
-        LoggedTunableNumber ki = new LoggedTunableNumber(name + "/PID/" + slot + "/kI", defaultPid.I());
-        LoggedTunableNumber kd = new LoggedTunableNumber(name + "/PID/" + slot + "/kD", defaultPid.D());
-        LoggedTunableNumber ka = new LoggedTunableNumber(name + "/PID/" + slot + "/kA", defaultPid.A());
-        LoggedTunableNumber kv = new LoggedTunableNumber(name + "/PID/" + slot + "/kV", defaultPid.V());
-        LoggedTunableNumber kg = new LoggedTunableNumber(name + "/PID/" + slot + "/kG", defaultPid.G());
-        LoggedTunableNumber ks = new LoggedTunableNumber(name + "/PID/" + slot + "/kS", defaultPid.S());
-        int id = Objects.hash(this, slot);
-        tunablePidConfigs.add(new TunablePidConfig(slot, kp, ki, kd, ka, kv, kg, ks, id));
+        enableTunablePID(slot, new SharedTunablePid(name + "/PID/" + slot, defaultPid));
     }
 
-    /** Call this method periodically */
+    /**
+     * A set of PID gains tunable from the dashboard that any number of actuators can share. Editing
+     * a gain applies to every actuator that was given this group, which is what you want for
+     * identical mechanisms such as swerve modules.
+     */
+    public static final class SharedTunablePid {
+        private final LoggedTunableNumber kp;
+        private final LoggedTunableNumber ki;
+        private final LoggedTunableNumber kd;
+        private final LoggedTunableNumber ka;
+        private final LoggedTunableNumber kv;
+        private final LoggedTunableNumber kg;
+        private final LoggedTunableNumber ks;
+
+        /**
+         * @param keyPrefix dashboard/log prefix; gains appear as {@code keyPrefix + "/kP"} etc.
+         * @param defaultPid the default gains
+         */
+        public SharedTunablePid(String keyPrefix, PID defaultPid) {
+            kp = new LoggedTunableNumber(keyPrefix + "/kP", defaultPid.P());
+            ki = new LoggedTunableNumber(keyPrefix + "/kI", defaultPid.I());
+            kd = new LoggedTunableNumber(keyPrefix + "/kD", defaultPid.D());
+            ka = new LoggedTunableNumber(keyPrefix + "/kA", defaultPid.A());
+            kv = new LoggedTunableNumber(keyPrefix + "/kV", defaultPid.V());
+            kg = new LoggedTunableNumber(keyPrefix + "/kG", defaultPid.G());
+            ks = new LoggedTunableNumber(keyPrefix + "/kS", defaultPid.S());
+        }
+    }
+
+    /**
+     * Enables tunable PID for a slot using gains shared with other actuators. Each actuator tracks
+     * changes on its own, so one dashboard edit reaches every actuator using the group.
+     *
+     * @param slot The slot to update
+     * @param shared The shared gains
+     */
+    public void enableTunablePID(PIDSlot slot, SharedTunablePid shared) {
+        int id = Objects.hash(this, slot);
+        tunablePidConfigs.add(new TunablePidConfig(
+                slot, shared.kp, shared.ki, shared.kd, shared.ka, shared.kv, shared.kg, shared.ks, id));
+    }
+
     public void periodic() {
         for (TunablePidConfig config : tunablePidConfigs) {
             LoggedTunableNumber.ifChanged(
@@ -378,6 +411,11 @@ public abstract class Actuator<T extends MotorIO> {
      */
     public Voltage getAppliedVoltage() {
         return inputs.appliedVoltage;
+    }
+
+    /** Returns whether the motor controller is currently reporting to the robot. */
+    public boolean isConnected() {
+        return inputs.connected;
     }
 
     /**

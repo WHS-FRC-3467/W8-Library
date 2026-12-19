@@ -13,13 +13,16 @@
  * not, see <https://www.gnu.org/licenses/>.
  */
 
-package frc.robot.subsystems.drive;
+package frc.lib.io.gyro;
 
 import com.ctre.phoenix6.BaseStatusSignal;
+import com.ctre.phoenix6.CANBus;
 import com.ctre.phoenix6.StatusCode;
 import com.ctre.phoenix6.StatusSignal;
+import com.ctre.phoenix6.configs.Pigeon2Configuration;
 import com.ctre.phoenix6.hardware.Pigeon2;
-import frc.robot.Ports;
+import frc.lib.swerve.PhoenixOdometryThread;
+import frc.lib.util.Device;
 import java.util.Queue;
 import org.wpilib.math.geometry.Rotation2d;
 import org.wpilib.math.util.Units;
@@ -29,29 +32,44 @@ import org.wpilib.units.measure.LinearAcceleration;
 
 /** IO implementation for Pigeon 2. */
 public class GyroIOPigeon2 implements GyroIO {
-    private final Pigeon2 pigeon = new Pigeon2(DriveConstants.drivetrainConstants.Pigeon2Id, Ports.DRIVETRAIN_BUS);
-    private final StatusSignal<Angle> yaw = pigeon.getYaw();
+    private final Pigeon2 pigeon;
+    private final StatusSignal<Angle> yaw;
     private final Queue<Double> yawPositionQueue;
     private final Queue<Double> yawTimestampQueue;
-    private final StatusSignal<AngularVelocity> yawVelocity = pigeon.getAngularVelocityZWorld();
-    private final StatusSignal<LinearAcceleration> accelerationX = pigeon.getAccelerationX();
-    private final StatusSignal<LinearAcceleration> accelerationY = pigeon.getAccelerationY();
-    private final StatusSignal<Angle> pitch = pigeon.getPitch();
-    private final StatusSignal<Angle> roll = pigeon.getRoll();
+    private final StatusSignal<AngularVelocity> yawVelocity;
+    private final StatusSignal<LinearAcceleration> accelerationX;
+    private final StatusSignal<LinearAcceleration> accelerationY;
+    private final StatusSignal<Angle> pitch;
+    private final StatusSignal<Angle> roll;
 
-    /** Constructs a new GyroIOPigeon2 instance and configures the Pigeon 2 gyro. */
-    public GyroIOPigeon2() {
-        pigeon.getConfigurator().apply(DriveConstants.PIGEON_CONFIGURATION);
+    /**
+     * Constructs a new GyroIOPigeon2 instance and configures the Pigeon 2 gyro.
+     *
+     * @param id the Pigeon's CAN ID and bus
+     * @param configuration the configuration to apply
+     * @param thread the odometry thread to sample yaw through; its rate is used for the angle
+     *     signals
+     */
+    public GyroIOPigeon2(Device.CAN id, Pigeon2Configuration configuration, PhoenixOdometryThread thread) {
+        pigeon = new Pigeon2(id.id(), new CANBus(id.bus()));
+        yaw = pigeon.getYaw();
+        yawVelocity = pigeon.getAngularVelocityZWorld();
+        accelerationX = pigeon.getAccelerationX();
+        accelerationY = pigeon.getAccelerationY();
+        pitch = pigeon.getPitch();
+        roll = pigeon.getRoll();
+
+        pigeon.getConfigurator().apply(configuration);
         pigeon.getConfigurator().setYaw(0.0);
-        yaw.setUpdateFrequency(Drive.ODOMETRY_FREQUENCY);
-        pitch.setUpdateFrequency(Drive.ODOMETRY_FREQUENCY);
-        roll.setUpdateFrequency(Drive.ODOMETRY_FREQUENCY);
+        yaw.setUpdateFrequency(thread.getFrequencyHz());
+        pitch.setUpdateFrequency(thread.getFrequencyHz());
+        roll.setUpdateFrequency(thread.getFrequencyHz());
         yawVelocity.setUpdateFrequency(50.0);
         pigeon.getAccelerationX().setUpdateFrequency(50.0);
         pigeon.getAccelerationY().setUpdateFrequency(50.0);
         pigeon.optimizeBusUtilization();
-        yawTimestampQueue = PhoenixOdometryThread.getInstance().makeTimestampQueue();
-        yawPositionQueue = PhoenixOdometryThread.getInstance().registerSignal(pigeon.getYaw());
+        yawTimestampQueue = thread.makeTimestampQueue();
+        yawPositionQueue = thread.registerSignal(pigeon.getYaw());
     }
 
     @Override
