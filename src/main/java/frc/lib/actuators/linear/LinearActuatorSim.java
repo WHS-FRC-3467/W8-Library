@@ -53,7 +53,7 @@ public class LinearActuatorSim extends LinearActuator<MotorIOSim> {
      *
      * @param name The name of the mechanism
      * @param io The motor IO simulation
-     * @param motor The bare (unreduced) DCMotor model representing the entire motor group,
+     * @param motorGroup The bare (unreduced) DCMotor model representing the entire motor group,
      *     including the leaders + all followers. For example, DCMotor.getKrakenX60Foc(numMotors)
      *     for numMotors -- this is the same numMotors provided as a separate parameter in this
      *     call. Gear reduction is applied separately, internal to this object, using the
@@ -73,7 +73,7 @@ public class LinearActuatorSim extends LinearActuator<MotorIOSim> {
     public LinearActuatorSim(
             String name,
             MotorIOSim io,
-            DCMotor motor,
+            DCMotor motorGroup,
             double rotorToMechanismRatio,
             int numMotors,
             Mass mass,
@@ -104,7 +104,7 @@ public class LinearActuatorSim extends LinearActuator<MotorIOSim> {
          * horizontal mechanisms.
          */
         sim = new ElevatorSim(
-                motor,
+                motorGroup,
                 rotorToMechanismRatio,
                 mass.in(Kilograms),
                 characteristics.drumRadius().in(Meters),

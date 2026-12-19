@@ -24,6 +24,7 @@ import com.ctre.phoenix6.configs.TalonFXConfiguration;
 import com.ctre.phoenix6.signals.InvertedValue;
 import com.ctre.phoenix6.signals.NeutralModeValue;
 import com.ctre.phoenix6.sim.TalonFXSimState.MotorType;
+import frc.lib.actuators.ActuatorUtil;
 import frc.lib.actuators.flywheel.FlywheelActuator;
 import frc.lib.actuators.flywheel.FlywheelActuatorReal;
 import frc.lib.actuators.flywheel.FlywheelActuatorSim;
@@ -37,29 +38,29 @@ import frc.lib.util.PID;
 import frc.robot.Constants;
 import frc.robot.Ports;
 import frc.robot.Robot;
-import java.security.InvalidParameterException;
+import lombok.AccessLevel;
+import lombok.NoArgsConstructor;
 import org.wpilib.math.system.DCMotor;
 import org.wpilib.units.measure.AngularVelocity;
 import org.wpilib.units.measure.Distance;
 import org.wpilib.units.measure.MomentOfInertia;
 
+/** Constants and factory methods for the tower. */
+@NoArgsConstructor(access = AccessLevel.PRIVATE)
 public class TowerConstants {
     public static String NAME = "Tower";
 
     public static final AngularVelocity MAX_VELOCITY = RotationsPerSecond.of(40.0);
+    public static final AngularVelocity TOLERANCE = MAX_VELOCITY.times(0.2);
 
-    private static final double GEARING = (37.0 / 21.0) * (28.0 / 18.0);
     private static final Distance RADIUS = Inches.of(2);
 
-    public static final AngularVelocity TOLERANCE = MAX_VELOCITY.times(0.2);
+    private static final double GEARING = (37.0 / 21.0) * (28.0 / 18.0);
 
     public static final MomentOfInertia MOI = KilogramSquareMeters.of(0.01);
 
     // Velocity PID
     public static final PID SLOT0_PID = new PID(5.0, 0.0, 0.0).withS(14.0).withV(0.5);
-
-    private static final record FOLLOWER_CONFIG(Device.CAN port, boolean opposesMain) {}
-    ;
 
     // The number of motors in the motor group, equal to the leader + all followers
     private static final int NUM_MOTORS = 1;
@@ -72,7 +73,7 @@ public class TowerConstants {
     // CAN port of the motor leader
     private static final Device.CAN LEADER_PORT = Ports.tower;
     // Follower data
-    private static final TalonFXFollower[] FOLLOWERS = getFollowers();
+    private static final TalonFXFollower[] FOLLOWERS = ActuatorUtil.getFollowers(NUM_MOTORS);
 
     /**
      * Creates a TalonFX motor controller configuration for the tower mechanism. Configures current
@@ -113,8 +114,8 @@ public class TowerConstants {
     }
 
     /**
-     * Creates and configures a Tower subsystem based on the current robot mode. Selects the
-     * appropriate flywheel mechanism implementation (real, sim, or replay).
+     * Touch-free factory method to create and configure a Tower subsystem based on the current robot mode.
+     * Selects the appropriate flywheel mechanism implementation (real, sim, or replay).
      *
      * @return configured Tower instance
      */
@@ -139,28 +140,5 @@ public class TowerConstants {
         mechanism.enableTunablePID(PIDSlot.SLOT_0, SLOT0_PID);
         mechanism.withRadius(RADIUS);
         return new Tower(mechanism);
-    }
-
-    /**
-     * Return an array of TalonFX followers for use in mechanism generation. Providing an empty parameter
-     * list safely returns a zero length array of followers for mechanisms without followers.
-     *
-     * @param configs Relevant {@link FOLLOWER_CONFIG} objects, one for each follower
-     *
-     * @return An array of followers for use in mechanism generation
-     */
-    private static TalonFXFollower[] getFollowers(FOLLOWER_CONFIG... configs) {
-        int configsLength = configs.length;
-        int numFollowers = NUM_MOTORS - 1;
-        if (configsLength != numFollowers) {
-            throw new InvalidParameterException(String.format(
-                    "Number of followers (%d) doesn't match " + "passed number of follower config files (%d)",
-                    numFollowers, configsLength));
-        }
-        TalonFXFollower[] followers = new TalonFXFollower[numFollowers];
-        for (int i = 0; i < numFollowers; i++) {
-            followers[i] = new TalonFXFollower(configs[i].port(), configs[i].opposesMain());
-        }
-        return followers;
     }
 }

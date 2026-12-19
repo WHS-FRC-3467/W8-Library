@@ -44,7 +44,7 @@ public class RotaryActuatorSim extends RotaryActuator<MotorIOSim, AbsoluteEncode
      *
      * @param name Name of the rotary mechanism
      * @param io MotorIOSim implementation (e.g. TalonFX) for the rotor
-     * @param motor The bare (unreduced) DCMotor model representing the entire motor group,
+     * @param motorGroup The bare (unreduced) DCMotor model representing the entire motor group,
      *     including the leaders + all followers. For example, DCMotor.getKrakenX60Foc(numMotors)
      *     for numMotors -- this is the same numMotors provided as a separate parameter in this
      *     call. Gear reduction is applied separately, internal to this object, using the
@@ -68,7 +68,7 @@ public class RotaryActuatorSim extends RotaryActuator<MotorIOSim, AbsoluteEncode
     public RotaryActuatorSim(
             String name,
             MotorIOSim io,
-            DCMotor motor,
+            DCMotor motorGroup,
             double rotorToMechanismRatio,
             int numMotors,
             MomentOfInertia momentOfInertia,
@@ -98,7 +98,7 @@ public class RotaryActuatorSim extends RotaryActuator<MotorIOSim, AbsoluteEncode
          * model the gearbox; gearing is manually applied.
          */
         sim = new SingleJointedArmSim(
-                motor,
+                motorGroup,
                 rotorToMechanismRatio,
                 momentOfInertia.in(KilogramSquareMeters),
                 characteristics.armLength().in(Meters),
