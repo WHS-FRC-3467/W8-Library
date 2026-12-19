@@ -31,6 +31,7 @@ import org.wpilib.math.system.Models;
 import org.wpilib.simulation.FlywheelSim;
 import org.wpilib.system.RobotController;
 import org.wpilib.units.measure.Angle;
+import org.wpilib.units.measure.AngularAcceleration;
 import org.wpilib.units.measure.AngularVelocity;
 import org.wpilib.units.measure.MomentOfInertia;
 import org.wpilib.units.measure.Time;
@@ -182,13 +183,22 @@ public class FlywheelActuatorSim extends FlywheelActuator<MotorIOSim> {
         Angle positionChange =
                 lastVelocity.plus(currentVelocity).times(Seconds.of(deltaTime)).times(0.5);
 
+        // Finite difference rather than FlywheelSim#getAngularAcceleration, which evaluates A·x + B·u with the
+        // friction-adjusted input and would report a spurious acceleration on the step friction stops the wheel.
+        AngularAcceleration currentAcceleration;
+        if (deltaTime > 0) {
+            currentAcceleration = currentVelocity.minus(lastVelocity).div(Seconds.of(deltaTime));
+        } else {
+            currentAcceleration = RadiansPerSecondPerSecond.zero();
+        }
+
         lastTime = currentTime;
         simPosition = simPosition.plus(positionChange);
         lastVelocity = currentVelocity;
 
         io.setMechanismPosition(simPosition);
         io.setMechanismVelocity(currentVelocity);
-        io.setMechanismAcceleration(RadiansPerSecondPerSecond.of(sim.getAngularAcceleration()));
+        io.setMechanismAcceleration(currentAcceleration);
 
         /*
          * Enforce consistency between the gear ratio and number of motors used to construct this mechanism's state-space model and that
