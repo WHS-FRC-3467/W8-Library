@@ -65,23 +65,21 @@ public class DriveConstants {
     // RemoteCANcoder
     private static final SteerFeedbackType kSteerFeedbackType = SteerFeedbackType.FusedCANcoder;
 
-    // The stator current at which the wheels start to slip;
+    // Drive torque-current limit based on the estimated wheel slip threshold
     // This needs to be tuned to your individual robot
     @Getter
     private static final Current kSlipCurrent = Amps.of(94.0);
-
+    // Maximum azimuth stator current, limiting the torque available for steering
+    // Set below the drive slip-current limit to reduce peak electrical demand
     @Getter
     private static final Current turnCurrentMax = Amps.of(60.0);
 
+    // Initial motor and encoder configurations.
+    // The steer configuration must be cloned in ModuleIOTalonFX to preserve
+    // its current limits when applying module-specific overrides.
     private static final TalonFXConfiguration driveInitialConfigs = new TalonFXConfiguration();
     private static final TalonFXConfiguration steerInitialConfigs = new TalonFXConfiguration()
             .withCurrentLimits(new CurrentLimitsConfigs()
-                    // Swerve azimuth does not require much torque output, so we can
-                    // set a
-                    // relatively
-                    // low
-                    // stator current limit to help avoid brownouts without
-                    // impacting performance.
                     .withStatorCurrentLimit(turnCurrentMax)
                     .withStatorCurrentLimitEnable(true));
     private static final CANcoderConfiguration encoderInitialConfigs = new CANcoderConfiguration();
