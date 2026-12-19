@@ -225,7 +225,7 @@ public final class ModuleFactory {
             SwerveModuleConstants<TalonFXConfiguration, TalonFXConfiguration, CANcoderConfiguration> constants) {
         var config = constants.DriveMotorInitialConfigs.clone();
         config.MotorOutput.NeutralMode = NeutralModeValue.Brake;
-        config.Slot0 = constants.DriveMotorGains;
+        config.Slot0 = constants.DriveMotorGains.clone();
         config.Feedback.SensorToMechanismRatio = constants.DriveMotorGearRatio;
         config.TorqueCurrent.PeakForwardTorqueCurrent = constants.SlipCurrent;
         config.TorqueCurrent.PeakReverseTorqueCurrent = -constants.SlipCurrent;
