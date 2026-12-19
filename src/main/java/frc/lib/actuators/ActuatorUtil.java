@@ -52,7 +52,6 @@ public class ActuatorUtil {
                     "Number of followers (%d) doesn't match passed number of follower configs (%d)",
                     numFollowers, configsLength));
         }
-        }
         TalonFXFollower[] followers = new TalonFXFollower[numFollowers];
         for (int i = 0; i < numFollowers; i++) {
             followers[i] = new TalonFXFollower(configs[i].port(), configs[i].opposesMain());
