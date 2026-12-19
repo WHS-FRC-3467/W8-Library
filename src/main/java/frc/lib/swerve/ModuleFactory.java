@@ -273,10 +273,6 @@ public final class ModuleFactory {
             config.TorqueCurrent.PeakForwardTorqueCurrent = simSteerCurrentLimit.in(Amps);
             config.TorqueCurrent.PeakReverseTorqueCurrent = -config.TorqueCurrent.PeakForwardTorqueCurrent;
         }
-        config.MotionMagic.MotionMagicCruiseVelocity = 100.0 / constants.SteerMotorGearRatio;
-        config.MotionMagic.MotionMagicAcceleration = config.MotionMagic.MotionMagicCruiseVelocity / 0.100;
-        config.MotionMagic.MotionMagicExpo_kV = 0.12 * constants.SteerMotorGearRatio;
-        config.MotionMagic.MotionMagicExpo_kA = 0.1;
         config.ClosedLoopGeneral.ContinuousWrap = true;
         config.MotorOutput.Inverted = constants.SteerMotorInverted
                 ? InvertedValue.Clockwise_Positive
