@@ -290,7 +290,7 @@ public final class ModuleFactory {
 
     private static CANcoderConfiguration encoderConfig(
             SwerveModuleConstants<TalonFXConfiguration, TalonFXConfiguration, CANcoderConfiguration> constants) {
-        CANcoderConfiguration config = constants.EncoderInitialConfigs;
+        CANcoderConfiguration config = constants.EncoderInitialConfigs.clone();
         config.MagnetSensor.MagnetOffset = constants.EncoderOffset;
         config.MagnetSensor.SensorDirection = constants.EncoderInverted
                 ? SensorDirectionValue.Clockwise_Positive
