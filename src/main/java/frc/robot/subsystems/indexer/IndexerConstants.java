@@ -100,36 +100,34 @@ public class IndexerConstants {
      * @return A fully configured indexer flywheel actuator
      */
     private static FlywheelActuator<?> getMechanism() {
-        FlywheelActuator<?> mechanism;
-        switch (Constants.CURRENT_MODE) {
-            case REAL:
-                mechanism = new FlywheelActuatorReal(
-                        NAME,
-                        new MotorIOTalonFX(
-                                NAME, getFXConfig(), Ports.indexer, new TalonFXFollower(Ports.indexerFollower, false)));
-                break;
-            case SIM:
-                mechanism = new FlywheelActuatorSim(
-                        NAME,
-                        new MotorIOTalonFXSim(
+        FlywheelActuator<?> mechanism =
+                switch (Constants.CURRENT_MODE) {
+                    case REAL ->
+                        new FlywheelActuatorReal(
                                 NAME,
-                                MotorType.KrakenX44,
+                                new MotorIOTalonFX(
+                                        NAME,
+                                        getFXConfig(),
+                                        Ports.indexer,
+                                        new TalonFXFollower(Ports.indexerFollower, false)));
+                    case SIM ->
+                        new FlywheelActuatorSim(
+                                NAME,
+                                new MotorIOTalonFXSim(
+                                        NAME,
+                                        MotorType.KrakenX44,
+                                        DCMOTOR,
+                                        getFXConfig(),
+                                        Ports.indexer,
+                                        new TalonFXFollower(Ports.indexerFollower, false)),
                                 DCMOTOR,
-                                getFXConfig(),
-                                Ports.indexer,
-                                new TalonFXFollower(Ports.indexerFollower, false)),
-                        DCMOTOR,
-                        GEARING,
-                        2,
-                        MOI,
-                        TOLERANCE);
-                break;
-            case REPLAY:
-                mechanism = new FlywheelActuator<>(NAME, new MotorIO() {}) {};
-                break;
-            default:
-                throw new IllegalStateException("Unrecognized Robot Mode");
-        }
+                                GEARING,
+                                2,
+                                MOI,
+                                TOLERANCE);
+                    case REPLAY -> new FlywheelActuator<>(NAME, new MotorIO() {}) {};
+                    default -> throw new IllegalStateException("Unrecognized Robot Mode");
+                };
         mechanism.enableTunablePID(PIDSlot.SLOT_0, SLOT0_PID);
         mechanism.withRadius(RADIUS);
         return mechanism;

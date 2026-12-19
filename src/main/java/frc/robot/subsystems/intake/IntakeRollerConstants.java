@@ -106,27 +106,23 @@ public class IntakeRollerConstants {
      * @return A configured FlywheelActuator instance
      */
     public static FlywheelActuator<?> getMechanism() {
-        FlywheelActuator<?> mechanism;
-        switch (Constants.CURRENT_MODE) {
-            case REAL:
-                mechanism = new FlywheelActuatorReal(NAME, new MotorIOTalonFX(NAME, getFXConfig(), Ports.intakeRoller));
-                break;
-            case SIM:
-                mechanism = new FlywheelActuatorSim(
-                        NAME,
-                        new MotorIOTalonFXSim(NAME, MotorType.KrakenX60, DCMOTOR, getFXConfig(), Ports.intakeRoller),
-                        DCMOTOR,
-                        GEARING,
-                        1,
-                        MOI,
-                        TOLERANCE);
-                break;
-            case REPLAY:
-                mechanism = new FlywheelActuator<>(NAME, new MotorIO() {}) {};
-                break;
-            default:
-                throw new IllegalStateException("Unrecognized Robot Mode");
-        }
+        FlywheelActuator<?> mechanism =
+                switch (Constants.CURRENT_MODE) {
+                    case REAL ->
+                        new FlywheelActuatorReal(NAME, new MotorIOTalonFX(NAME, getFXConfig(), Ports.intakeRoller));
+                    case SIM ->
+                        new FlywheelActuatorSim(
+                                NAME,
+                                new MotorIOTalonFXSim(
+                                        NAME, MotorType.KrakenX60, DCMOTOR, getFXConfig(), Ports.intakeRoller),
+                                DCMOTOR,
+                                GEARING,
+                                1,
+                                MOI,
+                                TOLERANCE);
+                    case REPLAY -> new FlywheelActuator<>(NAME, new MotorIO() {}) {};
+                    default -> throw new IllegalStateException("Unrecognized Robot Mode");
+                };
         mechanism.enableTunablePID(PIDSlot.SLOT_0, SLOT0_PID);
         return mechanism;
     }

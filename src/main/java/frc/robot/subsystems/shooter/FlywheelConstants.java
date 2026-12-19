@@ -110,44 +110,38 @@ public class FlywheelConstants {
      * @return configured flywheel mechanism
      */
     public static FlywheelActuator<?> get() {
-        FlywheelActuator<?> mechanism;
-        switch (Constants.CURRENT_MODE) {
-            case REAL:
-                mechanism = new FlywheelActuatorReal(
-                        NAME,
-                        new MotorIOTalonFX(
+        FlywheelActuator<?> mechanism =
+                switch (Constants.CURRENT_MODE) {
+                    case REAL ->
+                        new FlywheelActuatorReal(
                                 NAME,
-                                getFXConfig(),
-                                Ports.topLeftFlywheel,
-                                new TalonFXFollower(Ports.topRightFlywheel, true),
-                                new TalonFXFollower(Ports.bottomLeftFlywheel, false),
-                                new TalonFXFollower(Ports.bottomRightFlywheel, true)));
-
-                break;
-            case SIM:
-                mechanism = new FlywheelActuatorSim(
-                        NAME,
-                        new MotorIOTalonFXSim(
+                                new MotorIOTalonFX(
+                                        NAME,
+                                        getFXConfig(),
+                                        Ports.topLeftFlywheel,
+                                        new TalonFXFollower(Ports.topRightFlywheel, true),
+                                        new TalonFXFollower(Ports.bottomLeftFlywheel, false),
+                                        new TalonFXFollower(Ports.bottomRightFlywheel, true)));
+                    case SIM ->
+                        new FlywheelActuatorSim(
                                 NAME,
-                                MotorType.KrakenX60,
+                                new MotorIOTalonFXSim(
+                                        NAME,
+                                        MotorType.KrakenX60,
+                                        DCMOTOR,
+                                        getFXConfig(),
+                                        Ports.topLeftFlywheel,
+                                        new TalonFXFollower(Ports.topRightFlywheel, true),
+                                        new TalonFXFollower(Ports.bottomLeftFlywheel, false),
+                                        new TalonFXFollower(Ports.bottomRightFlywheel, true)),
                                 DCMOTOR,
-                                getFXConfig(),
-                                Ports.topLeftFlywheel,
-                                new TalonFXFollower(Ports.topRightFlywheel, true),
-                                new TalonFXFollower(Ports.bottomLeftFlywheel, false),
-                                new TalonFXFollower(Ports.bottomRightFlywheel, true)),
-                        DCMOTOR,
-                        GEARING,
-                        4,
-                        MOI,
-                        TOLERANCE);
-                break;
-            case REPLAY:
-                mechanism = new FlywheelActuator<>(NAME, new MotorIO() {}) {};
-                break;
-            default:
-                throw new IllegalStateException("Unrecognized Robot Mode");
-        }
+                                GEARING,
+                                4,
+                                MOI,
+                                TOLERANCE);
+                    case REPLAY -> new FlywheelActuator<>(NAME, new MotorIO() {}) {};
+                    default -> throw new IllegalStateException("Unrecognized Robot Mode");
+                };
         mechanism.enableTunablePID(PIDSlot.SLOT_0, SLOT0_PID);
         mechanism.withRadius(FLYWHEEL_RADIUS);
         return mechanism;

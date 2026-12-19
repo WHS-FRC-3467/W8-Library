@@ -123,31 +123,30 @@ public class HoodConstants {
      * @return configured hood mechanism
      */
     public static RotaryActuator<?, ?> get() {
-        RotaryActuator<?, ?> mechanism;
-        switch (Constants.CURRENT_MODE) {
-            case REAL:
-                mechanism = new RotaryActuatorReal(
-                        NAME, new MotorIOTalonFX(NAME, getFXConfig(), Ports.hood), CONSTANTS, Optional.empty(), "");
-                break;
-            case SIM:
-                mechanism = new RotaryActuatorSim(
-                        NAME,
-                        new MotorIOTalonFXSim(NAME, MotorType.KrakenX60, DCMOTOR, getFXConfig(), Ports.hood),
-                        DCMOTOR,
-                        GEARING,
-                        1,
-                        MOI,
-                        false,
-                        CONSTANTS,
-                        Optional.empty(),
-                        "");
-                break;
-            case REPLAY:
-                mechanism = new RotaryActuator<>(NAME, CONSTANTS, new MotorIO() {}, Optional.empty(), "") {};
-                break;
-            default:
-                throw new IllegalStateException("Unrecognized Robot Mode");
-        }
+        RotaryActuator<?, ?> mechanism =
+                switch (Constants.CURRENT_MODE) {
+                    case REAL ->
+                        new RotaryActuatorReal(
+                                NAME,
+                                new MotorIOTalonFX(NAME, getFXConfig(), Ports.hood),
+                                CONSTANTS,
+                                Optional.empty(),
+                                "");
+                    case SIM ->
+                        new RotaryActuatorSim(
+                                NAME,
+                                new MotorIOTalonFXSim(NAME, MotorType.KrakenX60, DCMOTOR, getFXConfig(), Ports.hood),
+                                DCMOTOR,
+                                GEARING,
+                                1,
+                                MOI,
+                                false,
+                                CONSTANTS,
+                                Optional.empty(),
+                                "");
+                    case REPLAY -> new RotaryActuator<>(NAME, CONSTANTS, new MotorIO() {}, Optional.empty(), "") {};
+                    default -> throw new IllegalStateException("Unrecognized Robot Mode");
+                };
         mechanism.enableTunablePID(PIDSlot.SLOT_0, SLOT0_PID);
         return mechanism;
     }
