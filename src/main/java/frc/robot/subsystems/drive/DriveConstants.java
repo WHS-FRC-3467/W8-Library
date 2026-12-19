@@ -67,12 +67,6 @@ public class DriveConstants {
     public static final Pigeon2Configuration PIGEON_CONFIGURATION =
             new Pigeon2Configuration().withMountPose(new MountPoseConfigs().withMountPoseRoll(Degrees.of(180.0)));
 
-    /**
-     * Steer gains for the sim. Deliberately soft: the real gains are sized for a motor controller
-     * closing the loop at 1 kHz, and chatter when the sim steps the steer once per robot loop.
-     */
-    private static final PID SIM_STEER_PID = new PID(30.0, 0.0, 8.0);
-
     // Used only to work out the simulated drive inertia
     private static final Mass WHEEL_MASS = Kilograms.of(0.25);
 
@@ -92,9 +86,7 @@ public class DriveConstants {
         ModuleFactory modules = new ModuleFactory(
                 TunerConstants.kCANBus.getName(),
                 new PID(SlotConfigs.from(TunerConstants.FrontLeft.DriveMotorGains)),
-                Constants.CURRENT_MODE == Constants.Mode.SIM
-                        ? SIM_STEER_PID
-                        : new PID(SlotConfigs.from(TunerConstants.FrontLeft.SteerMotorGains)),
+                new PID(SlotConfigs.from(TunerConstants.FrontLeft.SteerMotorGains)),
                 steerCurrentLimit,
                 calculateDriveOutputInertia());
 
