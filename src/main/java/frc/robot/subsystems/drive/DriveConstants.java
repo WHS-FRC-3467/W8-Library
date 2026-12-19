@@ -20,6 +20,7 @@ import static org.wpilib.units.Units.Degrees;
 import static org.wpilib.units.Units.Inches;
 import static org.wpilib.units.Units.KilogramSquareMeters;
 import static org.wpilib.units.Units.Kilograms;
+
 import com.ctre.phoenix6.configs.MountPoseConfigs;
 import com.ctre.phoenix6.configs.Pigeon2Configuration;
 import com.ctre.phoenix6.configs.SlotConfigs;
@@ -155,7 +156,7 @@ public class DriveConstants {
     }
 
     private static double calculateDriveStaticFrictionVoltage() {
-        double kS =         TunerConstants.FrontLeft.DriveMotorGains.kS;
+        double kS = TunerConstants.FrontLeft.DriveMotorGains.kS;
 
         if (TunerConstants.FrontLeft.DriveMotorClosedLoopOutput == ClosedLoopOutputType.Voltage) {
             return kS;
@@ -167,7 +168,7 @@ public class DriveConstants {
     }
 
     private static double calculateSteerStaticFrictionVoltage() {
-                double kS =         TunerConstants.FrontLeft.SteerMotorGains.kS;
+        double kS = TunerConstants.FrontLeft.SteerMotorGains.kS;
 
         if (TunerConstants.FrontLeft.SteerMotorClosedLoopOutput == ClosedLoopOutputType.Voltage) {
             return kS;
