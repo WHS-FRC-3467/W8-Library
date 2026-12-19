@@ -28,6 +28,7 @@ import com.ctre.phoenix6.configs.TalonFXConfiguration;
 import com.ctre.phoenix6.signals.InvertedValue;
 import com.ctre.phoenix6.signals.NeutralModeValue;
 import com.ctre.phoenix6.sim.TalonFXSimState.MotorType;
+import frc.lib.actuators.ActuatorUtil;
 import frc.lib.actuators.linear.LinearActuator;
 import frc.lib.actuators.linear.LinearActuator.LinearMechCharacteristics;
 import frc.lib.actuators.linear.LinearActuatorReal;
@@ -35,7 +36,9 @@ import frc.lib.actuators.linear.LinearActuatorSim;
 import frc.lib.io.motor.MotorIO;
 import frc.lib.io.motor.MotorIO.PIDSlot;
 import frc.lib.io.motor.MotorIOTalonFX;
+import frc.lib.io.motor.MotorIOTalonFX.TalonFXFollower;
 import frc.lib.io.motor.MotorIOTalonFXSim;
+import frc.lib.util.Device;
 import frc.lib.util.PID;
 import frc.robot.Constants;
 import frc.robot.Ports;
@@ -50,28 +53,20 @@ import org.wpilib.units.measure.LinearAcceleration;
 import org.wpilib.units.measure.LinearVelocity;
 import org.wpilib.units.measure.Mass;
 
+/** Constants and factory methods for the intake linear. */
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 public class IntakeSlideConstants {
 
     public static final String NAME = "Intake Linear";
 
-    public static final double GEARING = (42.0 / 12.0);
+    public static final LinearVelocity CRUISE_VELOCITY = MetersPerSecond.of(1.0);
+    public static final LinearAcceleration MAX_ACCELERATION = MetersPerSecondPerSecond.of(999.0);
 
     public static final Distance MIN_DISTANCE = Inches.of(0.0);
     public static final Distance MAX_DISTANCE = Inches.of(11.1);
     public static final Distance STARTING_DISTANCE = Inches.of(0.1);
-
-    public static final LinearVelocity CRUISE_VELOCITY = MetersPerSecond.of(1.0);
-
-    public static final LinearAcceleration MAX_ACCELERATION = MetersPerSecondPerSecond.of(999.0);
-
     public static final Distance DRUM_RADIUS = Inches.of(0.511);
     public static final Mass CARRIAGE_MASS = Kilograms.of(.1);
-
-    public static final Distance TOLERANCE = Inches.of(2);
-
-    public static final DCMotor DCMOTOR = DCMotor.getKrakenX44Foc(1);
-
     // Orientation for the linear mechanism.
     // Uses WPILib's counter-clockwise positive convention around Y-axis:
     // A pitch of -90 degrees represents a vertical mechanism extending upward (like an elevator).
@@ -83,8 +78,25 @@ public class IntakeSlideConstants {
     public static final LinearMechCharacteristics CHARACTERISTICS =
             new LinearMechCharacteristics(MIN_DISTANCE, MAX_DISTANCE, STARTING_DISTANCE, DRUM_RADIUS, ORIENTATION);
 
+    public static final Distance TOLERANCE = Inches.of(2);
+
+    public static final double GEARING = (42.0 / 12.0);
+
     public static final PID SLOT0_PID =
             RobotBase.isSimulation() ? new PID(10.0, 0.0, 0.0) : new PID(30.0, 0.0, 0.0).withS(14.0);
+
+    // The number of motors in the motor group, equal to the leader + all followers
+    private static final int NUM_MOTORS = 1;
+    // Motor type for use in electrical modeling
+    private static final MotorType MOTOR_TYPE = MotorType.KrakenX44;
+    // DC Motor model (qty = 1) for use in PowerProfiler mechanical calculations
+    private static final DCMotor MOTOR_MODEL = DCMotor.getKrakenX44Foc(1);
+    // DC Motor object (qty = NUM_MOTORS) for use in mechanism simulation
+    private static final DCMotor MOTOR_GROUP = DCMotor.getKrakenX44Foc(NUM_MOTORS);
+    // CAN port of the leader motor
+    private static final Device.CAN LEADER_PORT = Ports.intakeLinear;
+    // Follower data
+    private static final TalonFXFollower[] FOLLOWERS = ActuatorUtil.getFollowers(NUM_MOTORS);
 
     /**
      * Creates and configures a TalonFX motor controller configuration for the intake linear
@@ -130,8 +142,8 @@ public class IntakeSlideConstants {
     }
 
     /**
-     * Creates and configures the intake slide based on the current robot mode. Selects the
-     * appropriate implementation (real, sim, or replay) and enables tunable PID.
+     * Touch-free factory method to create a LinearActuator instance for the intake linear subsystem. Creates
+     * the appropriate mechanism based on the current robot mode (REAL, SIM, or REPLAY).
      *
      * @return configured intake slide
      */
@@ -140,15 +152,17 @@ public class IntakeSlideConstants {
                 switch (Constants.CURRENT_MODE) {
                     case REAL ->
                         new LinearActuatorReal(
-                                NAME, new MotorIOTalonFX(NAME, getFXConfig(), Ports.intakeLinear), CHARACTERISTICS);
+                                NAME,
+                                new MotorIOTalonFX(NAME, MOTOR_MODEL, getFXConfig(), LEADER_PORT, FOLLOWERS),
+                                CHARACTERISTICS);
                     case SIM ->
                         new LinearActuatorSim(
                                 NAME,
                                 new MotorIOTalonFXSim(
-                                        NAME, MotorType.KrakenX44, DCMOTOR, getFXConfig(), Ports.intakeLinear),
-                                DCMOTOR,
+                                        NAME, MOTOR_TYPE, MOTOR_MODEL, getFXConfig(), LEADER_PORT, FOLLOWERS),
+                                MOTOR_GROUP,
                                 GEARING,
-                                1,
+                                NUM_MOTORS,
                                 CARRIAGE_MASS,
                                 false,
                                 CHARACTERISTICS);
