@@ -151,7 +151,9 @@ public class IntakeLinearConstants {
         switch (Constants.CURRENT_MODE) {
             case REAL ->
                 mechanism = new LinearActuatorReal(
-                        NAME, new MotorIOTalonFX(NAME, MOTOR_MODEL, getFXConfig(), LEADER_PORT, FOLLOWERS), CHARACTERISTICS);
+                        NAME,
+                        new MotorIOTalonFX(NAME, MOTOR_MODEL, getFXConfig(), LEADER_PORT, FOLLOWERS),
+                        CHARACTERISTICS);
             case SIM ->
                 mechanism = new LinearActuatorSim(
                         NAME,
