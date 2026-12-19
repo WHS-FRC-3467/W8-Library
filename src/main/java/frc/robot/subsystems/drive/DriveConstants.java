@@ -69,7 +69,7 @@ public class DriveConstants {
     // This needs to be tuned to your individual robot
     @Getter
     private static final Current kSlipCurrent = Amps.of(94.0);
-    // Maximum azimuth torque current, limiting the torque available for steering
+    // Maximum azimuth stator current, limiting the torque available for steering
     // Set below the drive slip-current limit to reduce peak electrical demand
     @Getter
     private static final Current turnCurrentMax = Amps.of(60.0);
@@ -139,6 +139,7 @@ public class DriveConstants {
                     .withDriveInertia(kDriveInertia)
                     .withSteerFrictionVoltage(kSteerFrictionVoltage)
                     .withDriveFrictionVoltage(kDriveFrictionVoltage);
+
     // Front Left
     private static final int kFrontLeftDriveMotorId = 4;
     private static final int kFrontLeftSteerMotorId = 6;
