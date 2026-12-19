@@ -15,6 +15,8 @@
 
 package frc.lib.io.absoluteencoder;
 
+import static org.wpilib.units.Units.Rotations;
+
 import com.ctre.phoenix6.configs.CANcoderConfiguration;
 import com.ctre.phoenix6.sim.CANcoderSimState;
 import frc.lib.util.Device;
@@ -31,6 +33,9 @@ import org.wpilib.units.measure.Angle;
 public class AbsoluteEncoderIOCANCoderSim extends AbsoluteEncoderIOCANCoder implements AbsoluteEncoderIOSim {
 
     private final CANcoderSimState simState;
+
+    /** Upper bound of the absolute position range {@code [d - 1, d)}, in encoder rotations. */
+    private final double discontinuityPoint;
 
     /**
      * Constructs a CANcoder interface with the specified configuration and signal update rate. Use a
@@ -50,12 +55,24 @@ public class AbsoluteEncoderIOCANCoderSim extends AbsoluteEncoderIOCANCoder impl
             double updateFrequencyHz) {
         super(id, configuration, encoderToMechanismRatio, updateFrequencyHz);
         simState = CANCoder.getSimState();
+        discontinuityPoint = configuration.MagnetSensor.AbsoluteSensorDiscontinuityPoint;
     }
 
     @Override
     public void updateInputs(AbsoluteEncoderInputs inputs) {
         simState.setSupplyVoltage(RobotController.getBatteryVoltage());
         super.updateInputs(inputs);
+
+        /*
+         * Real hardware keeps the absolute position within [d - 1, d) encoder rotations, where d is the configured
+         * AbsoluteSensorDiscontinuityPoint, but the raw position fed to the sim is continuous (as CANcoderSimState
+         * requires), so the simulated reading can fall outside that range. Wrap it in encoder space, as the hardware
+         * does, before converting back to mechanism space.
+         */
+        double ratio = getEncoderToMechanismRatio();
+        double encoderRotations = inputs.angle.in(Rotations) * ratio;
+        double wrappedRotations = encoderRotations - Math.floor(encoderRotations - discontinuityPoint + 1.0);
+        inputs.angle = Rotations.of(wrappedRotations / ratio);
     }
 
     /**
