@@ -29,6 +29,8 @@ import frc.lib.util.PID;
 import frc.robot.Constants;
 import frc.robot.Ports;
 import frc.robot.Robot;
+import lombok.AccessLevel;
+import lombok.NoArgsConstructor;
 import org.wpilib.framework.RobotBase;
 import org.wpilib.math.system.DCMotor;
 import org.wpilib.units.measure.AngularAcceleration;
@@ -37,6 +39,7 @@ import org.wpilib.units.measure.Distance;
 import org.wpilib.units.measure.MomentOfInertia;
 
 /** Constants and factory methods for the shooter flywheel. */
+@NoArgsConstructor(access = AccessLevel.PRIVATE)
 public class FlywheelConstants {
     public static final String NAME = "Flywheel";
 

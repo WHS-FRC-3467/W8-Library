@@ -31,7 +31,6 @@ import frc.lib.util.PID;
 import frc.robot.Constants;
 import frc.robot.Ports;
 import frc.robot.Robot;
-import java.util.Optional;
 import lombok.AccessLevel;
 import lombok.NoArgsConstructor;
 import org.wpilib.framework.RobotBase;
@@ -158,7 +157,13 @@ public class HoodConstants {
                         CONSTANTS,
                         ActuatorUtil.getSimulatedEncoder(ENCODER_CONFIG),
                         ENCODER_NAME);
-            case REPLAY -> mechanism = new RotaryActuator<>(NAME, CONSTANTS, new MotorIO() {}, Optional.empty(), "") {};
+            case REPLAY ->
+                mechanism = new RotaryActuator<>(
+                        NAME,
+                        CONSTANTS,
+                        new MotorIO() {},
+                        ActuatorUtil.getSimulatedEncoder(ENCODER_CONFIG),
+                        ENCODER_NAME) {};
             default -> throw new IllegalStateException("Unrecognized Robot Mode");
         }
         mechanism.enableTunablePID(PIDSlot.SLOT_0, SLOT0_PID);

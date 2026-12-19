@@ -63,7 +63,7 @@ public class IndexerConstants {
     // The number of motors in the motor group, equal to the leader + all followers
     private static final int NUM_MOTORS = 2;
     // Motor type for use in electrical modeling
-    private static final MotorType MOTOR_TYPE = MotorType.KrakenX60;
+    private static final MotorType MOTOR_TYPE = MotorType.KrakenX44;
     // DC Motor model (qty = 1) for use in PowerProfiler mechanical calculations
     private static final DCMotor MOTOR_MODEL = DCMotor.getKrakenX60Foc(1);
     // DC Motor object (qty = NUM_MOTORS) for use in mechanism simulation

@@ -48,7 +48,7 @@ import org.wpilib.units.measure.MomentOfInertia;
 /** Constants and factory methods for the tower. */
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 public class TowerConstants {
-    public static String NAME = "Tower";
+    public static final String NAME = "Tower";
 
     public static final AngularVelocity MAX_VELOCITY = RotationsPerSecond.of(40.0);
     public static final AngularVelocity TOLERANCE = MAX_VELOCITY.times(0.2);

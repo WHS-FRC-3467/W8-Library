@@ -21,7 +21,6 @@ import frc.lib.io.absoluteencoder.AbsoluteEncoderIOCANCoderSim;
 import frc.lib.io.absoluteencoder.AbsoluteEncoderIOSim;
 import frc.lib.io.motor.MotorIOTalonFX.TalonFXFollower;
 import frc.lib.util.Device;
-import java.security.InvalidParameterException;
 import java.util.Optional;
 import lombok.AccessLevel;
 import lombok.NoArgsConstructor;
