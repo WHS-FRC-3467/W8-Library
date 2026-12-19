@@ -240,7 +240,7 @@ public final class ModuleFactory {
             boolean useCancoder) {
         var config = constants.SteerMotorInitialConfigs.clone();
         config.MotorOutput.NeutralMode = NeutralModeValue.Brake;
-        config.Slot0 = constants.SteerMotorGains;
+        config.Slot0 = constants.SteerMotorGains.clone();
         if (useCancoder) {
             config.Feedback.FeedbackRemoteSensorID = constants.EncoderId;
             config.Feedback.FeedbackSensorSource = switch (constants.FeedbackSource) {
