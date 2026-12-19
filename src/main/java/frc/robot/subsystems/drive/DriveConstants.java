@@ -20,10 +20,10 @@ import static org.wpilib.units.Units.Degrees;
 import static org.wpilib.units.Units.Inches;
 import static org.wpilib.units.Units.KilogramSquareMeters;
 import static org.wpilib.units.Units.Kilograms;
-
 import com.ctre.phoenix6.configs.MountPoseConfigs;
 import com.ctre.phoenix6.configs.Pigeon2Configuration;
 import com.ctre.phoenix6.configs.SlotConfigs;
+import com.ctre.phoenix6.swerve.SwerveModuleConstants.ClosedLoopOutputType;
 import frc.lib.actuators.SimFriction;
 import frc.lib.io.gyro.GyroIO;
 import frc.lib.io.gyro.GyroIOPigeon2;
@@ -35,6 +35,7 @@ import frc.robot.Constants;
 import frc.robot.generated.TunerConstants;
 import java.util.Optional;
 import java.util.concurrent.locks.ReentrantLock;
+import org.wpilib.math.system.DCMotor;
 import org.wpilib.units.measure.Angle;
 import org.wpilib.units.measure.Distance;
 import org.wpilib.units.measure.Mass;
@@ -90,8 +91,8 @@ public class DriveConstants {
                 new PID(SlotConfigs.from(TunerConstants.FrontLeft.SteerMotorGains)),
                 steerCurrentLimit,
                 calculateDriveOutputInertia(),
-                SimFriction.coulomb(TunerConstants.FrontLeft.DriveFrictionVoltage),
-                SimFriction.coulomb(TunerConstants.FrontLeft.SteerFrictionVoltage));
+                SimFriction.coulomb(calculateDriveStaticFrictionVoltage()),
+                SimFriction.coulomb(calculateSteerStaticFrictionVoltage()));
 
         return switch (Constants.CURRENT_MODE) {
             case REAL -> {
@@ -151,5 +152,29 @@ public class DriveConstants {
                 KilogramSquareMeters.of(Constants.FULL_ROBOT_MASS.in(Kilograms) / 4.0 * Math.pow(wheelRadiusMeters, 2));
         // MOIs referencing same axis of rotation are additive
         return wheelInertia.plus(robotInertia);
+    }
+
+    private static double calculateDriveStaticFrictionVoltage() {
+        double kS =         TunerConstants.FrontLeft.DriveMotorGains.kS;
+
+        if (TunerConstants.FrontLeft.DriveMotorClosedLoopOutput == ClosedLoopOutputType.Voltage) {
+            return kS;
+        }
+
+        double R = DCMotor.getKrakenX60(1).R;
+
+        return kS * R;
+    }
+
+    private static double calculateSteerStaticFrictionVoltage() {
+                double kS =         TunerConstants.FrontLeft.SteerMotorGains.kS;
+
+        if (TunerConstants.FrontLeft.SteerMotorClosedLoopOutput == ClosedLoopOutputType.Voltage) {
+            return kS;
+        }
+
+        double R = DCMotor.getKrakenX44(1).R;
+
+        return kS * R;
     }
 }
