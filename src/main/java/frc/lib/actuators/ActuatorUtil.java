@@ -48,9 +48,10 @@ public class ActuatorUtil {
         int configsLength = configs.length;
         int numFollowers = numMotors - 1;
         if (configsLength != numFollowers) {
-            throw new InvalidParameterException(String.format(
-                    "Number of followers (%d) doesn't match " + "passed number of follower config files (%d)",
+            throw new IllegalArgumentException(String.format(
+                    "Number of followers (%d) doesn't match passed number of follower configs (%d)",
                     numFollowers, configsLength));
+        }
         }
         TalonFXFollower[] followers = new TalonFXFollower[numFollowers];
         for (int i = 0; i < numFollowers; i++) {
