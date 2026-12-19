@@ -15,7 +15,6 @@
 
 package frc.lib.swerve;
 
-import static org.wpilib.units.Units.Amps;
 import static org.wpilib.units.Units.KilogramSquareMeters;
 import static org.wpilib.units.Units.Meters;
 import static org.wpilib.units.Units.Rotations;
@@ -50,7 +49,6 @@ import frc.lib.util.Device;
 import frc.lib.util.PID;
 import java.util.Optional;
 import org.wpilib.math.system.DCMotor;
-import org.wpilib.units.measure.Current;
 import org.wpilib.units.measure.MomentOfInertia;
 
 /**
@@ -70,7 +68,6 @@ public final class ModuleFactory {
 
     private final String canBus;
     private final PID steerGains;
-    private final Current simSteerCurrentLimit;
     private final MomentOfInertia simDriveInertia;
     private final SharedTunablePid drivePid;
     private final SharedTunablePid steerPid;
@@ -81,19 +78,12 @@ public final class ModuleFactory {
      * @param canBus name of the CAN bus the modules' devices are on
      * @param driveGains the default drive velocity gains, shared by all modules
      * @param steerGains the default steer position gains, shared by all modules.
-     * @param simSteerCurrentLimit the simulated steer motors' torque-current limit
      * @param simDriveInertia the inertia the simulated drive motors see at the wheel shaft. Used in
      *     place of the module constants' DriveInertia, which the Tuner generates as a placeholder
      */
-    public ModuleFactory(
-            String canBus,
-            PID driveGains,
-            PID steerGains,
-            Current simSteerCurrentLimit,
-            MomentOfInertia simDriveInertia) {
+    public ModuleFactory(String canBus, PID driveGains, PID steerGains, MomentOfInertia simDriveInertia) {
         this.canBus = canBus;
         this.steerGains = steerGains;
-        this.simSteerCurrentLimit = simSteerCurrentLimit;
         this.simDriveInertia = simDriveInertia;
         this.drivePid = new SharedTunablePid("Drive/PID/Drive", driveGains);
         this.steerPid = new SharedTunablePid("Drive/PID/Steer", steerGains);
@@ -251,9 +241,7 @@ public final class ModuleFactory {
     private TalonFXConfiguration steerConfig(
             SwerveModuleConstants<TalonFXConfiguration, TalonFXConfiguration, CANcoderConfiguration> constants,
             boolean useCancoder) {
-        // Starts from an empty config, as the previous ModuleIOTalonFX did, so
-        // constants.SteerMotorInitialConfigs (and its stator limit) is still not applied.
-        var config = new TalonFXConfiguration();
+        var config = constants.SteerMotorInitialConfigs.clone();
         config.MotorOutput.NeutralMode = NeutralModeValue.Brake;
         config.Slot0 = constants.SteerMotorGains;
         if (useCancoder) {
@@ -270,8 +258,12 @@ public final class ModuleFactory {
             config.Slot0 = Slot0Configs.from(steerGains.toSlotConfigs());
             config.Feedback.RotorToSensorRatio = 1.0;
             config.Feedback.SensorToMechanismRatio = constants.SteerMotorGearRatio;
-            config.TorqueCurrent.PeakForwardTorqueCurrent = simSteerCurrentLimit.in(Amps);
-            config.TorqueCurrent.PeakReverseTorqueCurrent = -config.TorqueCurrent.PeakForwardTorqueCurrent;
+        }
+        // The steer runs torque-current FOC, so bound its torque current by the generated stator
+        // limit, on the robot and in sim alike.
+        if (config.CurrentLimits.StatorCurrentLimitEnable) {
+            config.TorqueCurrent.PeakForwardTorqueCurrent = config.CurrentLimits.StatorCurrentLimit;
+            config.TorqueCurrent.PeakReverseTorqueCurrent = -config.CurrentLimits.StatorCurrentLimit;
         }
         config.ClosedLoopGeneral.ContinuousWrap = true;
         config.MotorOutput.Inverted = constants.SteerMotorInverted
