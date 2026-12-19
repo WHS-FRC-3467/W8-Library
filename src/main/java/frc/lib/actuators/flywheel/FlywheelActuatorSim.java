@@ -42,6 +42,8 @@ import org.wpilib.util.Color;
  */
 public class FlywheelActuatorSim extends FlywheelActuator<MotorIOSim> {
     private final FlywheelSim sim;
+    // Coulomb friction as a motor voltage
+    private final double frictionVolts;
     private final FlywheelActuatorVisualizer visualizer;
     private final AngularVelocity tolerance;
     private final double rotorToMechanismRatio;
@@ -80,6 +82,40 @@ public class FlywheelActuatorSim extends FlywheelActuator<MotorIOSim> {
             int numMotors,
             MomentOfInertia momentOfInertia,
             AngularVelocity tolerance) {
+        this(name, io, motor, rotorToMechanismRatio, numMotors, momentOfInertia, tolerance, 0.0);
+    }
+
+    /**
+     * Constructs a simulated flywheel mechanism with friction.
+     *
+     * @param name Name of the flywheel mechanism
+     * @param io MotorIOSim implementation (e.g. TalonFX) for the flywheel
+     * @param motor The bare (unreduced) DCMotor model representing the entire motor group,
+     *     including the leaders + all followers. For example, DCMotor.getKrakenX60Foc(numMotors)
+     *     for numMotors -- this is the same numMotors provided as a separate parameter in this
+     *     call. Gear reduction is applied separately, internal to this simulation, using the
+     *     provided ratio.
+     * @param rotorToMechanismRatio The ratio of the rotor to mechanism movement. This value should
+     *     match what is provided in MotorIO implementation's config file. An error will be thrown
+     *     if the MotorIO implementation reports a different ratio than what is provided here.
+     * @param numMotors The number of motors (leader + all followers) utilized in this mechanism.
+     *     This is the same value provided separately to the motor parameter. Additionally, this
+     *     parameter should match what is provided in MotorIO implementation's config file. An error
+     *     will be thrown if the MotorIO implementation reports a different number than what is
+     *     provided here.
+     * @param momentOfInertia The moment of inertia of the flywheel in kg*m^2
+     * @param tolerance The acceptable angular velocity error tolerance for the flywheel in rad/s
+     * @param frictionVolts Coulomb friction in the mechanism, as a motor voltage
+     */
+    public FlywheelActuatorSim(
+            String name,
+            MotorIOSim io,
+            DCMotor motor,
+            double rotorToMechanismRatio,
+            int numMotors,
+            MomentOfInertia momentOfInertia,
+            AngularVelocity tolerance,
+            double frictionVolts) {
         super(name, io);
 
         if (!Double.isFinite(rotorToMechanismRatio) || rotorToMechanismRatio <= 0.0) {
@@ -97,6 +133,7 @@ public class FlywheelActuatorSim extends FlywheelActuator<MotorIOSim> {
         this.rotorToMechanismRatio = rotorToMechanismRatio;
         this.numMotors = numMotors;
         this.tolerance = tolerance;
+        this.frictionVolts = MotorSimCalcs.requireValidFrictionVolts(frictionVolts);
 
         /*
          * Both the sim API and plant require an unreduced DCMotor object with the proper number of motors to properly
@@ -115,8 +152,14 @@ public class FlywheelActuatorSim extends FlywheelActuator<MotorIOSim> {
         Time currentTime = RobotController.getMeasureTime();
         double deltaTime = currentTime.minus(lastTime).in(Seconds);
 
-        sim.setInputVoltage(inputs.appliedVoltage.in(Volts));
+        double batteryVolts = RobotController.getBatteryVoltage();
+        double appliedVolts = Math.clamp(inputs.appliedVoltage.in(Volts), -batteryVolts, batteryVolts);
+        double velocityBefore = sim.getAngularVelocity();
+        sim.setInput(MotorSimCalcs.frictionInputVolts(appliedVolts, 0.0, velocityBefore, frictionVolts));
         sim.update(deltaTime);
+        if (MotorSimCalcs.frictionStops(velocityBefore, sim.getAngularVelocity(), appliedVolts, 0.0, frictionVolts)) {
+            sim.setAngularVelocity(0.0);
+        }
         /*
          * Calculate the motor group's supply current for BatteryModel loading.
          * PowerProfiler independently reports CTRE's simulated supply current,

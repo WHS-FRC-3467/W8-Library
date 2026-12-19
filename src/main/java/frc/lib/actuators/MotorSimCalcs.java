@@ -117,6 +117,64 @@ public final class MotorSimCalcs {
     }
 
     /**
+     * The input voltage to give a mechanism sim for one step, with Coulomb friction applied. A
+     * stopped mechanism stays stopped while the applied voltage and its load together are within
+     * the friction voltage; the returned voltage then cancels the load the sim applies itself
+     * (e.g. gravity). Otherwise friction opposes the motion, or the net drive when starting.
+     *
+     * <p>Call {@link #frictionStops} after the sim's update to stop the mechanism if friction
+     * reversed it.
+     *
+     * @param appliedVolts motor voltage applied to the mechanism
+     * @param loadVolts the mechanism's external load (e.g. gravity) as an equivalent motor voltage
+     * @param velocity mechanism velocity before the step
+     * @param frictionVolts Coulomb friction as a motor voltage, non-negative
+     * @return the voltage to set as the sim's input for this step
+     */
+    public static double frictionInputVolts(
+            double appliedVolts, double loadVolts, double velocity, double frictionVolts) {
+        double netVolts = appliedVolts + loadVolts;
+        if (velocity == 0.0 && Math.abs(netVolts) <= frictionVolts) {
+            return -loadVolts;
+        }
+        double direction = velocity != 0.0 ? Math.signum(velocity) : Math.signum(netVolts);
+        return appliedVolts - direction * frictionVolts;
+    }
+
+    /**
+     * Whether a mechanism sim should be stopped after a step: friction, not the drive, reversed it.
+     * Friction held over a whole step overshoots zero velocity; a real mechanism stops there and
+     * stays stopped unless the drive and load exceed the friction.
+     *
+     * @param velocityBefore mechanism velocity before the step
+     * @param velocityAfter mechanism velocity after the step
+     * @param appliedVolts motor voltage applied to the mechanism
+     * @param loadVolts the mechanism's external load as an equivalent motor voltage
+     * @param frictionVolts Coulomb friction as a motor voltage, non-negative
+     * @return true if the caller should set the mechanism's velocity to zero
+     */
+    public static boolean frictionStops(
+            double velocityBefore, double velocityAfter, double appliedVolts, double loadVolts, double frictionVolts) {
+        return velocityBefore != 0.0
+                && Math.signum(velocityAfter) != Math.signum(velocityBefore)
+                && Math.abs(appliedVolts + loadVolts) <= frictionVolts;
+    }
+
+    /**
+     * Checks a Coulomb friction voltage.
+     *
+     * @param frictionVolts the friction voltage
+     * @return frictionVolts
+     * @throws IllegalArgumentException if it is negative or not finite
+     */
+    public static double requireValidFrictionVolts(double frictionVolts) {
+        if (!Double.isFinite(frictionVolts) || frictionVolts < 0.0) {
+            throw new IllegalArgumentException("Friction voltage must be finite and non-negative.");
+        }
+        return frictionVolts;
+    }
+
+    /**
      * Return the DCMotorSim's current torque current in Amps.
      *
      * @param sim DCMotor sim representing the gearbox producing the torque current
