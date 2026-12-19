@@ -83,11 +83,7 @@ public final class ModuleFactory {
      *
      * @param canBus name of the CAN bus the modules' devices are on
      * @param driveGains the default drive velocity gains, shared by all modules
-     * @param steerGains the default steer position gains, shared by all modules. In the sim these
-     *     are also written to the steer motor's configuration. They should be softer than the
-     *     real gains: the real ones are sized for a motor controller closing the loop at 1 kHz,
-     *     while the sim steps the mechanism once per robot loop, and a swerve steer's tiny inertia
-     *     makes stiff gains chatter.
+     * @param steerGains the default steer position gains, shared by all modules.
      * @param simSteerCurrentLimit the simulated steer motors' torque-current limit
      * @param simDriveInertia the inertia the simulated drive motors see at the wheel shaft. Used in
      *     place of the module constants' DriveInertia, which the Tuner generates as a placeholder,
