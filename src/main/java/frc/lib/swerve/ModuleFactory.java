@@ -32,6 +32,7 @@ import com.ctre.phoenix6.sim.TalonFXSimState.MotorType;
 import com.ctre.phoenix6.swerve.SwerveModuleConstants;
 import com.ctre.phoenix6.swerve.SwerveModuleConstants.ClosedLoopOutputType;
 import frc.lib.actuators.Actuator.SharedTunablePid;
+import frc.lib.actuators.SimFriction;
 import frc.lib.actuators.flywheel.FlywheelActuator;
 import frc.lib.actuators.flywheel.FlywheelActuatorReal;
 import frc.lib.actuators.flywheel.FlywheelActuatorSim;
@@ -72,6 +73,8 @@ public final class ModuleFactory {
     private final PID steerGains;
     private final Current simSteerCurrentLimit;
     private final MomentOfInertia simDriveInertia;
+    private final SimFriction simDriveFriction;
+    private final SimFriction simSteerFriction;
     private final SharedTunablePid drivePid;
     private final SharedTunablePid steerPid;
 
@@ -87,18 +90,25 @@ public final class ModuleFactory {
      *     makes stiff gains chatter.
      * @param simSteerCurrentLimit the simulated steer motors' torque-current limit
      * @param simDriveInertia the inertia the simulated drive motors see at the wheel shaft. Used in
-     *     place of the module constants' DriveInertia, which the Tuner generates as a placeholder
+     *     place of the module constants' DriveInertia, which the Tuner generates as a placeholder,
+     * @param simDriveFriction the simulated friction of the wheel on the drive motor
+     * @param simSteerFriction the simulated friction of the wheel on the steer motor
      */
     public ModuleFactory(
             String canBus,
             PID driveGains,
             PID steerGains,
             Current simSteerCurrentLimit,
-            MomentOfInertia simDriveInertia) {
+            MomentOfInertia simDriveInertia,
+            SimFriction simDriveFriction,
+            SimFriction simSteerFriction) {
         this.canBus = canBus;
         this.steerGains = steerGains;
         this.simSteerCurrentLimit = simSteerCurrentLimit;
         this.simDriveInertia = simDriveInertia;
+        this.simDriveFriction = simDriveFriction;
+        this.simSteerFriction = simSteerFriction;
+
         this.drivePid = new SharedTunablePid("Drive/PID/Drive", driveGains);
         this.steerPid = new SharedTunablePid("Drive/PID/Steer", steerGains);
     }
@@ -177,7 +187,8 @@ public final class ModuleFactory {
                 constants.DriveMotorGearRatio,
                 1,
                 simDriveInertia,
-                RotationsPerSecond.of(1.0));
+                RotationsPerSecond.of(1.0),
+                simDriveFriction);
         RotaryActuator<?, ?> steer = new RotaryActuatorSim(
                 steerName,
                 steerIO,
@@ -188,7 +199,8 @@ public final class ModuleFactory {
                 false,
                 Optional.empty(),
                 Optional.empty(),
-                "");
+                "",
+                simSteerFriction);
 
         return build(name, constants, drive, steer, new ModuleOdometryIOSim(drive::getPosition, steer::getPosition));
     }
