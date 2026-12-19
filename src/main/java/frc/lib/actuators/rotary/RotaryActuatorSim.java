@@ -32,9 +32,6 @@ import org.wpilib.units.measure.Time;
  * simulate the behavior of a rotary mechanism.
  */
 public class RotaryActuatorSim extends RotaryActuator<MotorIOSim, AbsoluteEncoderIOSim> {
-    // Matches the gravitational acceleration SingleJointedArmSim uses
-    private static final double GRAVITY_METERS_PER_SECOND_SQUARED = 9.8;
-
     private final SingleJointedArmSim sim;
     // Coulomb friction as a motor voltage
     private final double frictionVolts;
@@ -167,8 +164,9 @@ public class RotaryActuatorSim extends RotaryActuator<MotorIOSim, AbsoluteEncode
                 rotorToMechanismRatio * motorGroup.Kt / (motorGroup.R * momentOfInertia.in(KilogramSquareMeters));
         gravityAccelerationAtHorizontal = characteristics
                 .filter(c -> useGravity)
-                .map(c ->
-                        -1.5 * GRAVITY_METERS_PER_SECOND_SQUARED / c.armLength().in(Meters))
+                .map(c -> -1.5
+                        * MotorSimCalcs.GRAVITY_METERS_PER_SECOND_SQUARED
+                        / c.armLength().in(Meters))
                 .orElse(0.0);
 
         /*

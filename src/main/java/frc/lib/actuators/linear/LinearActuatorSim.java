@@ -41,9 +41,6 @@ import org.wpilib.units.measure.Time;
  * rotation) determines the angle from horizontal, affecting gravity simulation.
  */
 public class LinearActuatorSim extends LinearActuator<MotorIOSim> {
-    // Matches the gravitational acceleration ElevatorSim uses
-    private static final double GRAVITY_METERS_PER_SECOND_SQUARED = 9.8;
-
     private final ElevatorSim sim;
     // Coulomb friction as a motor voltage
     private final double frictionVolts;
@@ -144,7 +141,7 @@ public class LinearActuatorSim extends LinearActuator<MotorIOSim> {
         double accelerationPerVolt = rotorToMechanismRatio
                 * motorGroup.Kt
                 / (motorGroup.R * characteristics.drumRadius().in(Meters) * mass.in(Kilograms));
-        gravityVolts = useGravity ? -GRAVITY_METERS_PER_SECOND_SQUARED / accelerationPerVolt : 0.0;
+        gravityVolts = useGravity ? -MotorSimCalcs.GRAVITY_METERS_PER_SECOND_SQUARED / accelerationPerVolt : 0.0;
 
         /*
          * Both the underlying plant and sim API require an unreduced DCMotor object with the proper number of

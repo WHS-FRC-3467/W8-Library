@@ -23,6 +23,8 @@ import org.wpilib.simulation.DCMotorSim;
 /** A utility class providing calculation support for motor sims. */
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class MotorSimCalcs {
+    // Matches the gravitational acceleration value used by WPILib physics simulation
+    public static final double GRAVITY_METERS_PER_SECOND_SQUARED = 9.8;
 
     /**
      * Calculates the supply current draw from the battery based on the applied voltage, bus
