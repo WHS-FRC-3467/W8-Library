@@ -60,9 +60,6 @@ import org.wpilib.units.measure.MomentOfInertia;
  * subsystems' constants classes do.
  */
 public final class ModuleFactory {
-    // Monitoring only: the steer motor reads the CANcoder itself, so this needn't be fast.
-    private static final double STEER_ENCODER_MONITOR_HZ = 10.0;
-
     private static final DCMotor DRIVE_MOTOR = DCMotor.getKrakenX60Foc(1);
     private static final DCMotor STEER_MOTOR = DCMotor.getKrakenX44Foc(1);
 
@@ -122,7 +119,7 @@ public final class ModuleFactory {
                         new Device.CAN(constants.EncoderId, canBus),
                         encoderConfig(constants),
                         1.0,
-                        STEER_ENCODER_MONITOR_HZ)),
+                        odometryThread.getFrequencyHz())),
                 steerName + "/Encoder");
 
         return build(name, constants, drive, steer, new ModuleOdometryIOTalonFX(odometryThread, driveIO, steerIO));
