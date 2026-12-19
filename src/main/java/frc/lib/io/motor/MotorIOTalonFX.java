@@ -219,16 +219,16 @@ public class MotorIOTalonFX implements MotorIO {
                 config.Feedback.SensorToMechanismRatio,
                 motorModel.isPresent() ? OptionalDouble.of(motorModel.get().Kt) : OptionalDouble.empty());
 
-        position = motor.getPosition();
-        velocity = motor.getVelocity();
-        supplyVoltage = motor.getSupplyVoltage();
-        appliedVoltage = motor.getMotorVoltage();
-        supplyCurrent = motor.getSupplyCurrent();
-        torqueCurrent = motor.getTorqueCurrent();
-        temperature = motor.getDeviceTemp();
-        closedLoopError = motor.getClosedLoopError();
-        closedLoopReference = motor.getClosedLoopReference();
-        closedLoopReferenceSlope = motor.getClosedLoopReferenceSlope();
+        position = motor.getPosition(false);
+        velocity = motor.getVelocity(false);
+        supplyVoltage = motor.getSupplyVoltage(false);
+        appliedVoltage = motor.getMotorVoltage(false);
+        supplyCurrent = motor.getSupplyCurrent(false);
+        torqueCurrent = motor.getTorqueCurrent(false);
+        temperature = motor.getDeviceTemp(false);
+        closedLoopError = motor.getClosedLoopError(false);
+        closedLoopReference = motor.getClosedLoopReference(false);
+        closedLoopReferenceSlope = motor.getClosedLoopReferenceSlope(false);
 
         updateThread
                 .ctreCheckErrorAndRetry(() -> BaseStatusSignal.setUpdateFrequencyForAll(
