@@ -15,7 +15,6 @@
 
 package frc.robot.subsystems.drive;
 
-import static org.wpilib.units.Units.Amps;
 import static org.wpilib.units.Units.Degrees;
 import static org.wpilib.units.Units.Inches;
 import static org.wpilib.units.Units.KilogramSquareMeters;
@@ -81,16 +80,10 @@ public class DriveConstants {
      * @return Drive subsystem instance with appropriate IO implementations
      */
     public static Drive get() {
-        // The generated steer config limits the stator current; the sim applies the same limit
-        // to the steer motors' torque current.
-        var steerCurrentLimit =
-                Amps.of(TunerConstants.FrontLeft.SteerMotorInitialConfigs.CurrentLimits.StatorCurrentLimit);
-
         ModuleFactory modules = new ModuleFactory(
                 TunerConstants.kCANBus.getName(),
                 new PID(SlotConfigs.from(TunerConstants.FrontLeft.DriveMotorGains)),
                 new PID(SlotConfigs.from(TunerConstants.FrontLeft.SteerMotorGains)),
-                steerCurrentLimit,
                 calculateDriveOutputInertia(),
                 SimFriction.coulomb(calculateDriveStaticFrictionVoltage()),
                 SimFriction.coulomb(calculateSteerStaticFrictionVoltage()));
