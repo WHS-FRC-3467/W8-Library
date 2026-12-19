@@ -44,19 +44,19 @@ public class RotaryActuatorSim extends RotaryActuator<MotorIOSim, AbsoluteEncode
      *
      * @param name Name of the rotary mechanism
      * @param io MotorIOSim implementation (e.g. TalonFX) for the rotor
-     * @param motor The bare (unreduced) DCMotor model representing the entire motor group,
+     * @param motorGroup The bare (unreduced) DCMotor model representing the entire motor group,
      *     including the leaders + all followers. For example, DCMotor.getKrakenX60Foc(numMotors)
      *     for numMotors -- this is the same numMotors provided as a separate parameter in this
-     *     call. Gear reduction is applied separately, internal to this simulation, using the
+     *     call. Gear reduction is applied separately, internal to this object, using the
      *     provided ratio.
      * @param rotorToMechanismRatio The ratio of the rotor to mechanism movement. This value should
-     *     match what is provided in MotorIO implementation's config file. An error will be thrown
+     *     match what is provided in MotorIO implementation's config object. An error will be thrown
      *     if the MotorIO implementation reports a different ratio than what is provided here.
      * @param numMotors The number of motors (leader + all followers) utilized in this mechanism.
      *     This is the same value provided separately to the motor parameter. Additionally, this
-     *     parameter should match what is provided in MotorIO implementation's config file. An error
-     *     will be thrown if the MotorIO implementation reports a different number than what is
-     *     provided here.
+     *     parameter should match what is provided in the MotorIO implementation's config object.
+     *     An error will be thrown if the MotorIO implementation reports a different number than what
+     *     is provided here.
      * @param momentOfInertia The moment of inertia of the rotor in kg*m^2
      * @param useGravity Whether to simulate gravity effects (applies when orientation is vertical)
      * @param characteristics RotaryMechCharacteristics object containing arm length, min/max
@@ -68,7 +68,7 @@ public class RotaryActuatorSim extends RotaryActuator<MotorIOSim, AbsoluteEncode
     public RotaryActuatorSim(
             String name,
             MotorIOSim io,
-            DCMotor motor,
+            DCMotor motorGroup,
             double rotorToMechanismRatio,
             int numMotors,
             MomentOfInertia momentOfInertia,
@@ -98,7 +98,7 @@ public class RotaryActuatorSim extends RotaryActuator<MotorIOSim, AbsoluteEncode
          * model the gearbox; gearing is manually applied.
          */
         sim = new SingleJointedArmSim(
-                motor,
+                motorGroup,
                 rotorToMechanismRatio,
                 momentOfInertia.in(KilogramSquareMeters),
                 characteristics.armLength().in(Meters),
@@ -152,8 +152,8 @@ public class RotaryActuatorSim extends RotaryActuator<MotorIOSim, AbsoluteEncode
          * Enforce consistency between the gear ratio and number of motors used to construct this mechanism's state-space model and that
          * reported by its corresponding MotorIO implementation; after the first mechanism.periodic() call below, the corresponding MotorIO
          * implementation's updateInputs() method will also be called, thereby correctly setting the motor parameters (e.g. rotorToMechanismRatio)
-         * in the MotorIO.MotorIOInputs structure. Before then, these parameters will have their default values from the MotorIO interface (e.g.
-         * rotorToMechanismRatio = 1.0, numMotors = 1).
+         * in the MotorIO.MotorIOInputs structure. Before then, these MotorInputs parameters will have their default values from the MotorIO interface
+         * (e.g. rotorToMechanismRatio = 1.0, numMotors = 1).
          *
          * Note that including the motor parameters as inputs rather than IO getters is for consistency with replay.
          */
