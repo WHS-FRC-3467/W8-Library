@@ -155,11 +155,15 @@ public class FlywheelActuatorSim extends FlywheelActuator<MotorIOSim> {
         double batteryVolts = RobotController.getBatteryVoltage();
         double appliedVolts = Math.clamp(inputs.appliedVoltage.in(Volts), -batteryVolts, batteryVolts);
         double velocityBefore = sim.getAngularVelocity();
+
+        // Uses FlywheelSim#setInput rather than FlywheelSim#setInputVoltage as setInputVoltage clamps to the current
+        // battery voltage, which friction may overpower as it is an external force.
         sim.setInput(MotorSimCalcs.frictionInputVolts(appliedVolts, 0.0, velocityBefore, frictionVolts));
         sim.update(deltaTime);
         if (MotorSimCalcs.frictionStops(velocityBefore, sim.getAngularVelocity(), appliedVolts, 0.0, frictionVolts)) {
             sim.setAngularVelocity(0.0);
         }
+
         /*
          * Calculate the motor group's supply current for BatteryModel loading.
          * PowerProfiler independently reports CTRE's simulated supply current,

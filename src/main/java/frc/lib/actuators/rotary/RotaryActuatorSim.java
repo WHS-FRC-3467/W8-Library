@@ -206,11 +206,15 @@ public class RotaryActuatorSim extends RotaryActuator<MotorIOSim, AbsoluteEncode
         double appliedVolts = Math.clamp(inputs.appliedVoltage.in(Volts), -batteryVolts, batteryVolts);
         double loadVolts = gravityAccelerationAtHorizontal * Math.cos(sim.getAngle()) / accelerationPerVolt;
         double velocityBefore = sim.getVelocity();
+
+        // Uses SingleJointedArmSim#setInput rather than SingleJointedArmSim#setInputVoltage as setInputVoltage clamps
+        // to the current battery voltage, which friction may overpower as it is an external force.
         sim.setInput(MotorSimCalcs.frictionInputVolts(appliedVolts, loadVolts, velocityBefore, frictionVolts));
         sim.update(deltaTime);
         if (MotorSimCalcs.frictionStops(velocityBefore, sim.getVelocity(), appliedVolts, loadVolts, frictionVolts)) {
             sim.setState(sim.getAngle(), 0.0);
         }
+
         /*
          * Calculate the motor group's supply current for BatteryModel loading.
          * PowerProfiler independently reports CTRE's simulated supply current,

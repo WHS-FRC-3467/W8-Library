@@ -182,11 +182,15 @@ public class LinearActuatorSim extends LinearActuator<MotorIOSim> {
         double batteryVolts = RobotController.getBatteryVoltage();
         double appliedVolts = Math.clamp(inputs.appliedVoltage.in(Volts), -batteryVolts, batteryVolts);
         double velocityBefore = sim.getVelocity();
+
+        // Uses ElevatorSim#setInput rather than ElevatorSim#setInputVoltage as setInputVoltage clamps to the current
+        // battery voltage, which friction may overpower as it is an external force.
         sim.setInput(MotorSimCalcs.frictionInputVolts(appliedVolts, gravityVolts, velocityBefore, frictionVolts));
         sim.update(deltaTime);
         if (MotorSimCalcs.frictionStops(velocityBefore, sim.getVelocity(), appliedVolts, gravityVolts, frictionVolts)) {
             sim.setState(sim.getPosition(), 0.0);
         }
+
         /*
          * Calculate the motor group's supply current for BatteryModel loading.
          * PowerProfiler independently reports CTRE's simulated supply current,
