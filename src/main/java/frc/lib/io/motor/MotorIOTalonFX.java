@@ -31,6 +31,7 @@ import com.ctre.phoenix6.hardware.TalonFX;
 import com.ctre.phoenix6.signals.MotorAlignmentValue;
 import frc.lib.util.CANUpdateThread;
 import frc.lib.util.Device;
+import frc.lib.util.PID;
 import java.util.Optional;
 import java.util.OptionalDouble;
 import java.util.function.Consumer;
@@ -572,6 +573,45 @@ public class MotorIOTalonFX implements MotorIO<TalonFXConfiguration> {
                             java.util.logging.Level.WARNING, "Failed to apply MotionMagic config asynchronously", ex);
                     return null;
                 });
+    }
+
+    private void setPIDSlot0(PID pid) {
+        reconfigure(c -> c.Slot0.withKP(pid.P())
+                .withKI(pid.I())
+                .withKD(pid.D())
+                .withKA(pid.A())
+                .withKV(pid.V())
+                .withKG(pid.G())
+                .withKS(pid.S()));
+    }
+
+    private void setPIDSlot1(PID pid) {
+        reconfigure(c -> c.Slot1.withKP(pid.P())
+                .withKI(pid.I())
+                .withKD(pid.D())
+                .withKA(pid.A())
+                .withKV(pid.V())
+                .withKG(pid.G())
+                .withKS(pid.S()));
+    }
+
+    private void setPIDSlot2(PID pid) {
+        reconfigure(c -> c.Slot2.withKP(pid.P())
+                .withKI(pid.I())
+                .withKD(pid.D())
+                .withKA(pid.A())
+                .withKV(pid.V())
+                .withKG(pid.G())
+                .withKS(pid.S()));
+    }
+
+    @Override
+    public void setPID(PIDSlot slot, PID pid) {
+        switch (slot) {
+            case SLOT_0 -> setPIDSlot0(pid);
+            case SLOT_1 -> setPIDSlot1(pid);
+            case SLOT_2 -> setPIDSlot2(pid);
+        }
     }
 
     @Override
