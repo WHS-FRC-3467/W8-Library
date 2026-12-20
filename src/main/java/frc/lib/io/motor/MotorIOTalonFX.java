@@ -588,6 +588,12 @@ public class MotorIOTalonFX implements MotorIO<TalonFXConfiguration> {
     @Override
     public void reconfigure(Consumer<TalonFXConfiguration> modifier) {
         modifier.accept(currentConfig);
+
+        lastAppliedMmCruiseVelocity = currentConfig.MotionMagic.MotionMagicCruiseVelocity;
+        lastAppliedMmAcceleration = currentConfig.MotionMagic.MotionMagicAcceleration;
+        lastRequestedMmCruiseVelocity = lastAppliedMmCruiseVelocity;
+        lastRequestedMmAcceleration = lastAppliedMmAcceleration;
+
         updateThread
                 .ctreCheckErrorAndRetry(() -> motor.getConfigurator().apply(currentConfig))
                 .exceptionally(ex -> {
