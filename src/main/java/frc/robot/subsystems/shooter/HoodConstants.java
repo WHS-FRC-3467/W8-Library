@@ -135,8 +135,8 @@ public class HoodConstants {
      *
      * @return configured hood mechanism
      */
-    public static RotaryActuator<?> get() {
-        RotaryActuator<?> mechanism;
+    public static RotaryActuator<TalonFXConfiguration> get() {
+        RotaryActuator<TalonFXConfiguration> mechanism;
         switch (Constants.CURRENT_MODE) {
             case REAL ->
                 mechanism = new RotaryActuatorReal<>(

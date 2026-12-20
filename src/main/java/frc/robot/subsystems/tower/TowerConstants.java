@@ -120,7 +120,7 @@ public class TowerConstants {
      * @return configured Tower instance
      */
     public static Tower get() {
-        FlywheelActuator<?> mechanism;
+        FlywheelActuator<TalonFXConfiguration> mechanism;
         switch (Constants.CURRENT_MODE) {
             case REAL ->
                 mechanism = new FlywheelActuatorReal<>(

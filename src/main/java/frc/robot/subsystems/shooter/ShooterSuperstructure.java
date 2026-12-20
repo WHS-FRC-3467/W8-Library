@@ -29,10 +29,12 @@ import org.wpilib.units.measure.AngularVelocity;
 import org.wpilib.units.measure.LinearVelocity;
 import org.wpilib.units.measure.Power;
 
+import com.ctre.phoenix6.configs.TalonFXConfiguration;
+
 public class ShooterSuperstructure implements Mechanism, AutoCloseable {
 
-    private final RotaryActuator<?> hoodIO;
-    private final FlywheelActuator<?> flywheelIO;
+    private final RotaryActuator<TalonFXConfiguration> hoodIO;
+    private final FlywheelActuator<TalonFXConfiguration> flywheelIO;
 
     /**
      * Constructs a new ShooterSuperstructure subsystem with the specified hood and flywheel
@@ -41,7 +43,7 @@ public class ShooterSuperstructure implements Mechanism, AutoCloseable {
      * @param hoodIO the hood actuator for adjusting shot angle
      * @param flywheelIO the flywheel actuator for spinning up shots
      */
-    public ShooterSuperstructure(RotaryActuator<?> hoodIO, FlywheelActuator<?> flywheelIO) {
+    public ShooterSuperstructure(RotaryActuator<TalonFXConfiguration> hoodIO, FlywheelActuator<TalonFXConfiguration> flywheelIO) {
         this.hoodIO = hoodIO;
         this.flywheelIO = flywheelIO;
 

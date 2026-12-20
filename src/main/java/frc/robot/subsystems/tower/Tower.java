@@ -25,6 +25,8 @@ import org.wpilib.command3.Command;
 import org.wpilib.command3.Mechanism;
 import org.wpilib.command3.Scheduler;
 
+import com.ctre.phoenix6.configs.TalonFXConfiguration;
+
 /**
  * Subsystem that controls the tower mechanism that transfers game pieces from the indexer to the
  * shooter. The tower can stop (brake), shoot to feed game pieces to the shooter, or run in reverse
@@ -38,14 +40,14 @@ public class Tower implements Mechanism {
     private static final LoggedTunableNumber EJECT_TORQUE_CURRENT =
             new LoggedTunableNumber(TowerConstants.NAME + "/EjectTorqueCurrent", -40.0);
 
-    private final FlywheelActuator<?> io;
+    private final FlywheelActuator<TalonFXConfiguration> io;
 
     /**
      * Constructs a new Tower subsystem with the specified flywheel actuator.
      *
      * @param io the flywheel actuator for the tower
      */
-    public Tower(FlywheelActuator<?> io) {
+    public Tower(FlywheelActuator<TalonFXConfiguration> io) {
         this.io = io;
 
         Scheduler.getDefault().addPeriodic(this::periodic);

@@ -146,8 +146,8 @@ public class IntakeLinearConstants {
      *
      * @return A configured LinearActuator instance
      */
-    public static LinearActuator<?> getMechanism() {
-        LinearActuator<?> mechanism;
+    public static LinearActuator<TalonFXConfiguration> getMechanism() {
+        LinearActuator<TalonFXConfiguration> mechanism;
         switch (Constants.CURRENT_MODE) {
             case REAL ->
                 mechanism = new LinearActuatorReal<>(

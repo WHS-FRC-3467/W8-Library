@@ -117,8 +117,8 @@ public class IndexerConstants {
      *
      * @return A fully configured indexer flywheel actuator
      */
-    private static FlywheelActuator<?> getMechanism() {
-        FlywheelActuator<?> mechanism;
+    private static FlywheelActuator<TalonFXConfiguration> getMechanism() {
+        FlywheelActuator<TalonFXConfiguration> mechanism;
         switch (Constants.CURRENT_MODE) {
             case REAL ->
                 mechanism = new FlywheelActuatorReal<>(

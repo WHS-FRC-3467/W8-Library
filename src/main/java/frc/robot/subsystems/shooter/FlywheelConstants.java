@@ -129,8 +129,8 @@ public class FlywheelConstants {
      *
      * @return configured flywheel mechanism
      */
-    public static FlywheelActuator<?> get() {
-        FlywheelActuator<?> mechanism;
+    public static FlywheelActuator<TalonFXConfiguration> get() {
+        FlywheelActuator<TalonFXConfiguration> mechanism;
         switch (Constants.CURRENT_MODE) {
             case REAL ->
                 mechanism = new FlywheelActuatorReal<>(

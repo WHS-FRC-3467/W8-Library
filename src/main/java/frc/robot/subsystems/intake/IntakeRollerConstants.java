@@ -119,8 +119,8 @@ public class IntakeRollerConstants {
      *
      * @return A configured FlywheelActuator instance
      */
-    public static FlywheelActuator<?> getMechanism() {
-        FlywheelActuator<?> mechanism;
+    public static FlywheelActuator<TalonFXConfiguration> getMechanism() {
+        FlywheelActuator<TalonFXConfiguration> mechanism;
         switch (Constants.CURRENT_MODE) {
             case REAL ->
                 mechanism = new FlywheelActuatorReal<>(

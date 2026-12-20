@@ -24,13 +24,15 @@ import org.wpilib.command3.Mechanism;
 import org.wpilib.command3.Scheduler;
 import org.wpilib.units.measure.AngularVelocity;
 
+import com.ctre.phoenix6.configs.TalonFXConfiguration;
+
 /**
  * Subsystem that controls the indexer for moving game pieces within the robot. The indexer can run
  * forward to feed game pieces toward the shooter, run in reverse to eject them, or stop. Uses a
  * flywheel actuator and runs forward and reverse with torque-current control.
  */
 public class Indexer implements Mechanism {
-    private final FlywheelActuator<?> io;
+    private final FlywheelActuator<TalonFXConfiguration> io;
     private boolean brownedOut = false;
 
     private static final LoggedTunableNumber SHOOT_TORQUE_CURRENT =
@@ -44,7 +46,7 @@ public class Indexer implements Mechanism {
      *
      * @param io The flywheel actuator for controlling the indexer motors
      */
-    public Indexer(FlywheelActuator<?> io) {
+    public Indexer(FlywheelActuator<TalonFXConfiguration> io) {
         this.io = io;
 
         Scheduler.getDefault().addPeriodic(this::periodic);

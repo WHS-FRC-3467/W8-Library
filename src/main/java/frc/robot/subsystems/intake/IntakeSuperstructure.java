@@ -29,10 +29,12 @@ import org.wpilib.command3.Trigger;
 import org.wpilib.math.filter.Debouncer;
 import org.wpilib.units.measure.*;
 
+import com.ctre.phoenix6.configs.TalonFXConfiguration;
+
 public class IntakeSuperstructure implements Mechanism, AutoCloseable {
 
-    private final LinearActuator<?> intakeLinearIO;
-    private final FlywheelActuator<?> intakeRollerIO;
+    private final LinearActuator<TalonFXConfiguration> intakeLinearIO;
+    private final FlywheelActuator<TalonFXConfiguration> intakeRollerIO;
 
     private final Trigger isExtended;
     private final Trigger isRetracted;
@@ -43,7 +45,7 @@ public class IntakeSuperstructure implements Mechanism, AutoCloseable {
     private static final LoggedTunableNumber MIN_SAFE_ROLLER_DISTANCE =
             new LoggedTunableNumber(IntakeLinearConstants.NAME + "/MinSafeRollerDistanceInches", 5.0);
 
-    public IntakeSuperstructure(LinearActuator<?> intakeLinearIO, FlywheelActuator<?> intakeRollerIO) {
+    public IntakeSuperstructure(LinearActuator<TalonFXConfiguration> intakeLinearIO, FlywheelActuator<TalonFXConfiguration> intakeRollerIO) {
 
         this.intakeLinearIO = intakeLinearIO;
         this.intakeRollerIO = intakeRollerIO;
