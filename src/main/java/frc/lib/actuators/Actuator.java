@@ -47,14 +47,14 @@ import org.wpilib.units.measure.Voltage;
  * motor control, PID tuning, logging, and visualization. Mechanisms include flywheels, linear
  * actuators, and rotary arms.
  *
- * @param <T> the type of MotorIO implementation used by this mechanism
+ * @param ConfigType the type which holds the MotorIO implementation's config
  */
-public abstract class Actuator<T extends MotorIO> {
+public abstract class Actuator<ConfigType> {
     @Getter
     protected final String name;
 
     protected final MotorIOInputsAutoLogged inputs = new MotorIOInputsAutoLogged();
-    protected final T io;
+    protected final MotorIO<ConfigType> io;
     private final List<TunablePidConfig> tunablePidConfigs = new ArrayList<>();
 
     /**
@@ -63,7 +63,7 @@ public abstract class Actuator<T extends MotorIO> {
      */
     private Double radiusMeters = null;
 
-    protected Actuator(String name, T io) {
+    protected Actuator(String name, MotorIO<ConfigType> io) {
         this.name = name;
         this.io = io;
     }
@@ -77,7 +77,7 @@ public abstract class Actuator<T extends MotorIO> {
      * @return This mechanism, for chaining
      * @throws IllegalArgumentException if radius is zero or negative
      */
-    public Actuator<T> withRadius(Distance radius) {
+    public Actuator<ConfigType> withRadius(Distance radius) {
         double r = radius.in(Meters);
         if (r <= 0.0) {
             throw new IllegalArgumentException("radius must be greater than 0 meters");

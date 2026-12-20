@@ -31,9 +31,9 @@ import com.ctre.phoenix6.hardware.TalonFX;
 import com.ctre.phoenix6.signals.MotorAlignmentValue;
 import frc.lib.util.CANUpdateThread;
 import frc.lib.util.Device;
-import frc.lib.util.PID;
 import java.util.Optional;
 import java.util.OptionalDouble;
+import java.util.function.Consumer;
 import lombok.AccessLevel;
 import lombok.Getter;
 import org.wpilib.math.filter.Debouncer;
@@ -51,7 +51,7 @@ import org.wpilib.util.Alert.Level;
  * Abstraction for a CTRE TalonFX motor implementing the {@link MotorIO} interface. Wraps motor
  * setup, control modes, telemetry polling, and error handling.
  */
-public class MotorIOTalonFX implements MotorIO {
+public class MotorIOTalonFX implements MotorIO<TalonFXConfiguration> {
     private static final java.util.logging.Logger LOGGER =
             java.util.logging.Logger.getLogger(MotorIOTalonFX.class.getName());
 
@@ -585,70 +585,15 @@ public class MotorIOTalonFX implements MotorIO {
                 });
     }
 
-    private void setPIDSlot0(PID pid) {
-        currentConfig
-                .Slot0
-                .withKP(pid.P())
-                .withKI(pid.I())
-                .withKD(pid.D())
-                .withKA(pid.A())
-                .withKV(pid.V())
-                .withKG(pid.G())
-                .withKS(pid.S());
-
-        updateThread
-                .ctreCheckErrorAndRetry(() -> motor.getConfigurator().apply(currentConfig))
-                .exceptionally(ex -> {
-                    LOGGER.log(java.util.logging.Level.SEVERE, ex.toString(), ex);
-                    return null;
-                });
-    }
-
-    private void setPIDSlot1(PID pid) {
-        currentConfig
-                .Slot1
-                .withKP(pid.P())
-                .withKI(pid.I())
-                .withKD(pid.D())
-                .withKA(pid.A())
-                .withKV(pid.V())
-                .withKG(pid.G())
-                .withKS(pid.S());
-
-        updateThread
-                .ctreCheckErrorAndRetry(() -> motor.getConfigurator().apply(currentConfig))
-                .exceptionally(ex -> {
-                    LOGGER.log(java.util.logging.Level.SEVERE, ex.toString(), ex);
-                    return null;
-                });
-    }
-
-    private void setPIDSlot2(PID pid) {
-        currentConfig
-                .Slot2
-                .withKP(pid.P())
-                .withKI(pid.I())
-                .withKD(pid.D())
-                .withKA(pid.A())
-                .withKV(pid.V())
-                .withKG(pid.G())
-                .withKS(pid.S());
-
-        updateThread
-                .ctreCheckErrorAndRetry(() -> motor.getConfigurator().apply(currentConfig))
-                .exceptionally(ex -> {
-                    LOGGER.log(java.util.logging.Level.SEVERE, ex.toString(), ex);
-                    return null;
-                });
-    }
-
     @Override
-    public void setPID(PIDSlot slot, PID pid) {
-        switch (slot) {
-            case SLOT_0 -> setPIDSlot0(pid);
-            case SLOT_1 -> setPIDSlot1(pid);
-            case SLOT_2 -> setPIDSlot2(pid);
-        }
+    public void reconfigure(Consumer<TalonFXConfiguration> config) {
+        config.accept(currentConfig);
+        updateThread
+                .ctreCheckErrorAndRetry(() -> motor.getConfigurator().apply(currentConfig))
+                .exceptionally(ex -> {
+                    LOGGER.log(java.util.logging.Level.SEVERE, ex.toString(), ex);
+                    return null;
+                });
     }
 
     /**

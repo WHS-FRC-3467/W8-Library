@@ -39,8 +39,13 @@ import org.wpilib.util.Color;
 /**
  * A simulated implementation of the FlywheelActuator abstract class that uses FlywheelSim to
  * simulate the behavior of a flywheel mechanism.
+ * 
+ * @param ConfigType the type which holds the MotorIO implementation's config
  */
-public class FlywheelActuatorSim extends FlywheelActuator<MotorIOSim> {
+public class FlywheelActuatorSim<ConfigType> extends FlywheelActuator<ConfigType> {
+    // Must be the same object as {@code super.io}
+    private final MotorIOSim<ConfigType> simIO;
+
     private final FlywheelSim sim;
     private final FlywheelActuatorVisualizer visualizer;
     private final AngularVelocity tolerance;
@@ -74,7 +79,7 @@ public class FlywheelActuatorSim extends FlywheelActuator<MotorIOSim> {
      */
     public FlywheelActuatorSim(
             String name,
-            MotorIOSim io,
+            MotorIOSim<ConfigType> io,
             DCMotor motorGroup,
             double rotorToMechanismRatio,
             int numMotors,
@@ -94,6 +99,7 @@ public class FlywheelActuatorSim extends FlywheelActuator<MotorIOSim> {
         if (momentOfInertia.lte(KilogramSquareMeters.zero()))
             throw new IllegalArgumentException("momentOfInertia must be greater than zero!");
 
+        this.simIO = io;
         this.rotorToMechanismRatio = rotorToMechanismRatio;
         this.numMotors = numMotors;
         this.tolerance = tolerance;
@@ -139,9 +145,9 @@ public class FlywheelActuatorSim extends FlywheelActuator<MotorIOSim> {
         simPosition = simPosition.plus(positionChange);
         lastVelocity = currentVelocity;
 
-        io.setMechanismPosition(simPosition);
-        io.setMechanismVelocity(currentVelocity);
-        io.setMechanismAcceleration(RadiansPerSecondPerSecond.of(sim.getAngularAcceleration()));
+        simIO.setMechanismPosition(simPosition);
+        simIO.setMechanismVelocity(currentVelocity);
+        simIO.setMechanismAcceleration(RadiansPerSecondPerSecond.of(sim.getAngularAcceleration()));
 
         /*
          * Enforce consistency between the gear ratio and number of motors used to construct this mechanism's state-space model and that

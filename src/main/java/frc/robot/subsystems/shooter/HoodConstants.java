@@ -135,18 +135,18 @@ public class HoodConstants {
      *
      * @return configured hood mechanism
      */
-    public static RotaryActuator<?, ?> get() {
-        RotaryActuator<?, ?> mechanism;
+    public static RotaryActuator<?> get() {
+        RotaryActuator<?> mechanism;
         switch (Constants.CURRENT_MODE) {
             case REAL ->
-                mechanism = new RotaryActuatorReal(
+                mechanism = new RotaryActuatorReal<>(
                         NAME,
                         new MotorIOTalonFX(NAME, MOTOR_MODEL, getFXConfig(), LEADER_PORT, FOLLOWERS),
                         CONSTANTS,
                         ActuatorUtil.getRealEncoder(ENCODER_CONFIG),
                         ENCODER_NAME);
             case SIM ->
-                mechanism = new RotaryActuatorSim(
+                mechanism = new RotaryActuatorSim<>(
                         NAME,
                         new MotorIOTalonFXSim(NAME, MOTOR_TYPE, MOTOR_MODEL, getFXConfig(), LEADER_PORT, FOLLOWERS),
                         MOTOR_GROUP,
@@ -161,7 +161,7 @@ public class HoodConstants {
                 mechanism = new RotaryActuator<>(
                         NAME,
                         CONSTANTS,
-                        new MotorIO() {},
+                        new MotorIO<>() {},
                         ActuatorUtil.getSimulatedEncoder(ENCODER_CONFIG),
                         ENCODER_NAME) {};
             default -> throw new IllegalStateException("Unrecognized Robot Mode");

@@ -39,8 +39,13 @@ import org.wpilib.units.measure.Time;
  * A simulated implementation of the LinearActuator class that uses ElevatorSim to simulate the
  * behavior of a linear mechanism at any orientation. The orientation's pitch component (Y-axis
  * rotation) determines the angle from horizontal, affecting gravity simulation.
+ * 
+ * @param ConfigType the type which holds the MotorIO implementation's config
  */
-public class LinearActuatorSim extends LinearActuator<MotorIOSim> {
+public class LinearActuatorSim<ConfigType> extends LinearActuator<ConfigType> {
+    // Must be the same object as {@code super.io}
+    private final MotorIOSim<ConfigType> simIO;
+
     private final ElevatorSim sim;
 
     private Time lastTime = RobotController.getMeasureTime();
@@ -72,7 +77,7 @@ public class LinearActuatorSim extends LinearActuator<MotorIOSim> {
      */
     public LinearActuatorSim(
             String name,
-            MotorIOSim io,
+            MotorIOSim<ConfigType> io,
             DCMotor motorGroup,
             double rotorToMechanismRatio,
             int numMotors,
@@ -89,6 +94,8 @@ public class LinearActuatorSim extends LinearActuator<MotorIOSim> {
             throw new IllegalArgumentException(
                     "Number of motors in the motor group must be greater than or equal to one.");
         }
+
+        this.simIO = io;
 
         this.rotorToMechanismRatio = rotorToMechanismRatio;
         this.numMotors = numMotors;
@@ -152,9 +159,9 @@ public class LinearActuatorSim extends LinearActuator<MotorIOSim> {
         lastTime = currentTime;
         lastVelocity = currentVelocity;
 
-        io.setMechanismPosition(toAngle(Meters.of(sim.getPosition())));
-        io.setMechanismVelocity(currentVelocity);
-        io.setMechanismAcceleration(currentAcceleration);
+        simIO.setMechanismPosition(toAngle(Meters.of(sim.getPosition())));
+        simIO.setMechanismVelocity(currentVelocity);
+        simIO.setMechanismAcceleration(currentAcceleration);
 
         /*
          * Enforce consistency between the gear ratio and number of motors used to construct this mechanism's state-space model and that

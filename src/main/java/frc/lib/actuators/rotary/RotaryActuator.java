@@ -21,10 +21,9 @@ import org.wpilib.units.measure.Distance;
  * hoods, and pivots. Supports position control with optional absolute encoder feedback and 3D
  * visualization.
  *
- * @param <T> the type of MotorIO implementation used by this mechanism
- * @param <E> the type of AbsoluteEncoderIO implementation (if used)
+ * @param ConfigType the type which holds the MotorIO implementation's config
  */
-public abstract class RotaryActuator<T extends MotorIO, E extends AbsoluteEncoderIO> extends Actuator<T> {
+public abstract class RotaryActuator<ConfigType> extends Actuator<ConfigType> {
 
     public enum RotaryAxis {
         PITCH,
@@ -36,7 +35,7 @@ public abstract class RotaryActuator<T extends MotorIO, E extends AbsoluteEncode
             Distance armLength, Angle minAngle, Angle maxAngle, Angle startingAngle, RotaryAxis axis) {}
 
     protected final AbsoluteEncoderInputsAutoLogged absoluteEncoderInputs = new AbsoluteEncoderInputsAutoLogged();
-    protected final Optional<E> absoluteEncoder;
+    protected final Optional<? extends AbsoluteEncoderIO> absoluteEncoder;
     private final String encoderName;
 
     private final RotaryActuatorVisualizer visualizer;
@@ -44,8 +43,8 @@ public abstract class RotaryActuator<T extends MotorIO, E extends AbsoluteEncode
     public RotaryActuator(
             String name,
             RotaryMechCharacteristics characteristics,
-            T io,
-            Optional<E> absoluteEncoder,
+            MotorIO<ConfigType> io,
+            Optional<? extends AbsoluteEncoderIO> absoluteEncoder,
             String encoderName) {
         super(name, io);
         this.absoluteEncoder = absoluteEncoder;

@@ -31,7 +31,7 @@ import org.wpilib.units.measure.Power;
 
 public class ShooterSuperstructure implements Mechanism, AutoCloseable {
 
-    private final RotaryActuator<?, ?> hoodIO;
+    private final RotaryActuator<?> hoodIO;
     private final FlywheelActuator<?> flywheelIO;
 
     /**
@@ -41,7 +41,7 @@ public class ShooterSuperstructure implements Mechanism, AutoCloseable {
      * @param hoodIO the hood actuator for adjusting shot angle
      * @param flywheelIO the flywheel actuator for spinning up shots
      */
-    public ShooterSuperstructure(RotaryActuator<?, ?> hoodIO, FlywheelActuator<?> flywheelIO) {
+    public ShooterSuperstructure(RotaryActuator<?> hoodIO, FlywheelActuator<?> flywheelIO) {
         this.hoodIO = hoodIO;
         this.flywheelIO = flywheelIO;
 
