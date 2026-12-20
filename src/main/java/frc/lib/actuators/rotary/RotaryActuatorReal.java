@@ -12,7 +12,7 @@ import java.util.Optional;
  * A real implementation of the generic RotaryActuator base class that interacts with a physical
  * motor through a MotorIO interface.
  *
- * @param ConfigType the type which holds the MotorIO implementation's config
+ * @param <ConfigType> the type which holds the MotorIO implementation's config
  */
 public class RotaryActuatorReal<ConfigType> extends RotaryActuator<ConfigType> {
     public RotaryActuatorReal(

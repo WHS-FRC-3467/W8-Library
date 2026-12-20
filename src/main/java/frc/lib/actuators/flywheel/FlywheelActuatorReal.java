@@ -21,7 +21,7 @@ import frc.lib.io.motor.MotorIO;
  * A real implementation of the FlywheelActuator abstract class that interacts with a physical motor
  * through a MotorIO interface.
  *
- * @param ConfigType the type which holds the MotorIO implementation's config
+ * @param <ConfigType> the type which holds the MotorIO implementation's config
  */
 public class FlywheelActuatorReal<ConfigType> extends FlywheelActuator<ConfigType> {
     public FlywheelActuatorReal(String name, MotorIO<ConfigType> io) {

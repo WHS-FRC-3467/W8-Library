@@ -21,7 +21,7 @@ import org.wpilib.units.measure.Distance;
  * hoods, and pivots. Supports position control with optional absolute encoder feedback and 3D
  * visualization.
  *
- * @param ConfigType the type which holds the MotorIO implementation's config
+ * @param <ConfigType> the type which holds the MotorIO implementation's config
  */
 public abstract class RotaryActuator<ConfigType> extends Actuator<ConfigType> {
 

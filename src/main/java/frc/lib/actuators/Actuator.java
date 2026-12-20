@@ -47,7 +47,7 @@ import org.wpilib.units.measure.Voltage;
  * motor control, PID tuning, logging, and visualization. Mechanisms include flywheels, linear
  * actuators, and rotary arms.
  *
- * @param ConfigType the type which holds the MotorIO implementation's config
+ * @param <ConfigType> the type which holds the MotorIO implementation's config
  */
 public abstract class Actuator<ConfigType> {
     @Getter

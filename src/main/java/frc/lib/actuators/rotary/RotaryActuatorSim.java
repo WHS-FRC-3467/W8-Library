@@ -31,7 +31,7 @@ import org.wpilib.units.measure.Time;
  * A simulated implementation of the RotaryActuator base class that uses SingleJointedArmSim to
  * simulate the behavior of a rotary mechanism.
  *
- * @param ConfigType the type which holds the MotorIO implementation's config
+ * @param <ConfigType> the type which holds the MotorIO implementation's config
  */
 public class RotaryActuatorSim<ConfigType> extends RotaryActuator<ConfigType> {
     // Must be the same object as {@code super.io}

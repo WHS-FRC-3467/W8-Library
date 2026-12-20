@@ -40,7 +40,7 @@ import org.wpilib.units.measure.Time;
  * behavior of a linear mechanism at any orientation. The orientation's pitch component (Y-axis
  * rotation) determines the angle from horizontal, affecting gravity simulation.
  *
- * @param ConfigType the type which holds the MotorIO implementation's config
+ * @param <ConfigType> the type which holds the MotorIO implementation's config
  */
 public class LinearActuatorSim<ConfigType> extends LinearActuator<ConfigType> {
     // Must be the same object as {@code super.io}
