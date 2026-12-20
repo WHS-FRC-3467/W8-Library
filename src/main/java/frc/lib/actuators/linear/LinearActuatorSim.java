@@ -39,7 +39,7 @@ import org.wpilib.units.measure.Time;
  * A simulated implementation of the LinearActuator class that uses ElevatorSim to simulate the
  * behavior of a linear mechanism at any orientation. The orientation's pitch component (Y-axis
  * rotation) determines the angle from horizontal, affecting gravity simulation.
- * 
+ *
  * @param ConfigType the type which holds the MotorIO implementation's config
  */
 public class LinearActuatorSim<ConfigType> extends LinearActuator<ConfigType> {

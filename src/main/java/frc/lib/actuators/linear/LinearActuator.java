@@ -21,7 +21,7 @@ import org.wpilib.units.measure.Distance;
  * Abstract class for linear mechanisms, which are mechanisms that move in a straight line. This
  * class extends Actuator and provides characteristics specific to linear mechanisms. Supports
  * mechanisms at any orientation angle, including dynamic angle updates for pivoting mechanisms.
- * 
+ *
  * @param ConfigType the type which holds the MotorIO implementation's config
  */
 public abstract class LinearActuator<ConfigType> extends Actuator<ConfigType> {

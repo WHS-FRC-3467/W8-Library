@@ -39,7 +39,7 @@ import org.wpilib.util.Color;
 /**
  * A simulated implementation of the FlywheelActuator abstract class that uses FlywheelSim to
  * simulate the behavior of a flywheel mechanism.
- * 
+ *
  * @param ConfigType the type which holds the MotorIO implementation's config
  */
 public class FlywheelActuatorSim<ConfigType> extends FlywheelActuator<ConfigType> {

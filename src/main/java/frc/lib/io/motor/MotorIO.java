@@ -23,9 +23,8 @@ import static org.wpilib.units.Units.Rotations;
 import static org.wpilib.units.Units.RotationsPerSecond;
 import static org.wpilib.units.Units.Volts;
 
-import java.util.function.Consumer;
-
 import frc.lib.util.PID;
+import java.util.function.Consumer;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 import org.littletonrobotics.junction.AutoLog;
