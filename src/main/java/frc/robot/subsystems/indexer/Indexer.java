@@ -16,6 +16,7 @@ package frc.robot.subsystems.indexer;
 
 import static org.wpilib.units.Units.Amps;
 
+import com.ctre.phoenix6.configs.TalonFXConfiguration;
 import frc.lib.actuators.flywheel.FlywheelActuator;
 import frc.lib.util.LoggedTunableNumber;
 import frc.lib.util.PowerProfiler;
@@ -23,8 +24,6 @@ import org.wpilib.command3.Command;
 import org.wpilib.command3.Mechanism;
 import org.wpilib.command3.Scheduler;
 import org.wpilib.units.measure.AngularVelocity;
-
-import com.ctre.phoenix6.configs.TalonFXConfiguration;
 
 /**
  * Subsystem that controls the indexer for moving game pieces within the robot. The indexer can run

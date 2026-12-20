@@ -17,6 +17,7 @@ package frc.robot.subsystems.shooter;
 
 import static org.wpilib.units.Units.Rotations;
 
+import com.ctre.phoenix6.configs.TalonFXConfiguration;
 import frc.lib.actuators.flywheel.FlywheelActuator;
 import frc.lib.actuators.rotary.RotaryActuator;
 import frc.lib.io.motor.MotorIO.PIDSlot;
@@ -28,8 +29,6 @@ import org.wpilib.units.measure.Angle;
 import org.wpilib.units.measure.AngularVelocity;
 import org.wpilib.units.measure.LinearVelocity;
 import org.wpilib.units.measure.Power;
-
-import com.ctre.phoenix6.configs.TalonFXConfiguration;
 
 public class ShooterSuperstructure implements Mechanism, AutoCloseable {
 
@@ -43,7 +42,8 @@ public class ShooterSuperstructure implements Mechanism, AutoCloseable {
      * @param hoodIO the hood actuator for adjusting shot angle
      * @param flywheelIO the flywheel actuator for spinning up shots
      */
-    public ShooterSuperstructure(RotaryActuator<TalonFXConfiguration> hoodIO, FlywheelActuator<TalonFXConfiguration> flywheelIO) {
+    public ShooterSuperstructure(
+            RotaryActuator<TalonFXConfiguration> hoodIO, FlywheelActuator<TalonFXConfiguration> flywheelIO) {
         this.hoodIO = hoodIO;
         this.flywheelIO = flywheelIO;
 

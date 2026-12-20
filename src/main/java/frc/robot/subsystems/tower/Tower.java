@@ -18,14 +18,13 @@ package frc.robot.subsystems.tower;
 import static org.wpilib.units.Units.Amps;
 import static org.wpilib.units.Units.RotationsPerSecond;
 
+import com.ctre.phoenix6.configs.TalonFXConfiguration;
 import frc.lib.actuators.flywheel.FlywheelActuator;
 import frc.lib.util.LoggedTunableNumber;
 import frc.lib.util.PowerProfiler;
 import org.wpilib.command3.Command;
 import org.wpilib.command3.Mechanism;
 import org.wpilib.command3.Scheduler;
-
-import com.ctre.phoenix6.configs.TalonFXConfiguration;
 
 /**
  * Subsystem that controls the tower mechanism that transfers game pieces from the indexer to the
