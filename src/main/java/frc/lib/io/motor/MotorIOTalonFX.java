@@ -108,11 +108,9 @@ public class MotorIOTalonFX implements MotorIO<TalonFXConfiguration> {
     @Getter(AccessLevel.PROTECTED)
     private OptionalDouble motorTorqueConstant;
 
-    // Caches for last-applied Motion Magic parameters (NaN = never applied)
-    private double lastAppliedMmCruiseVelocity = Double.NaN;
-    private double lastAppliedMmAcceleration = Double.NaN;
-    private double lastRequestedMmCruiseVelocity = Double.NaN;
-    private double lastRequestedMmAcceleration = Double.NaN;
+    // Caches for last-requested Motion Magic parameters
+    private double lastRequestedMmCruiseVelocity;
+    private double lastRequestedMmAcceleration;
 
     /**
      * Constructs and initializes a real TalonFX motor without a motor model, thereby disabling
@@ -156,19 +154,11 @@ public class MotorIOTalonFX implements MotorIO<TalonFXConfiguration> {
             TalonFXConfiguration config,
             Device.CAN main,
             TalonFXFollower... followerData) {
-        currentConfig = config;
-        lastAppliedMmCruiseVelocity = config.MotionMagic.MotionMagicCruiseVelocity;
-        lastAppliedMmAcceleration = config.MotionMagic.MotionMagicAcceleration;
-        lastRequestedMmCruiseVelocity = lastAppliedMmCruiseVelocity;
-        lastRequestedMmAcceleration = lastAppliedMmAcceleration;
+        currentConfig = config.clone();
+        lastRequestedMmCruiseVelocity = currentConfig.MotionMagic.MotionMagicCruiseVelocity;
+        lastRequestedMmAcceleration = currentConfig.MotionMagic.MotionMagicAcceleration;
 
         motor = new TalonFX(main.id(), new CANBus(main.bus()));
-        updateThread
-                .ctreCheckErrorAndRetry(() -> motor.getConfigurator().apply(config))
-                .exceptionally(ex -> {
-                    LOGGER.log(java.util.logging.Level.SEVERE, ex.toString(), ex);
-                    return null;
-                });
 
         // Initialize lists
         disconnectAlerts = new Alert[followerData.length + 1];
@@ -200,12 +190,6 @@ public class MotorIOTalonFX implements MotorIO<TalonFXConfiguration> {
             followers[i] = new TalonFX(id.id(), new CANBus(id.bus()));
 
             TalonFX follower = followers[i];
-            updateThread
-                    .ctreCheckErrorAndRetry(() -> follower.getConfigurator().apply(config))
-                    .exceptionally(ex -> {
-                        LOGGER.log(java.util.logging.Level.SEVERE, ex.toString(), ex);
-                        return null;
-                    });
             follower.setControl(new Follower(
                     main.id(),
                     followerData[i].opposesMain() ? MotorAlignmentValue.Opposed : MotorAlignmentValue.Aligned));
@@ -249,6 +233,8 @@ public class MotorIOTalonFX implements MotorIO<TalonFXConfiguration> {
                 });
 
         motor.optimizeBusUtilization(0, 1.0);
+
+        applyCurrentConfig();
     }
 
     /**
@@ -315,6 +301,32 @@ public class MotorIOTalonFX implements MotorIO<TalonFXConfiguration> {
         }
 
         return ControlType.COAST;
+    }
+
+    private void applyCurrentConfig() {
+        // Clone the current config to avoid data race when applying async
+        TalonFXConfiguration configClone = currentConfig.clone();
+
+        updateThread
+                .ctreCheckErrorAndRetry(() -> {
+                    StatusCode status = motor.getConfigurator().apply(currentConfig.clone());
+                    if (!status.isOK()) {
+                        return status;
+                    }
+
+                    for (TalonFX follower : followers) {
+                        status = follower.getConfigurator().apply(currentConfig.clone());
+                        if (!status.isOK()) {
+                            return status;
+                        }
+                    }
+
+                    return StatusCode.OK;
+                })
+                .exceptionally(ex -> {
+                    LOGGER.log(java.util.logging.Level.SEVERE, ex.toString(), ex);
+                    return null;
+                });
     }
 
     /**
@@ -536,26 +548,7 @@ public class MotorIOTalonFX implements MotorIO<TalonFXConfiguration> {
         currentConfig.CurrentLimits.SupplyCurrentLimit = currentLimitAmps;
         currentConfig.CurrentLimits.SupplyCurrentLowerLimit = currentLimitAmps;
 
-        updateThread
-                .ctreCheckErrorAndRetry(() -> {
-                    StatusCode status = motor.getConfigurator().apply(currentConfig);
-                    if (!status.isOK()) {
-                        return status;
-                    }
-
-                    for (TalonFX follower : followers) {
-                        status = follower.getConfigurator().apply(currentConfig);
-                        if (!status.isOK()) {
-                            return status;
-                        }
-                    }
-
-                    return StatusCode.OK;
-                })
-                .exceptionally(ex -> {
-                    LOGGER.log(java.util.logging.Level.SEVERE, ex.toString(), ex);
-                    return null;
-                });
+        applyCurrentConfig();
     }
 
     private void queueMotionMagicConfigUpdate(double cruiseVelocity, double acceleration) {
@@ -574,10 +567,6 @@ public class MotorIOTalonFX implements MotorIO<TalonFXConfiguration> {
 
         updateThread
                 .ctreCheckErrorAndRetry(() -> motor.getConfigurator().apply(mmConfig, 0.05))
-                .thenRun(() -> {
-                    lastAppliedMmCruiseVelocity = cruiseVelocity;
-                    lastAppliedMmAcceleration = acceleration;
-                })
                 .exceptionally(ex -> {
                     LOGGER.log(
                             java.util.logging.Level.WARNING, "Failed to apply MotionMagic config asynchronously", ex);
@@ -589,17 +578,10 @@ public class MotorIOTalonFX implements MotorIO<TalonFXConfiguration> {
     public void reconfigure(Consumer<TalonFXConfiguration> modifier) {
         modifier.accept(currentConfig);
 
-        lastAppliedMmCruiseVelocity = currentConfig.MotionMagic.MotionMagicCruiseVelocity;
-        lastAppliedMmAcceleration = currentConfig.MotionMagic.MotionMagicAcceleration;
-        lastRequestedMmCruiseVelocity = lastAppliedMmCruiseVelocity;
-        lastRequestedMmAcceleration = lastAppliedMmAcceleration;
+        lastRequestedMmCruiseVelocity = currentConfig.MotionMagic.MotionMagicCruiseVelocity;
+        lastRequestedMmAcceleration = currentConfig.MotionMagic.MotionMagicAcceleration;
 
-        updateThread
-                .ctreCheckErrorAndRetry(() -> motor.getConfigurator().apply(currentConfig))
-                .exceptionally(ex -> {
-                    LOGGER.log(java.util.logging.Level.SEVERE, ex.toString(), ex);
-                    return null;
-                });
+        applyCurrentConfig();
     }
 
     /**
