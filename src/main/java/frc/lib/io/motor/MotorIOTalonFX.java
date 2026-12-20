@@ -586,8 +586,8 @@ public class MotorIOTalonFX implements MotorIO<TalonFXConfiguration> {
     }
 
     @Override
-    public void reconfigure(Consumer<TalonFXConfiguration> config) {
-        config.accept(currentConfig);
+    public void reconfigure(Consumer<TalonFXConfiguration> modifier) {
+        modifier.accept(currentConfig);
         updateThread
                 .ctreCheckErrorAndRetry(() -> motor.getConfigurator().apply(currentConfig))
                 .exceptionally(ex -> {

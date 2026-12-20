@@ -261,9 +261,9 @@ public interface MotorIO<ConfigType> extends AutoCloseable {
     /**
      * Updates the motor's configuration
      *
-     * @param configurationFunction a consumer intended to modify the config in-place
+     * @param modifier a consumer intended to modify the config in-place
      */
-    public default void reconfigure(Consumer<ConfigType> configurationFunction) {}
+    public default void reconfigure(Consumer<ConfigType> modifier) {}
 
     /**
      * Updates the motor supply current limit.
