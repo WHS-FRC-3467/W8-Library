@@ -16,6 +16,7 @@
 package frc.robot.subsystems.drive;
 
 import static org.wpilib.units.Units.Degrees;
+import static org.wpilib.units.Units.Hertz;
 import static org.wpilib.units.Units.Inches;
 import static org.wpilib.units.Units.KilogramSquareMeters;
 import static org.wpilib.units.Units.Kilograms;
@@ -90,7 +91,11 @@ public class DriveConstants {
                 Device.CAN pigeon =
                         new Device.CAN(TunerConstants.DrivetrainConstants.Pigeon2Id, TunerConstants.kCANBus.getName());
                 yield new Drive(
-                        new GyroIOPigeon2(pigeon, PIGEON_CONFIGURATION, thread),
+                        new GyroIOPigeon2(
+                                pigeon,
+                                PIGEON_CONFIGURATION,
+                                thread,
+                                Constants.LOOP_PERIOD.asFrequency().in(Hertz)),
                         Optional.of(thread),
                         modules.real("FrontLeft", TunerConstants.FrontLeft, thread),
                         modules.real("FrontRight", TunerConstants.FrontRight, thread),

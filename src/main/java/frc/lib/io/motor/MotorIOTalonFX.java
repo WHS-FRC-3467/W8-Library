@@ -248,7 +248,13 @@ public class MotorIOTalonFX implements MotorIO {
                     return null;
                 });
 
-        motor.optimizeBusUtilization(0, 1.0);
+        // Queued after the update frequencies above so the signals it keeps are already set
+        updateThread
+                .ctreCheckErrorAndRetry(() -> motor.optimizeBusUtilization(0, 1.0))
+                .exceptionally(ex -> {
+                    LOGGER.log(java.util.logging.Level.SEVERE, ex.toString(), ex);
+                    return null;
+                });
     }
 
     /**
@@ -552,7 +558,10 @@ public class MotorIOTalonFX implements MotorIO {
      */
     @Override
     public void setEncoderPosition(Angle position) {
-        motor.setPosition(position);
+        updateThread.ctreCheckErrorAndRetry(() -> motor.setPosition(position)).exceptionally(ex -> {
+            LOGGER.log(java.util.logging.Level.SEVERE, ex.toString(), ex);
+            return null;
+        });
     }
 
     @Override

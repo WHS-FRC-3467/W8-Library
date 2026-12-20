@@ -22,8 +22,12 @@ import com.ctre.phoenix6.StatusSignal;
 import com.ctre.phoenix6.configs.Pigeon2Configuration;
 import com.ctre.phoenix6.hardware.Pigeon2;
 import frc.lib.swerve.PhoenixOdometryThread;
+import frc.lib.util.CANUpdateThread;
 import frc.lib.util.Device;
 import java.util.Queue;
+import java.util.function.Supplier;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 import org.wpilib.math.geometry.Rotation2d;
 import org.wpilib.math.util.Units;
 import org.wpilib.units.measure.Angle;
@@ -32,6 +36,9 @@ import org.wpilib.units.measure.LinearAcceleration;
 
 /** IO implementation for Pigeon 2. */
 public class GyroIOPigeon2 implements GyroIO {
+    private static final Logger LOGGER = Logger.getLogger(GyroIOPigeon2.class.getName());
+
+    private final CANUpdateThread updateThread = new CANUpdateThread();
     private final Pigeon2 pigeon;
     private final StatusSignal<Angle> yaw;
     private final Queue<Double> yawPositionQueue;
@@ -49,8 +56,10 @@ public class GyroIOPigeon2 implements GyroIO {
      * @param configuration the configuration to apply
      * @param thread the odometry thread to sample yaw through; its rate is used for the angle
      *     signals
+     * @param loopFrequencyHz the update rate for the signals read once per robot loop
      */
-    public GyroIOPigeon2(Device.CAN id, Pigeon2Configuration configuration, PhoenixOdometryThread thread) {
+    public GyroIOPigeon2(
+            Device.CAN id, Pigeon2Configuration configuration, PhoenixOdometryThread thread, double loopFrequencyHz) {
         pigeon = new Pigeon2(id.id(), new CANBus(id.bus()));
         yaw = pigeon.getYaw();
         yawVelocity = pigeon.getAngularVelocityZWorld();
@@ -59,17 +68,23 @@ public class GyroIOPigeon2 implements GyroIO {
         pitch = pigeon.getPitch();
         roll = pigeon.getRoll();
 
-        pigeon.getConfigurator().apply(configuration);
-        pigeon.getConfigurator().setYaw(0.0);
-        yaw.setUpdateFrequency(thread.getFrequencyHz());
-        pitch.setUpdateFrequency(thread.getFrequencyHz());
-        roll.setUpdateFrequency(thread.getFrequencyHz());
-        yawVelocity.setUpdateFrequency(50.0);
-        pigeon.getAccelerationX().setUpdateFrequency(50.0);
-        pigeon.getAccelerationY().setUpdateFrequency(50.0);
-        pigeon.optimizeBusUtilization();
+        // Every call below blocks until the Pigeon answers or times out, so they all run in order
+        // on the config thread to keep a missing device from stalling robot startup
+        queue(() -> pigeon.getConfigurator().apply(configuration));
+        queue(() -> pigeon.getConfigurator().setYaw(0.0));
+        queue(() -> BaseStatusSignal.setUpdateFrequencyForAll(thread.getFrequencyHz(), yaw, pitch, roll));
+        queue(() ->
+                BaseStatusSignal.setUpdateFrequencyForAll(loopFrequencyHz, yawVelocity, accelerationX, accelerationY));
+        queue(() -> pigeon.optimizeBusUtilization());
         yawTimestampQueue = thread.makeTimestampQueue();
         yawPositionQueue = thread.registerSignal(pigeon.getYaw());
+    }
+
+    private void queue(Supplier<StatusCode> action) {
+        updateThread.ctreCheckErrorAndRetry(action).exceptionally(ex -> {
+            LOGGER.log(Level.SEVERE, ex.toString(), ex);
+            return null;
+        });
     }
 
     @Override
