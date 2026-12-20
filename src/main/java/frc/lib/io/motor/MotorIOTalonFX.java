@@ -309,13 +309,13 @@ public class MotorIOTalonFX implements MotorIO<TalonFXConfiguration> {
 
         updateThread
                 .ctreCheckErrorAndRetry(() -> {
-                    StatusCode status = motor.getConfigurator().apply(currentConfig.clone());
+                    StatusCode status = motor.getConfigurator().apply(configClone.clone());
                     if (!status.isOK()) {
                         return status;
                     }
 
                     for (TalonFX follower : followers) {
-                        status = follower.getConfigurator().apply(currentConfig.clone());
+                        status = follower.getConfigurator().apply(configClone.clone());
                         if (!status.isOK()) {
                             return status;
                         }
