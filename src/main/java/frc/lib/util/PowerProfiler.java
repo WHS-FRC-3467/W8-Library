@@ -23,6 +23,9 @@ import static org.wpilib.units.Units.Volts;
 import static org.wpilib.units.Units.Watts;
 
 import frc.lib.actuators.Actuator;
+import frc.robot.Constants;
+import frc.robot.Robot;
+
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -37,7 +40,6 @@ import org.wpilib.system.RobotController;
 import org.wpilib.system.Timer;
 import org.wpilib.units.measure.AngularVelocity;
 import org.wpilib.units.measure.Power;
-import org.wpilib.units.measure.Time;
 import org.wpilib.units.measure.Torque;
 
 /**
@@ -137,25 +139,15 @@ public class PowerProfiler {
     private final Map<String, Double> estBatteryToMechanismEfficiencies = new HashMap<>();
 
     /**
-     * The ideal loop period of the robot. Defaults to 0.02s, but can be changed with {@link
-     * PowerProfiler#setLoopPeriod}
+     * The ideal loop period of the robot. Defaults to {@link frc.robot.Constants#LOOP_PERIOD}.
      */
-    private double loop_period_seconds = 0.02;
+    private double loop_period_seconds = Constants.LOOP_PERIOD.in(Seconds);
 
     private boolean isInitialized = false;
     private double lastTimestamp = 0.0;
 
     private static final double MAX_LOOP_PERIOD_SECONDS = 0.1;
     private static final double MIN_BATTERY_POWER_FOR_EFFICIENCY_WATTS = 1.0;
-
-    /**
-     * Sets the ideal loop period of the robot
-     *
-     * @param period the ideal loop period of the robot
-     */
-    public void setLoopPeriod(Time period) {
-        loop_period_seconds = period.in(Seconds);
-    }
 
     /**
      * Register a subsystem's mechanism to the power profiler. For example, "Shooter/Hood",
@@ -369,7 +361,10 @@ public class PowerProfiler {
         }
     }
 
-    // RIO loop time in seconds
+    /**
+     * SystemCore loop time. With a real robot, utilize the measured time between calls. With a robot in
+     * simulation or replay, utilize the nominal LoggedRobot loop time via {@link frc.robot.Constants#LOOP_PERIOD}. 
+     */
     private double getLoopTime() {
         double now = Timer.getTimestamp();
 
@@ -379,7 +374,7 @@ public class PowerProfiler {
             return loop_period_seconds;
         }
 
-        if (Logger.hasReplaySource()) {
+        if (Logger.hasReplaySource() || Robot.isSimulation()) {
             lastTimestamp = now;
             return loop_period_seconds;
         }

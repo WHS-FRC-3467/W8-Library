@@ -26,6 +26,8 @@ import static org.wpilib.units.Units.Volts;
 import frc.lib.actuators.MotorSimCalcs;
 import frc.lib.io.motor.MotorIOSim;
 import frc.lib.util.BatteryModel;
+import frc.robot.Constants;
+
 import org.wpilib.math.system.DCMotor;
 import org.wpilib.math.system.Models;
 import org.wpilib.simulation.FlywheelSim;
@@ -33,7 +35,6 @@ import org.wpilib.system.RobotController;
 import org.wpilib.units.measure.Angle;
 import org.wpilib.units.measure.AngularVelocity;
 import org.wpilib.units.measure.MomentOfInertia;
-import org.wpilib.units.measure.Time;
 import org.wpilib.util.Color;
 
 /**
@@ -47,7 +48,9 @@ public class FlywheelActuatorSim extends FlywheelActuator<MotorIOSim> {
     private final double rotorToMechanismRatio;
     private final int numMotors;
 
-    private Time lastTime = RobotController.getMeasureTime();
+    // Note that this Constants.LOOP_PERIOD value should match a dynamically-calculated elapsed time 
+    // via RobotController.getMeasureTime().
+    private final static double LOOP_TIME_SECONDS = Constants.LOOP_PERIOD.in(Seconds);
     private AngularVelocity lastVelocity = RadiansPerSecond.zero();
     private Angle simPosition = Radians.zero();
 
@@ -112,11 +115,8 @@ public class FlywheelActuatorSim extends FlywheelActuator<MotorIOSim> {
 
     @Override
     public void periodic() {
-        Time currentTime = RobotController.getMeasureTime();
-        double deltaTime = currentTime.minus(lastTime).in(Seconds);
-
         sim.setInputVoltage(inputs.appliedVoltage.in(Volts));
-        sim.update(deltaTime);
+        sim.update(LOOP_TIME_SECONDS);
         /*
          * Calculate the motor group's supply current for BatteryModel loading.
          * PowerProfiler independently reports CTRE's simulated supply current,
@@ -133,9 +133,8 @@ public class FlywheelActuatorSim extends FlywheelActuator<MotorIOSim> {
         // Angular displacement kinematic equation (trapezoidal integration of theta)
         AngularVelocity currentVelocity = RadiansPerSecond.of(sim.getAngularVelocity());
         Angle positionChange =
-                lastVelocity.plus(currentVelocity).times(Seconds.of(deltaTime)).times(0.5);
+                lastVelocity.plus(currentVelocity).times(Seconds.of(LOOP_TIME_SECONDS)).times(0.5);
 
-        lastTime = currentTime;
         simPosition = simPosition.plus(positionChange);
         lastVelocity = currentVelocity;
 

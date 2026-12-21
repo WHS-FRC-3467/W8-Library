@@ -17,6 +17,8 @@ import frc.lib.actuators.MotorSimCalcs;
 import frc.lib.io.absoluteencoder.AbsoluteEncoderIOSim;
 import frc.lib.io.motor.MotorIOSim;
 import frc.lib.util.BatteryModel;
+import frc.robot.Constants;
+
 import java.util.Optional;
 import org.wpilib.math.system.DCMotor;
 import org.wpilib.simulation.SingleJointedArmSim;
@@ -25,7 +27,6 @@ import org.wpilib.units.measure.Angle;
 import org.wpilib.units.measure.AngularAcceleration;
 import org.wpilib.units.measure.AngularVelocity;
 import org.wpilib.units.measure.MomentOfInertia;
-import org.wpilib.units.measure.Time;
 
 /**
  * A simulated implementation of the RotaryActuator base class that uses SingleJointedArmSim to
@@ -33,11 +34,13 @@ import org.wpilib.units.measure.Time;
  */
 public class RotaryActuatorSim extends RotaryActuator<MotorIOSim, AbsoluteEncoderIOSim> {
     private final SingleJointedArmSim sim;
-
-    private Time lastTime = RobotController.getMeasureTime();
-    private AngularVelocity lastVelocity = RadiansPerSecond.zero();
     private final double rotorToMechanismRatio;
     private final int numMotors;
+
+    // Note that this Constants.LOOP_PERIOD value should match a dynamically-calculated elapsed time 
+    // via RobotController.getMeasureTime().
+    private final static double LOOP_TIME_SECONDS = Constants.LOOP_PERIOD.in(Seconds);
+    private AngularVelocity lastVelocity = RadiansPerSecond.zero();
 
     /**
      * Constructs a simulated rotary mechanism with the given parameters.
@@ -110,11 +113,9 @@ public class RotaryActuatorSim extends RotaryActuator<MotorIOSim, AbsoluteEncode
 
     @Override
     public void periodic() {
-        Time currentTime = RobotController.getMeasureTime();
-        double deltaTime = currentTime.minus(lastTime).in(Seconds);
-
         sim.setInputVoltage(inputs.appliedVoltage.in(Volts));
-        sim.update(deltaTime);
+        sim.update(LOOP_TIME_SECONDS);
+
         /*
          * Calculate the motor group's supply current for BatteryModel loading.
          * PowerProfiler independently reports CTRE's simulated supply current,
@@ -131,13 +132,12 @@ public class RotaryActuatorSim extends RotaryActuator<MotorIOSim, AbsoluteEncode
         AngularVelocity currentVelocity = RadiansPerSecond.of(sim.getVelocity());
         AngularAcceleration currentAcceleration;
 
-        if (deltaTime > 0) {
-            currentAcceleration = currentVelocity.minus(lastVelocity).div(Seconds.of(deltaTime));
+        if (LOOP_TIME_SECONDS > 0) {
+            currentAcceleration = currentVelocity.minus(lastVelocity).div(Seconds.of(LOOP_TIME_SECONDS));
         } else {
             currentAcceleration = RadiansPerSecondPerSecond.zero();
         }
 
-        lastTime = currentTime;
         lastVelocity = currentVelocity;
 
         io.setMechanismPosition(Radians.of(sim.getAngle()));

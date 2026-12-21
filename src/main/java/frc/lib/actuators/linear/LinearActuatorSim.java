@@ -26,6 +26,8 @@ import static org.wpilib.units.Units.Volts;
 import frc.lib.actuators.MotorSimCalcs;
 import frc.lib.io.motor.MotorIOSim;
 import frc.lib.util.BatteryModel;
+import frc.robot.Constants;
+
 import org.wpilib.math.system.DCMotor;
 import org.wpilib.simulation.ElevatorSim;
 import org.wpilib.system.RobotController;
@@ -33,7 +35,6 @@ import org.wpilib.units.measure.Angle;
 import org.wpilib.units.measure.AngularAcceleration;
 import org.wpilib.units.measure.AngularVelocity;
 import org.wpilib.units.measure.Mass;
-import org.wpilib.units.measure.Time;
 
 /**
  * A simulated implementation of the LinearActuator class that uses ElevatorSim to simulate the
@@ -42,11 +43,13 @@ import org.wpilib.units.measure.Time;
  */
 public class LinearActuatorSim extends LinearActuator<MotorIOSim> {
     private final ElevatorSim sim;
-
-    private Time lastTime = RobotController.getMeasureTime();
-    private AngularVelocity lastVelocity = RadiansPerSecond.zero();
     private final double rotorToMechanismRatio;
     private final int numMotors;
+
+    // Note that this Constants.LOOP_PERIOD value should match a dynamically-calculated elapsed time 
+    // via RobotController.getMeasureTime().
+    private final static double LOOP_TIME_SECONDS = Constants.LOOP_PERIOD.in(Seconds);
+    private AngularVelocity lastVelocity = RadiansPerSecond.zero();
 
     /**
      * Creates a new LinearActuatorSim.
@@ -116,9 +119,6 @@ public class LinearActuatorSim extends LinearActuator<MotorIOSim> {
 
     @Override
     public void periodic() {
-        Time currentTime = RobotController.getMeasureTime();
-        double deltaTime = currentTime.minus(lastTime).in(Seconds);
-
         // Note: ElevatorSim internally simulates gravity for vertical mechanisms (pitch = -90° for
         // upward, 90° for downward), matching the convention in LinearActuator.java.
         // For non-vertical mechanisms, the gravity simulation is an approximation since
@@ -127,7 +127,7 @@ public class LinearActuatorSim extends LinearActuator<MotorIOSim> {
         // simulation uses the orientation set at construction time.
         // For accurate physics at arbitrary angles, consider using a custom LinearSystemSim.
         sim.setInputVoltage(inputs.appliedVoltage.in(Volts));
-        sim.update(deltaTime);
+        sim.update(LOOP_TIME_SECONDS);
         /*
          * Calculate the motor group's supply current for BatteryModel loading.
          * PowerProfiler independently reports CTRE's simulated supply current,
@@ -143,13 +143,12 @@ public class LinearActuatorSim extends LinearActuator<MotorIOSim> {
 
         AngularVelocity currentVelocity = toAngle(Meters.of(sim.getVelocity())).per(Seconds);
         AngularAcceleration currentAcceleration;
-        if (deltaTime > 0) {
-            currentAcceleration = currentVelocity.minus(lastVelocity).div(Seconds.of(deltaTime));
+        if (LOOP_TIME_SECONDS > 0) {
+            currentAcceleration = currentVelocity.minus(lastVelocity).div(Seconds.of(LOOP_TIME_SECONDS));
         } else {
             currentAcceleration = RadiansPerSecondPerSecond.zero();
         }
 
-        lastTime = currentTime;
         lastVelocity = currentVelocity;
 
         io.setMechanismPosition(toAngle(Meters.of(sim.getPosition())));

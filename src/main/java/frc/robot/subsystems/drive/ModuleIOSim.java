@@ -81,7 +81,6 @@ public class ModuleIOSim implements ModuleIO {
     private double turnUnclampedAppliedVolts = 0.0;
 
     // Simulation time-stepping parameters
-    private static final double SIMULATION_STEP_SECONDS = 0.02;
     private static final int SIM_SUBSTEPS = 6;
 
     // Boolean indicating whether regenerative braking is feeding the bus. Can vary from module to
@@ -160,7 +159,7 @@ public class ModuleIOSim implements ModuleIO {
          */
         double supplyVoltageVolts = RobotController.getBatteryVoltage();
         /*
-         * Continue to simulate the robot controller as writing/reading at SIMULATION_STEP_SECONDS (e.g. 20 ms, 50 Hz), but current
+         * Continue to simulate the robot controller as writing/reading at LOOP_PERIOD_SECONDS (e.g. 20 ms, 50 Hz), but current
          * limit faster by a factor of SIM_SUBSTEPS. This results in more precise current limiting. Note that actual motor controllers
          * often limit at ~ 1000 Hz.
          *
@@ -190,8 +189,8 @@ public class ModuleIOSim implements ModuleIO {
             turnSim.setInputVoltage(turnClampedAppliedVolts);
 
             // Substep the sim
-            driveSim.update(SIMULATION_STEP_SECONDS / SIM_SUBSTEPS);
-            turnSim.update(SIMULATION_STEP_SECONDS / SIM_SUBSTEPS);
+            driveSim.update(LOOP_PERIOD_SECONDS / SIM_SUBSTEPS);
+            turnSim.update(LOOP_PERIOD_SECONDS / SIM_SUBSTEPS);
 
             // Average supply currents over the substeps for more accurate battery load modeling
             driveSupplyCurrentAverageAmps += MotorSimCalcs.getSupplyCurrentAmps(

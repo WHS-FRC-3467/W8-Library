@@ -16,8 +16,13 @@ package frc.lib.util;
 
 import lombok.AccessLevel;
 import lombok.NoArgsConstructor;
+
+import static org.wpilib.units.Units.Seconds;
+
 import org.wpilib.simulation.RoboRioSim;
 import org.wpilib.system.RobotController;
+
+import frc.robot.Constants;
 
 /** A utility class simulating a battery. */
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
@@ -59,7 +64,7 @@ public final class BatteryModel {
     private static double simCurrentSumAmps = 0.0;
 
     // Controller loop time
-    private static final double LOOP_TIME_SECONDS = 0.02;
+    private static final double LOOP_TIME_SECONDS = Constants.LOOP_PERIOD.in(Seconds);
 
     // Maximum regenerative overvoltage above nominal battery voltage
     private static final double BATTERY_NOMINAL_VOLTAGE_OVERHEAD_VOLTS = 0.5;
