@@ -16,37 +16,62 @@ import org.wpilib.units.measure.Angle;
 
 /**
  * Abstract base class for rotary mechanisms that pivot around an axis. Examples include arms,
- * hoods, and pivots. Supports position control with optional absolute encoder feedback and 3D
- * visualization.
+ * hoods, and pivots. Supports position control with optional absolute encoder feedback.
  *
  * @param <ConfigType> the type which holds the MotorIO implementation's config
  */
 public abstract class RotaryActuator<ConfigType> extends Actuator<ConfigType> {
 
     /**
-     * Contains the data needed to elect to use hard limits in a {@link RotaryActuator}
+     * The physical hard stops of a {@link RotaryActuator}, for mechanisms whose travel is limited.
      *
-     * On a {@link RotaryActuatorReal} w/o an encoder, the motor is zeroed to {@code minAngle} on startup
-     * On a {@link RotaryActuatorSim}, the mechanism starts at {@code minAngle} and these are used as hard limits to the actuator's motion
+     * <p>When present, the motor's encoder is set to {@code minAngle} at construction, so the
+     * mechanism must be resting against its lower hard stop when the robot starts. In a {@link
+     * RotaryActuatorSim}, the simulated mechanism also starts at {@code minAngle} and cannot move
+     * outside {@code [minAngle, maxAngle]}.
      *
-     * @param minAngle The lowest angle the
+     * @param minAngle The angle of the lower hard stop, where the mechanism rests at startup
+     * @param maxAngle The angle of the upper hard stop
      */
     public record HardLimits(Angle minAngle, Angle maxAngle) {
-        // For syntactic sugar
+        /** Returns no hard limits, for a mechanism that can rotate freely. */
         public static Optional<HardLimits> none() {
             return Optional.empty();
         }
 
+        /**
+         * Returns hard limits with the given bounds.
+         *
+         * @param minAngle The angle of the lower hard stop, where the mechanism rests at startup
+         * @param maxAngle The angle of the upper hard stop
+         * @return the hard limits
+         */
         public static Optional<HardLimits> of(Angle minAngle, Angle maxAngle) {
             return Optional.of(new HardLimits(minAngle, maxAngle));
         }
     }
 
+    /**
+     * An absolute encoder attached to a {@link RotaryActuator}.
+     *
+     * @param <E> the type of the absolute encoder's IO implementation
+     * @param name The name the encoder's inputs are logged under
+     * @param io The encoder's IO implementation
+     */
     public record EncoderData<E extends AbsoluteEncoderIO>(String name, E io) {}
 
     protected final AbsoluteEncoderInputsAutoLogged absoluteEncoderInputs = new AbsoluteEncoderInputsAutoLogged();
     protected final Optional<? extends EncoderData<?>> absoluteEncoder;
 
+    /**
+     * Constructs a rotary mechanism.
+     *
+     * @param name Name of the rotary mechanism
+     * @param io MotorIO implementation for the mechanism's motors
+     * @param hardLimits The mechanism's hard stops, or {@link HardLimits#none()} if it can rotate
+     *     freely. When present, the motor's encoder is set to the lower limit.
+     * @param absoluteEncoder The mechanism's absolute encoder, if it has one
+     */
     public RotaryActuator(
             String name,
             MotorIO<ConfigType> io,

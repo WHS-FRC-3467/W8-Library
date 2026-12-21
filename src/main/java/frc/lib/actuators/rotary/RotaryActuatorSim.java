@@ -37,16 +37,23 @@ import org.wpilib.units.measure.Time;
 public class RotaryActuatorSim<ConfigType> extends RotaryActuator<ConfigType> {
 
     /**
-     * Contains the data needed to elect to simulate gravity in {@link RotaryActuatorSim}
+     * Enables gravity in a {@link RotaryActuatorSim}. The mechanism is modeled as a uniform arm
+     * pivoting about one end in a vertical plane, at 0 when horizontal.
      *
      * @param armLength The length of the simulated arm from the pivot point
      */
     public record Gravity(Distance armLength) {
-        // For syntactic sugar
+        /** Returns no gravity, for a mechanism that gravity does not act on (e.g. a turret). */
         public static Optional<Gravity> none() {
             return Optional.empty();
         }
 
+        /**
+         * Returns gravity acting on an arm of the given length.
+         *
+         * @param armLength The length of the simulated arm from the pivot point
+         * @return the gravity settings
+         */
         public static Optional<Gravity> of(Distance armLength) {
             return Optional.of(new Gravity(armLength));
         }
@@ -83,11 +90,12 @@ public class RotaryActuatorSim<ConfigType> extends RotaryActuator<ConfigType> {
      *     An error will be thrown if the MotorIO implementation reports a different number than what
      *     is provided here.
      * @param momentOfInertia The moment of inertia of the rotor in kg*m^2
-     * @param useGravity Whether to simulate gravity effects (applies when orientation is vertical)
-     * @param characteristics RotaryMechCharacteristics object containing arm length, min/max
-     *     angles, starting angle, and axis
-     * @param absoluteEncoder Optional simulated absolute encoder and its log name, for absolute
-     *     encoder feedback
+     * @param gravity The gravity acting on the mechanism, or {@link Gravity#none()} to simulate
+     *     none
+     * @param hardLimits The mechanism's hard stops, or {@link HardLimits#none()} if it can rotate
+     *     freely. When present, the mechanism starts at the lower limit and cannot move past either
+     *     one; otherwise it starts at zero.
+     * @param absoluteEncoder The mechanism's simulated absolute encoder, if it has one
      */
     public RotaryActuatorSim(
             String name,

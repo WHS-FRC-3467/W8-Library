@@ -72,7 +72,6 @@ public class FlywheelActuatorSim<ConfigType> extends FlywheelActuator<ConfigType
      *     An error will be thrown if the MotorIO implementation reports a different number than what
      *     is provided here.
      * @param momentOfInertia The moment of inertia of the flywheel in kg*m^2
-     * @param tolerance The acceptable angular velocity error tolerance for the flywheel in rad/s
      */
     public FlywheelActuatorSim(
             String name,

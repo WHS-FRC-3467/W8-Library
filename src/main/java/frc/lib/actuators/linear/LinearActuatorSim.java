@@ -37,8 +37,7 @@ import org.wpilib.units.measure.Time;
 
 /**
  * A simulated implementation of the LinearActuator class that uses ElevatorSim to simulate the
- * behavior of a linear mechanism at any orientation. The orientation's pitch component (Y-axis
- * rotation) determines the angle from horizontal, affecting gravity simulation.
+ * behavior of a linear mechanism.
  *
  * @param <ConfigType> the type which holds the MotorIO implementation's config
  */
@@ -72,8 +71,10 @@ public class LinearActuatorSim<ConfigType> extends LinearActuator<ConfigType> {
      *     An error will be thrown if the MotorIO implementation reports a different number than what
      *     is provided here.
      * @param mass The mass of the carriage
-     * @param useGravity Whether to simulate gravity effects (applies when orientation is vertical)
-     * @param characteristics The mechanism characteristics including orientation
+     * @param useGravity Whether to simulate gravity. When enabled, the full force of gravity
+     *     pulls the carriage toward {@code minDistance}, as in a vertical elevator extending
+     *     upward. Disable it for a horizontal mechanism.
+     * @param characteristics The mechanism's travel limits, starting distance, and drum radius
      */
     public LinearActuatorSim(
             String name,
@@ -104,11 +105,10 @@ public class LinearActuatorSim<ConfigType> extends LinearActuator<ConfigType> {
          * Both the underlying plant and sim API require an unreduced DCMotor object with the proper number of
          * motors to properly model the gearbox; gearing is manually applied.
          *
-         * Note: ElevatorSim assumes vertical orientation for gravity simulation.
-         * The visualization and 3D pose will correctly reflect any orientation angle,
-         * but physics simulation is most accurate when useGravity=true and orientation
-         * is vertical (pitch = -90° for upward, 90° for downward), or when useGravity=false for
-         * horizontal mechanisms.
+         * Note: ElevatorSim's gravity is always the full force of gravity pulling toward
+         * minDistance, so it is only accurate for a vertical mechanism extending upward
+         * (useGravity=true) or a horizontal one (useGravity=false). Mechanisms at other angles
+         * are approximated.
          */
         sim = new ElevatorSim(
                 motorGroup,
@@ -126,13 +126,8 @@ public class LinearActuatorSim<ConfigType> extends LinearActuator<ConfigType> {
         Time currentTime = RobotController.getMeasureTime();
         double deltaTime = currentTime.minus(lastTime).in(Seconds);
 
-        // Note: ElevatorSim internally simulates gravity for vertical mechanisms (pitch = -90° for
-        // upward, 90° for downward), matching the convention in LinearActuator.java.
-        // For non-vertical mechanisms, the gravity simulation is an approximation since
-        // ElevatorSim doesn't support dynamic gravity angle changes.
-        // The visualization and 3D pose correctly reflect the orientation, but physics
-        // simulation uses the orientation set at construction time.
-        // For accurate physics at arbitrary angles, consider using a custom LinearSystemSim.
+        // For accurate physics at angles other than vertical or horizontal, consider using a
+        // custom LinearSystemSim.
         sim.setInputVoltage(inputs.appliedVoltage.in(Volts));
         sim.update(deltaTime);
         /*

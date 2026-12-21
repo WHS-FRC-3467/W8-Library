@@ -14,6 +14,16 @@ import java.util.Optional;
  * @param <ConfigType> the type which holds the MotorIO implementation's config
  */
 public class RotaryActuatorReal<ConfigType> extends RotaryActuator<ConfigType> {
+    /**
+     * Constructs a real rotary mechanism.
+     *
+     * @param name Name of the rotary mechanism
+     * @param io MotorIO implementation for the mechanism's motors
+     * @param hardLimits The mechanism's hard stops, or {@link HardLimits#none()} if it can rotate
+     *     freely. When present, the motor's encoder is set to the lower limit, so the mechanism must
+     *     be resting against its lower hard stop when the robot starts.
+     * @param absoluteEncoder The mechanism's absolute encoder, if it has one
+     */
     public RotaryActuatorReal(
             String name,
             MotorIO<ConfigType> io,

@@ -44,7 +44,7 @@ import org.wpilib.units.measure.Voltage;
 
 /**
  * Abstract base class for all robot mechanisms that use motors. Provides common functionality for
- * motor control, PID tuning, logging, and visualization. Mechanisms include flywheels, linear
+ * motor control, PID tuning, and logging. Mechanisms include flywheels, linear
  * actuators, and rotary arms.
  *
  * @param <ConfigType> the type which holds the MotorIO implementation's config
