@@ -14,7 +14,13 @@
  */
 package frc.robot.commands.autos;
 
+import frc.robot.subsystems.drive.Drive;
+import frc.robot.subsystems.indexer.Indexer;
+import frc.robot.subsystems.intake.IntakeSuperstructure;
+import frc.robot.subsystems.shooter.ShooterSuperstructure;
+import frc.robot.subsystems.tower.Tower;
 import java.util.List;
+import org.wpilib.command3.Command;
 import org.wpilib.driverstation.Alliance;
 import org.wpilib.driverstation.MatchState;
 import org.wpilib.math.geometry.Pose2d;
@@ -23,6 +29,17 @@ import org.wpilib.math.geometry.Translation2d;
 import org.wpilib.tunable.Selectable;
 
 public class AutoUtil {
+    public interface Auto {
+
+        abstract Command create(AutoCtx ctx);
+
+        abstract List<Pose2d> getPoses();
+
+        abstract String getName();
+    }
+
+    public record AutoCtx(
+            Drive drive, Indexer indexer, IntakeSuperstructure intake, ShooterSuperstructure shooter, Tower tower) {}
 
     private static Pose2d transformPose(Pose2d pose, boolean mirrored) {
         return new Pose2d(

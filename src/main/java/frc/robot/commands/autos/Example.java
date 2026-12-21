@@ -23,7 +23,7 @@ import lombok.Getter;
 import org.wpilib.command3.Command;
 import org.wpilib.math.geometry.Pose2d;
 
-public class Example implements Auto {
+public class Example implements AutoUtil.Auto {
 
     private List<Pose2d> poses = List.of(AutoConstants.TRENCH_START, AutoConstants.BUMP_END, AutoConstants.SHOOT);
 
@@ -43,7 +43,7 @@ public class Example implements Auto {
     }
 
     @Override
-    public Command create(AutoCtx ctx) {
+    public Command create(AutoUtil.AutoCtx ctx) {
         DriveToPoseBase controller = new DriveToPose(ctx.drive(), AutoConstants.DEFAULT_DRIVE_TO_POSE_CONFIG);
 
         return Command.noRequirements(c -> {

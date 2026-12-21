@@ -18,8 +18,6 @@ package frc.robot;
 import frc.lib.util.GamePieceVisualizer;
 import frc.lib.util.PowerProfiler;
 import frc.robot.commands.DriveCommands;
-import frc.robot.commands.autos.Auto;
-import frc.robot.commands.autos.AutoCtx;
 import frc.robot.commands.autos.AutoUtil;
 import frc.robot.commands.autos.Example;
 import frc.robot.subsystems.drive.Drive;
@@ -55,7 +53,7 @@ import org.wpilib.tunable.Tunables;
 public class RobotContainer {
     private final GlobalPoseEstimator robotState = GlobalPoseEstimator.getInstance();
     private final PowerProfiler powerProfiler = PowerProfiler.getInstance();
-    private final Selectable<Auto> autoChooser = new Selectable<>();
+    private final Selectable<AutoUtil.Auto> autoChooser = new Selectable<>();
     public Command autoCommand = null;
     public Pose2d startPose = null;
 
@@ -89,7 +87,7 @@ public class RobotContainer {
 
         Tunables.publish("AutoOptions", autoChooser);
 
-        AutoCtx ctx = new AutoCtx(drive, indexer, intake, shooter, tower);
+        AutoUtil.AutoCtx ctx = new AutoUtil.AutoCtx(drive, indexer, intake, shooter, tower);
 
         AutoUtil.addToChooser(autoChooser, new Example("ExampleLeft", false));
         AutoUtil.addToChooser(autoChooser, new Example("ExampleRight", true));
