@@ -30,7 +30,6 @@ import org.wpilib.tunable.Selectable;
 
 public class AutoUtil {
     public interface Auto {
-
         abstract Command create(AutoCtx ctx);
 
         abstract List<Pose2d> getPoses();

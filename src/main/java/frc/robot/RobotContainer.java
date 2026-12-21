@@ -57,9 +57,6 @@ public class RobotContainer {
     public Command autoCommand = null;
     public Pose2d startPose = null;
 
-    @AutoLogOutput
-    private boolean autoIsOk = false;
-
     // Subsystems
     public final Drive drive;
     private final Indexer indexer;
@@ -98,7 +95,6 @@ public class RobotContainer {
 
             Logger.recordOutput("AutoPreview", poses.toArray(Pose2d[]::new));
             autoCommand = auto.create(ctx);
-            autoIsOk = true;
         });
 
         GamePieceVisualizer algae =
