@@ -17,6 +17,7 @@ package frc.robot.commands.autos;
 import static org.wpilib.units.Units.Meters;
 
 import frc.lib.util.DriveToPoseBase;
+import frc.lib.util.DriveToPoseBase.DriveToPoseConfig;
 import frc.robot.commands.DriveToPose;
 import java.util.List;
 import lombok.Getter;
@@ -48,12 +49,17 @@ public class Example implements AutoUtil.Auto {
 
         return Command.noRequirements(c -> {
                     var poses = getPoses();
+
+                    // Creates an alternate configuration for use elsewhere, without clogging up the sequence to keep
+                    // things easy to read
+                    DriveToPoseConfig highToleranceConfig = AutoConstants.DEFAULT_DRIVE_TO_POSE_CONFIG.toBuilder()
+                            .linearTolerance(Meters.of(1.0))
+                            .build();
+
+                    // Waits for a DtP command with the default configuration to complete before moving on
                     c.await(controller.driveToPose(poses.get(1)));
-                    c.await(controller.driveToPose(
-                            poses.get(2),
-                            AutoConstants.DEFAULT_DRIVE_TO_POSE_CONFIG.toBuilder()
-                                    .linearTolerance(Meters.of(1.0))
-                                    .build()));
+                    // Creates a DtP command with a modified configuration, then waits for it to complete
+                    c.await(controller.driveToPose(poses.get(2), highToleranceConfig));
                 })
                 .named(name);
     }

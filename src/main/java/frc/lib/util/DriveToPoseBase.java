@@ -14,10 +14,7 @@
  */
 package frc.lib.util;
 
-import lombok.AccessLevel;
-import lombok.AllArgsConstructor;
 import lombok.Builder;
-import lombok.ToString;
 import org.wpilib.command3.Command;
 import org.wpilib.math.geometry.Pose2d;
 import org.wpilib.units.measure.Angle;
@@ -31,28 +28,14 @@ import org.wpilib.units.measure.LinearVelocity;
  * Interface containing the implementation necessities for a DriveToPose command factory of any kind.
  */
 public interface DriveToPoseBase {
-    @AllArgsConstructor(access = AccessLevel.PRIVATE)
     @Builder(toBuilder = true)
-    @ToString
-    public class DriveToPoseConfig {
-        public Distance linearTolerance;
-        public Angle angularTolerance;
-        public LinearVelocity maxLinearVelocity;
-        public AngularVelocity maxAngularVelocity;
-        public LinearAcceleration maxLinearAcceleration;
-        public AngularAcceleration maxAngularAcceleration;
-
-        @Override
-        public DriveToPoseConfig clone() {
-            return new DriveToPoseConfig(
-                    linearTolerance,
-                    angularTolerance,
-                    maxLinearVelocity,
-                    maxAngularVelocity,
-                    maxLinearAcceleration,
-                    maxAngularAcceleration);
-        }
-    }
+    public record DriveToPoseConfig(
+            Distance linearTolerance,
+            Angle angularTolerance,
+            LinearVelocity maxLinearVelocity,
+            AngularVelocity maxAngularVelocity,
+            LinearAcceleration maxLinearAcceleration,
+            AngularAcceleration maxAngularAcceleration) {}
 
     /**
      * Create a new drive to pose command with the default {@link DriveToPoseConfig}

@@ -52,8 +52,8 @@ public class DriveToPose implements DriveToPoseBase {
         GlobalPoseEstimator poseEstimator = GlobalPoseEstimator.getInstance();
         angularController.enableContinuousInput(-Math.PI, Math.PI);
 
-        double maxLinearVelocity = config.maxLinearVelocity.in(MetersPerSecond);
-        double maxAngularVelocity = config.maxAngularVelocity.in(RadiansPerSecond);
+        double maxLinearVelocity = config.maxLinearVelocity().in(MetersPerSecond);
+        double maxAngularVelocity = config.maxAngularVelocity().in(RadiansPerSecond);
 
         return Command.requiring(drive)
                 .executing(c -> {
@@ -65,11 +65,12 @@ public class DriveToPose implements DriveToPoseBase {
                     Transform2d transformToTarget = target.minus(poseEstimator.getEstimatedPose());
 
                     boolean withinDistanceTolerance =
-                            Math.abs(transformToTarget.getTranslation().getNorm()) < config.linearTolerance.in(Meters);
+                            Math.abs(transformToTarget.getTranslation().getNorm())
+                                    < config.linearTolerance().in(Meters);
 
                     boolean withinAngularTolerance =
                             Math.abs(transformToTarget.getRotation().getRadians())
-                                    < config.angularTolerance.in(Radians);
+                                    < config.angularTolerance().in(Radians);
 
                     while (!(withinDistanceTolerance && withinAngularTolerance)) {
                         linearController.updatePID();
@@ -96,11 +97,11 @@ public class DriveToPose implements DriveToPoseBase {
                         drive.runVelocity(fieldRelativeSpeed.toRobotRelative(
                                 poseEstimator.getEstimatedPose().getRotation()));
 
-                        withinDistanceTolerance =
-                                Math.abs(linearController.getPositionError()) < config.linearTolerance.in(Meters);
+                        withinDistanceTolerance = Math.abs(linearController.getPositionError())
+                                < config.linearTolerance().in(Meters);
 
-                        withinAngularTolerance =
-                                Math.abs(angularController.getPositionError()) < config.angularTolerance.in(Radians);
+                        withinAngularTolerance = Math.abs(angularController.getPositionError())
+                                < config.angularTolerance().in(Radians);
 
                         c.yield();
                     }
