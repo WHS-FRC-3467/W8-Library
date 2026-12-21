@@ -14,7 +14,6 @@
  */
 package frc.robot.commands.autos;
 
-import frc.lib.util.AutoUtil;
 import java.util.List;
 import lombok.Getter;
 import org.wpilib.command3.Command;

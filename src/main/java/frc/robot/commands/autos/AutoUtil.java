@@ -12,9 +12,8 @@
  * You should have received a copy of the GNU General Public License along with this program. If
  * not, see <https://www.gnu.org/licenses/>.
  */
-package frc.lib.util;
+package frc.robot.commands.autos;
 
-import frc.robot.commands.autos.Auto;
 import java.util.List;
 import org.wpilib.driverstation.Alliance;
 import org.wpilib.driverstation.MatchState;
