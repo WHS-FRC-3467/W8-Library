@@ -47,7 +47,11 @@ public abstract class RotaryActuator<ConfigType> extends Actuator<ConfigType> {
     protected final AbsoluteEncoderInputsAutoLogged absoluteEncoderInputs = new AbsoluteEncoderInputsAutoLogged();
     protected final Optional<? extends EncoderData<?>> absoluteEncoder;
 
-    public RotaryActuator(String name, MotorIO<ConfigType> io, Optional<HardLimits> hardLimits, Optional<? extends EncoderData<?>> absoluteEncoder) {
+    public RotaryActuator(
+            String name,
+            MotorIO<ConfigType> io,
+            Optional<HardLimits> hardLimits,
+            Optional<? extends EncoderData<?>> absoluteEncoder) {
         super(name, io);
         this.absoluteEncoder = absoluteEncoder;
 
