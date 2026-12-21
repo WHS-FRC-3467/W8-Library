@@ -117,27 +117,28 @@ public class IntakeRollerConstants {
      * Touch-free factory method to create a FlywheelActuator instance for the intake roller subsystem. Creates
      * the appropriate mechanism based on the current robot mode (REAL, SIM, or REPLAY).
      *
-     * @return A configured FlywheelActuator instance
+     * @return configured intake roller
      */
-    public static FlywheelActuator<?> getMechanism() {
-        FlywheelActuator<?> mechanism;
-        switch (Constants.CURRENT_MODE) {
-            case REAL ->
-                mechanism = new FlywheelActuatorReal(
-                        NAME, new MotorIOTalonFX(NAME, MOTOR_MODEL, getFXConfig(), LEADER_PORT, FOLLOWERS));
-            case SIM ->
-                mechanism = new FlywheelActuatorSim(
-                        NAME,
-                        new MotorIOTalonFXSim(NAME, MOTOR_TYPE, MOTOR_MODEL, getFXConfig(), LEADER_PORT, FOLLOWERS),
-                        MOTOR_GROUP,
-                        GEARING,
-                        NUM_MOTORS,
-                        MOI,
-                        TOLERANCE);
-            case REPLAY -> mechanism = new FlywheelActuator<>(NAME, new MotorIO() {}) {};
-            default -> throw new IllegalStateException("Unrecognized Robot Mode");
-        }
+    public static IntakeRoller get() {
+        FlywheelActuator<?> mechanism =
+                switch (Constants.CURRENT_MODE) {
+                    case REAL ->
+                        new FlywheelActuatorReal(
+                                NAME, new MotorIOTalonFX(NAME, MOTOR_MODEL, getFXConfig(), LEADER_PORT, FOLLOWERS));
+                    case SIM ->
+                        new FlywheelActuatorSim(
+                                NAME,
+                                new MotorIOTalonFXSim(
+                                        NAME, MOTOR_TYPE, MOTOR_MODEL, getFXConfig(), LEADER_PORT, FOLLOWERS),
+                                MOTOR_GROUP,
+                                GEARING,
+                                NUM_MOTORS,
+                                MOI,
+                                TOLERANCE);
+                    case REPLAY -> new FlywheelActuator<>(NAME, new MotorIO() {}) {};
+                    default -> throw new IllegalStateException("Unrecognized Robot Mode");
+                };
         mechanism.enableTunablePID(PIDSlot.SLOT_0, SLOT0_PID);
-        return mechanism;
+        return new IntakeRoller(mechanism);
     }
 }

@@ -40,7 +40,7 @@ import org.wpilib.units.measure.MomentOfInertia;
 
 /** Constants and factory methods for the shooter flywheel. */
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
-public class FlywheelConstants {
+public class ShooterFlywheelConstants {
     public static final String NAME = "Flywheel";
 
     public static final AngularVelocity MAX_VELOCITY = RotationsPerSecond.of(69.0);
@@ -127,28 +127,29 @@ public class FlywheelConstants {
      * Touch-free factory method to create and configure the flywheel mechanism based on the current robot mode.
      * Selects the appropriate implementation (real, sim, or replay) and enables tunable PID.
      *
-     * @return configured flywheel mechanism
+     * @return configured flywheel
      */
-    public static FlywheelActuator<?> get() {
-        FlywheelActuator<?> mechanism;
-        switch (Constants.CURRENT_MODE) {
-            case REAL ->
-                mechanism = new FlywheelActuatorReal(
-                        NAME, new MotorIOTalonFX(NAME, MOTOR_MODEL, getFXConfig(), LEADER_PORT, FOLLOWERS));
-            case SIM ->
-                mechanism = new FlywheelActuatorSim(
-                        NAME,
-                        new MotorIOTalonFXSim(NAME, MOTOR_TYPE, MOTOR_MODEL, getFXConfig(), LEADER_PORT, FOLLOWERS),
-                        MOTOR_GROUP,
-                        GEARING,
-                        NUM_MOTORS,
-                        MOI,
-                        TOLERANCE);
-            case REPLAY -> mechanism = new FlywheelActuator<>(NAME, new MotorIO() {}) {};
-            default -> throw new IllegalStateException("Unrecognized Robot Mode");
-        }
+    public static ShooterFlywheel get() {
+        FlywheelActuator<?> mechanism =
+                switch (Constants.CURRENT_MODE) {
+                    case REAL ->
+                        new FlywheelActuatorReal(
+                                NAME, new MotorIOTalonFX(NAME, MOTOR_MODEL, getFXConfig(), LEADER_PORT, FOLLOWERS));
+                    case SIM ->
+                        new FlywheelActuatorSim(
+                                NAME,
+                                new MotorIOTalonFXSim(
+                                        NAME, MOTOR_TYPE, MOTOR_MODEL, getFXConfig(), LEADER_PORT, FOLLOWERS),
+                                MOTOR_GROUP,
+                                GEARING,
+                                NUM_MOTORS,
+                                MOI,
+                                TOLERANCE);
+                    case REPLAY -> new FlywheelActuator<>(NAME, new MotorIO() {}) {};
+                    default -> throw new IllegalStateException("Unrecognized Robot Mode");
+                };
         mechanism.enableTunablePID(PIDSlot.SLOT_0, SLOT0_PID);
         mechanism.withRadius(FLYWHEEL_RADIUS);
-        return mechanism;
+        return new ShooterFlywheel(mechanism);
     }
 }

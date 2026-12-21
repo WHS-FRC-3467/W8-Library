@@ -15,17 +15,28 @@
 
 package frc.robot;
 
-import frc.lib.util.GamePieceVisualizer;
 import frc.lib.util.PowerProfiler;
 import frc.robot.commands.DriveCommands;
 import frc.robot.subsystems.drive.Drive;
 import frc.robot.subsystems.drive.DriveConstants;
+import frc.robot.subsystems.indexer.Indexer;
+import frc.robot.subsystems.indexer.IndexerConstants;
+import frc.robot.subsystems.intake.Intake;
+import frc.robot.subsystems.intake.IntakeRoller;
+import frc.robot.subsystems.intake.IntakeRollerConstants;
+import frc.robot.subsystems.intake.IntakeSlide;
+import frc.robot.subsystems.intake.IntakeSlideConstants;
+import frc.robot.subsystems.shooter.Shooter;
+import frc.robot.subsystems.shooter.ShooterFlywheel;
+import frc.robot.subsystems.shooter.ShooterFlywheelConstants;
+import frc.robot.subsystems.shooter.ShooterHood;
+import frc.robot.subsystems.shooter.ShooterHoodConstants;
+import frc.robot.subsystems.superstructure.Superstructure;
+import frc.robot.subsystems.tower.Tower;
+import frc.robot.subsystems.tower.TowerConstants;
 import org.wpilib.command3.button.CommandXboxController;
 import org.wpilib.driverstation.GenericHID;
 import org.wpilib.driverstation.XboxController;
-import org.wpilib.math.geometry.Pose3d;
-import org.wpilib.math.geometry.Rotation3d;
-import org.wpilib.math.geometry.Translation3d;
 
 /**
  * This class is where the bulk of the robot should be declared. Since Command-based is a
@@ -41,21 +52,51 @@ public class RobotContainer {
     // Subsystems
     public final Drive drive;
 
+    private final IntakeSlide intakeSlide;
+    private final IntakeRoller intakeRoller;
+
+    // Coordinates the intake's mechanisms
+    private final Intake intake;
+
+    private final Indexer indexer;
+    private final Tower tower;
+
+    private final ShooterFlywheel flywheel;
+    private final ShooterHood hood;
+
+    // Coordinates the shooter's mechanisms
+    private final Shooter shooter;
+
+    // Coordinates every mechanism above. Bindings and autos talk to this, not to the mechanisms.
+    private final Superstructure superstructure;
+
     // Controller
     private final CommandXboxController controller = new CommandXboxController(0);
 
     /** The container for the robot. Contains subsystems, IO devices, and commands. */
     public RobotContainer() {
         drive = DriveConstants.get();
+
+        intakeSlide = IntakeSlideConstants.get();
+        intakeRoller = IntakeRollerConstants.get();
+
+        intake = new Intake(intakeSlide, intakeRoller);
+
+        indexer = IndexerConstants.get();
+        tower = TowerConstants.get();
+
+        flywheel = ShooterFlywheelConstants.get();
+        hood = ShooterHoodConstants.get();
+
+        shooter = new Shooter(flywheel, hood);
+
+        superstructure = new Superstructure(intake, indexer, tower, shooter);
         // VisionConstants.create();
 
         // Configure the button bindings
         configureButtonBindings();
         // Register mechanisms and generic power channels with the power profiler for logging
         registerMechanismsAndGenerics();
-
-        GamePieceVisualizer algae =
-                new GamePieceVisualizer("Algae", new Pose3d(new Translation3d(3, 3, 1), new Rotation3d(0, 0, 0)));
     }
 
     /**
@@ -67,11 +108,24 @@ public class RobotContainer {
     private void configureButtonBindings() {
         drive.setDefaultCommand(DriveCommands.joystickDrive(
                 drive, () -> -controller.getLeftY(), () -> -controller.getLeftX(), () -> -controller.getRightX()));
+
+        // Buttons only request robot states. The superstructure decides what each mechanism does.
+        controller.leftTrigger().whileTrue(superstructure.intake());
+        controller.rightTrigger().whileTrue(superstructure.score());
+        controller.b().whileTrue(superstructure.eject());
+
+        controller.menu().whileTrue(superstructure.home());
     }
 
     /** Register all of the subsystems' mechanisms and generic power channels. */
     private void registerMechanismsAndGenerics() {
         powerProfiler.setLoopPeriod(Constants.LOOP_PERIOD);
         drive.registerModules(powerProfiler);
+        intakeSlide.registerMechanisms(powerProfiler);
+        intakeRoller.registerMechanisms(powerProfiler);
+        indexer.registerMechanisms(powerProfiler);
+        tower.registerMechanisms(powerProfiler);
+        flywheel.registerMechanisms(powerProfiler);
+        hood.registerMechanisms(powerProfiler);
     }
 }

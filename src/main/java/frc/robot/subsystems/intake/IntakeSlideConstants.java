@@ -55,7 +55,8 @@ import org.wpilib.units.measure.Mass;
 
 /** Constants and factory methods for the intake linear. */
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
-public class IntakeLinearConstants {
+public class IntakeSlideConstants {
+
     public static final String NAME = "Intake Linear";
 
     public static final LinearVelocity CRUISE_VELOCITY = MetersPerSecond.of(1.0);
@@ -144,31 +145,32 @@ public class IntakeLinearConstants {
      * Touch-free factory method to create a LinearActuator instance for the intake linear subsystem. Creates
      * the appropriate mechanism based on the current robot mode (REAL, SIM, or REPLAY).
      *
-     * @return A configured LinearActuator instance
+     * @return configured intake slide
      */
-    public static LinearActuator<?> getMechanism() {
-        LinearActuator<?> mechanism;
-        switch (Constants.CURRENT_MODE) {
-            case REAL ->
-                mechanism = new LinearActuatorReal(
-                        NAME,
-                        new MotorIOTalonFX(NAME, MOTOR_MODEL, getFXConfig(), LEADER_PORT, FOLLOWERS),
-                        CHARACTERISTICS);
-            case SIM ->
-                mechanism = new LinearActuatorSim(
-                        NAME,
-                        new MotorIOTalonFXSim(NAME, MOTOR_TYPE, MOTOR_MODEL, getFXConfig(), LEADER_PORT, FOLLOWERS),
-                        MOTOR_GROUP,
-                        GEARING,
-                        NUM_MOTORS,
-                        CARRIAGE_MASS,
-                        false,
-                        CHARACTERISTICS);
-            case REPLAY -> mechanism = new LinearActuator<>(NAME, CHARACTERISTICS, new MotorIO() {}) {};
-            default -> throw new IllegalStateException("Unrecognized Robot Mode");
-        }
+    public static IntakeSlide get() {
+        LinearActuator<?> mechanism =
+                switch (Constants.CURRENT_MODE) {
+                    case REAL ->
+                        new LinearActuatorReal(
+                                NAME,
+                                new MotorIOTalonFX(NAME, MOTOR_MODEL, getFXConfig(), LEADER_PORT, FOLLOWERS),
+                                CHARACTERISTICS);
+                    case SIM ->
+                        new LinearActuatorSim(
+                                NAME,
+                                new MotorIOTalonFXSim(
+                                        NAME, MOTOR_TYPE, MOTOR_MODEL, getFXConfig(), LEADER_PORT, FOLLOWERS),
+                                MOTOR_GROUP,
+                                GEARING,
+                                NUM_MOTORS,
+                                CARRIAGE_MASS,
+                                false,
+                                CHARACTERISTICS);
+                    case REPLAY -> new LinearActuator<>(NAME, CHARACTERISTICS, new MotorIO() {}) {};
+                    default -> throw new IllegalStateException("Unrecognized Robot Mode");
+                };
         mechanism.enableTunablePID(PIDSlot.SLOT_0, SLOT0_PID);
         mechanism.withRadius(DRUM_RADIUS);
-        return mechanism;
+        return new IntakeSlide(mechanism);
     }
 }

@@ -42,7 +42,7 @@ import org.wpilib.units.measure.MomentOfInertia;
 
 /** Constants and factory methods for the hood. */
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
-public class HoodConstants {
+public class ShooterHoodConstants {
     public static final String NAME = "Hood";
 
     // Actual arm angle from horizontal is 15 to 39 deg
@@ -133,40 +133,41 @@ public class HoodConstants {
      * Touch-free factory method to create and configure the hood mechanism based on the current robot mode.
      * Selects the appropriate implementation (real, sim, or replay) and enables tunable PID.
      *
-     * @return configured hood mechanism
+     * @return configured hood
      */
-    public static RotaryActuator<?, ?> get() {
-        RotaryActuator<?, ?> mechanism;
-        switch (Constants.CURRENT_MODE) {
-            case REAL ->
-                mechanism = new RotaryActuatorReal(
-                        NAME,
-                        new MotorIOTalonFX(NAME, MOTOR_MODEL, getFXConfig(), LEADER_PORT, FOLLOWERS),
-                        CONSTANTS,
-                        ActuatorUtil.getRealEncoder(ENCODER_CONFIG),
-                        ENCODER_NAME);
-            case SIM ->
-                mechanism = new RotaryActuatorSim(
-                        NAME,
-                        new MotorIOTalonFXSim(NAME, MOTOR_TYPE, MOTOR_MODEL, getFXConfig(), LEADER_PORT, FOLLOWERS),
-                        MOTOR_GROUP,
-                        GEARING,
-                        NUM_MOTORS,
-                        MOI,
-                        false,
-                        CONSTANTS,
-                        ActuatorUtil.getSimulatedEncoder(ENCODER_CONFIG),
-                        ENCODER_NAME);
-            case REPLAY ->
-                mechanism = new RotaryActuator<>(
-                        NAME,
-                        CONSTANTS,
-                        new MotorIO() {},
-                        ActuatorUtil.getSimulatedEncoder(ENCODER_CONFIG),
-                        ENCODER_NAME) {};
-            default -> throw new IllegalStateException("Unrecognized Robot Mode");
-        }
+    public static ShooterHood get() {
+        RotaryActuator<?, ?> mechanism =
+                switch (Constants.CURRENT_MODE) {
+                    case REAL ->
+                        new RotaryActuatorReal(
+                                NAME,
+                                new MotorIOTalonFX(NAME, MOTOR_MODEL, getFXConfig(), LEADER_PORT, FOLLOWERS),
+                                CONSTANTS,
+                                ActuatorUtil.getRealEncoder(ENCODER_CONFIG),
+                                ENCODER_NAME);
+                    case SIM ->
+                        new RotaryActuatorSim(
+                                NAME,
+                                new MotorIOTalonFXSim(
+                                        NAME, MOTOR_TYPE, MOTOR_MODEL, getFXConfig(), LEADER_PORT, FOLLOWERS),
+                                MOTOR_GROUP,
+                                GEARING,
+                                NUM_MOTORS,
+                                MOI,
+                                false,
+                                CONSTANTS,
+                                ActuatorUtil.getSimulatedEncoder(ENCODER_CONFIG),
+                                ENCODER_NAME);
+                    case REPLAY ->
+                        new RotaryActuator<>(
+                                NAME,
+                                CONSTANTS,
+                                new MotorIO() {},
+                                ActuatorUtil.getSimulatedEncoder(ENCODER_CONFIG),
+                                ENCODER_NAME) {};
+                    default -> throw new IllegalStateException("Unrecognized Robot Mode");
+                };
         mechanism.enableTunablePID(PIDSlot.SLOT_0, SLOT0_PID);
-        return mechanism;
+        return new ShooterHood(mechanism);
     }
 }
