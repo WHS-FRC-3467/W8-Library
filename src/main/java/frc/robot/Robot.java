@@ -15,6 +15,8 @@
 
 package frc.robot;
 
+import static org.wpilib.units.Units.Seconds;
+
 import com.ctre.phoenix6.swerve.SwerveModuleConstants;
 import com.ctre.phoenix6.swerve.SwerveModuleConstants.DriveMotorArrangement;
 import com.ctre.phoenix6.swerve.SwerveModuleConstants.SteerMotorArrangement;
@@ -40,6 +42,8 @@ public class Robot extends LoggedRobot {
     private final PowerProfiler powerProfiler = PowerProfiler.getInstance();
 
     public Robot() {
+        super(Constants.LOOP_PERIOD.in(Seconds));
+
         // Record metadata
         Logger.recordMetadata("ProjectName", BuildConstants.MAVEN_NAME);
         Logger.recordMetadata("BuildDate", BuildConstants.BUILD_DATE);
