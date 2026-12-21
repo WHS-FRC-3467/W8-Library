@@ -132,8 +132,7 @@ public class TowerConstants {
                         MOTOR_GROUP,
                         GEARING,
                         NUM_MOTORS,
-                        MOI,
-                        TOLERANCE);
+                        MOI);
             case REPLAY -> mechanism = new FlywheelActuator<>(NAME, new MotorIO<>() {}) {};
             default -> throw new IllegalStateException("Unrecognized Robot Mode");
         }

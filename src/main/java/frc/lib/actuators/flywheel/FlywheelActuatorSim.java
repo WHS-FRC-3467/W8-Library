@@ -34,7 +34,6 @@ import org.wpilib.units.measure.Angle;
 import org.wpilib.units.measure.AngularVelocity;
 import org.wpilib.units.measure.MomentOfInertia;
 import org.wpilib.units.measure.Time;
-import org.wpilib.util.Color;
 
 /**
  * A simulated implementation of the FlywheelActuator abstract class that uses FlywheelSim to
@@ -47,8 +46,6 @@ public class FlywheelActuatorSim<ConfigType> extends FlywheelActuator<ConfigType
     private final MotorIOSim<ConfigType> simIO;
 
     private final FlywheelSim sim;
-    private final FlywheelActuatorVisualizer visualizer;
-    private final AngularVelocity tolerance;
     private final double rotorToMechanismRatio;
     private final int numMotors;
 
@@ -83,8 +80,7 @@ public class FlywheelActuatorSim<ConfigType> extends FlywheelActuator<ConfigType
             DCMotor motorGroup,
             double rotorToMechanismRatio,
             int numMotors,
-            MomentOfInertia momentOfInertia,
-            AngularVelocity tolerance) {
+            MomentOfInertia momentOfInertia) {
         super(name, io);
 
         if (!Double.isFinite(rotorToMechanismRatio) || rotorToMechanismRatio <= 0.0) {
@@ -102,7 +98,6 @@ public class FlywheelActuatorSim<ConfigType> extends FlywheelActuator<ConfigType
         this.simIO = io;
         this.rotorToMechanismRatio = rotorToMechanismRatio;
         this.numMotors = numMotors;
-        this.tolerance = tolerance;
 
         /*
          * Both the sim API and plant require an unreduced DCMotor object with the proper number of motors to properly
@@ -112,8 +107,6 @@ public class FlywheelActuatorSim<ConfigType> extends FlywheelActuator<ConfigType
                 Models.flywheelFromPhysicalConstants(
                         motorGroup, momentOfInertia.in(KilogramSquareMeters), rotorToMechanismRatio),
                 motorGroup);
-
-        visualizer = new FlywheelActuatorVisualizer(name);
     }
 
     @Override
@@ -173,13 +166,6 @@ public class FlywheelActuatorSim<ConfigType> extends FlywheelActuator<ConfigType
             throw new IllegalStateException(String.format(
                     "Inconsistent motor count: " + "MotorIO reports %d, simulation configured %d",
                     getNumberOfMotors(), numMotors));
-        }
-
-        visualizer.setAngle(inputs.position);
-        if (inputs.velocityError != null && inputs.velocityError.isNear(RadiansPerSecond.zero(), tolerance)) {
-            visualizer.setColor(Color.GREEN);
-        } else {
-            visualizer.setColor(Color.BLACK);
         }
     }
 
