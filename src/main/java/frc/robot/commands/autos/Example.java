@@ -15,20 +15,17 @@
 package frc.robot.commands.autos;
 
 import frc.lib.util.AutoUtil;
-
+import java.util.List;
 import lombok.Getter;
-
 import org.wpilib.command3.Command;
 import org.wpilib.math.geometry.Pose2d;
 
-import java.util.List;
-
 public class Example implements Auto {
 
-    private List<Pose2d> poses =
-            List.of(AutoConstants.TRENCH_START, AutoConstants.BUMP_END, AutoConstants.SHOOT);
+    private List<Pose2d> poses = List.of(AutoConstants.TRENCH_START, AutoConstants.BUMP_END, AutoConstants.SHOOT);
 
-    @Getter private final String name;
+    @Getter
+    private final String name;
 
     private final boolean isMirrored;
 
@@ -45,12 +42,11 @@ public class Example implements Auto {
     @Override
     public Command create(AutoCtx ctx) {
 
-        return Command.noRequirements(
-                        c -> {
-                            var poses = getPoses();
-                            c.await(ctx.driveToPose(poses.get(1)));
-                            c.await(ctx.driveToPose(poses.get(2)));
-                        })
+        return Command.noRequirements(c -> {
+                    var poses = getPoses();
+                    c.await(ctx.driveToPose(poses.get(1)));
+                    c.await(ctx.driveToPose(poses.get(2)));
+                })
                 .named(name);
     }
 }

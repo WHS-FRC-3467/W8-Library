@@ -15,15 +15,15 @@
 
 package frc.robot;
 
+import static org.wpilib.units.Units.Seconds;
+
 import com.ctre.phoenix6.swerve.SwerveModuleConstants;
 import com.ctre.phoenix6.swerve.SwerveModuleConstants.DriveMotorArrangement;
 import com.ctre.phoenix6.swerve.SwerveModuleConstants.SteerMotorArrangement;
-
 import frc.lib.util.BatteryModel;
 import frc.lib.util.PowerProfiler;
 import frc.robot.Constants.Mode;
 import frc.robot.subsystems.drive.DriveConstants;
-
 import org.littletonrobotics.junction.LogFileUtil;
 import org.littletonrobotics.junction.LoggedRobot;
 import org.littletonrobotics.junction.Logger;
@@ -43,6 +43,8 @@ public class Robot extends LoggedRobot {
     private final RobotContainer robotContainer;
 
     public Robot() {
+        super(Constants.LOOP_PERIOD.in(Seconds));
+
         // Record metadata
         Logger.recordMetadata("ProjectName", BuildConstants.MAVEN_NAME);
         Logger.recordMetadata("BuildDate", BuildConstants.BUILD_DATE);
@@ -73,8 +75,7 @@ public class Robot extends LoggedRobot {
                 setUseTiming(false); // Run as fast as possible
                 String logPath = LogFileUtil.findReplayLog();
                 Logger.setReplaySource(new WPILOGReader(logPath));
-                Logger.addDataReceiver(
-                        new WPILOGWriter(LogFileUtil.addPathSuffix(logPath, "_sim")));
+                Logger.addDataReceiver(new WPILOGWriter(LogFileUtil.addPathSuffix(logPath, "_sim")));
             }
         }
 
@@ -82,13 +83,9 @@ public class Robot extends LoggedRobot {
         Logger.start();
 
         // Check for valid swerve config
-        var modules =
-                new SwerveModuleConstants[] {
-                    DriveConstants.FrontLeft,
-                    DriveConstants.FrontRight,
-                    DriveConstants.BackLeft,
-                    DriveConstants.BackRight
-                };
+        var modules = new SwerveModuleConstants[] {
+            DriveConstants.FrontLeft, DriveConstants.FrontRight, DriveConstants.BackLeft, DriveConstants.BackRight
+        };
         for (var constants : modules) {
             if (constants.DriveMotorType != DriveMotorArrangement.TalonFX_Integrated
                     || constants.SteerMotorType != SteerMotorArrangement.TalonFX_Integrated) {
@@ -154,8 +151,7 @@ public class Robot extends LoggedRobot {
     /** This function is called once when teleop is enabled. */
     @Override
     public void teleopInit() {
-        if (robotContainer.autoCommand != null)
-            Scheduler.getDefault().cancel(robotContainer.autoCommand);
+        if (robotContainer.autoCommand != null) Scheduler.getDefault().cancel(robotContainer.autoCommand);
     }
 
     /** This function is called periodically during operator control. */
