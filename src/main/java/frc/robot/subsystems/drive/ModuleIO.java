@@ -55,14 +55,14 @@ public interface ModuleIO {
     /**
      * Run the drive motor at the specified open loop value.
      *
-     * @param output Open loop output value (-12 to 12 volts)
+     * @param output Open loop output value
      */
     public default void setDriveOpenLoop(double output) {}
 
     /**
      * Run the turn motor at the specified open loop value.
      *
-     * @param output Open loop output value (-12 to 12 volts)
+     * @param output Open loop output value
      */
     public default void setTurnOpenLoop(double output) {}
 

@@ -16,12 +16,15 @@
 package frc.robot.subsystems.drive;
 
 import static org.wpilib.units.Units.Amps;
+import static org.wpilib.units.Units.Seconds;
 
 import com.ctre.phoenix6.configs.CANcoderConfiguration;
 import com.ctre.phoenix6.configs.TalonFXConfiguration;
 import com.ctre.phoenix6.swerve.SwerveModuleConstants;
 import frc.lib.actuators.MotorSimCalcs;
 import frc.lib.util.BatteryModel;
+import frc.robot.Constants;
+
 import org.wpilib.math.controller.PIDController;
 import org.wpilib.math.geometry.Rotation2d;
 import org.wpilib.math.system.DCMotor;
@@ -57,6 +60,8 @@ public class ModuleIOSim implements ModuleIO {
     /** See {@link #DRIVE_MOTOR_MODEL}. */
     private static final DCMotor TURN_MOTOR_MODEL = DCMotor.getKrakenX44Foc(1);
 
+    private final static double LOOP_PERIOD_SECONDS = Constants.LOOP_PERIOD.in(Seconds);
+
     private final DCMotorSim driveSim;
     private final DCMotorSim turnSim;
 
@@ -67,8 +72,8 @@ public class ModuleIOSim implements ModuleIO {
 
     private boolean driveClosedLoop = false;
     private boolean turnClosedLoop = false;
-    private final PIDController driveController = new PIDController(DRIVE_KP, 0, DRIVE_KD);
-    private final PIDController turnController = new PIDController(TURN_KP, 0, TURN_KD);
+    private final PIDController driveController = new PIDController(DRIVE_KP, 0, DRIVE_KD, LOOP_PERIOD_SECONDS);
+    private final PIDController turnController = new PIDController(TURN_KP, 0, TURN_KD, LOOP_PERIOD_SECONDS);
     private double driveFFVolts = 0.0;
 
     // Electrical

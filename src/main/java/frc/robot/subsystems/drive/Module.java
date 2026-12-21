@@ -106,7 +106,7 @@ public class Module {
     /**
      * Runs the module with the specified output while controlling to zero degrees.
      *
-     * @param output Drive motor output voltage
+     * @param output Drive motor output voltage or torque current
      */
     public void runCharacterization(double output) {
         io.setDriveOpenLoop(output);

@@ -288,7 +288,9 @@ public class Drive implements Mechanism {
     /**
      * Runs the drive in a straight line with the specified drive output.
      *
-     * @param output Drive output voltage (-12 to 12)
+     * @param output Drive output voltage (-12 V to 12 V) or torque current to execute the straight
+     * line motion depending on the closed-loop control type specified in
+     * {@link frc.robot.subsystems.drive.DriveConstants}.
      */
     public void runCharacterization(double output) {
         for (int i = 0; i < 4; i++) {
