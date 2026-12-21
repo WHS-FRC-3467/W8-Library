@@ -19,7 +19,6 @@ import frc.lib.util.GamePieceVisualizer;
 import frc.lib.util.PowerProfiler;
 import frc.robot.commands.DriveCommands;
 import frc.robot.commands.autos.AutoUtil;
-import frc.robot.commands.autos.Example;
 import frc.robot.subsystems.drive.Drive;
 import frc.robot.subsystems.drive.DriveConstants;
 import frc.robot.subsystems.indexer.Indexer;
@@ -30,18 +29,13 @@ import frc.robot.subsystems.shooter.ShooterSuperstructure;
 import frc.robot.subsystems.shooter.ShooterSuperstructureConstants;
 import frc.robot.subsystems.tower.Tower;
 import frc.robot.subsystems.tower.TowerConstants;
-import org.littletonrobotics.junction.AutoLogOutput;
-import org.littletonrobotics.junction.Logger;
-import org.wpilib.command3.Command;
+import lombok.Getter;
 import org.wpilib.command3.button.CommandXboxController;
 import org.wpilib.driverstation.GenericHID;
 import org.wpilib.driverstation.XboxController;
-import org.wpilib.math.geometry.Pose2d;
 import org.wpilib.math.geometry.Pose3d;
 import org.wpilib.math.geometry.Rotation3d;
 import org.wpilib.math.geometry.Translation3d;
-import org.wpilib.tunable.Selectable;
-import org.wpilib.tunable.Tunables;
 
 /**
  * This class is where the bulk of the robot should be declared. Since Command-based is a
@@ -53,9 +47,6 @@ import org.wpilib.tunable.Tunables;
 public class RobotContainer {
     private final GlobalPoseEstimator robotState = GlobalPoseEstimator.getInstance();
     private final PowerProfiler powerProfiler = PowerProfiler.getInstance();
-    private final Selectable<AutoUtil.Auto> autoChooser = new Selectable<>();
-    public Command autoCommand = null;
-    public Pose2d startPose = null;
 
     // Subsystems
     public final Drive drive;
@@ -66,6 +57,9 @@ public class RobotContainer {
 
     // Controller
     private final CommandXboxController controller = new CommandXboxController(0);
+
+    @Getter
+    private final AutoHandler autoHandler;
 
     /** The container for the robot. Contains subsystems, IO devices, and commands. */
     public RobotContainer() {
@@ -82,20 +76,8 @@ public class RobotContainer {
         // Register mechanisms and generic power channels with the power profiler for logging
         //  registerMechanismsAndGenerics();
 
-        Tunables.publish("AutoOptions", autoChooser);
-
         AutoUtil.AutoCtx ctx = new AutoUtil.AutoCtx(drive, indexer, intake, shooter, tower);
-
-        AutoUtil.addToChooser(autoChooser, new Example("ExampleLeft", false));
-        AutoUtil.addToChooser(autoChooser, new Example("ExampleRight", true));
-        autoChooser.onChange(auto -> {
-            var poses = auto.getPoses();
-            if (poses.size() > 1) startPose = poses.get(0);
-            else return;
-
-            Logger.recordOutput("AutoPreview", poses.toArray(Pose2d[]::new));
-            autoCommand = auto.create(ctx);
-        });
+        autoHandler = new AutoHandler(ctx);
 
         GamePieceVisualizer algae =
                 new GamePieceVisualizer("Algae", new Pose3d(new Translation3d(3, 3, 1), new Rotation3d(0, 0, 0)));

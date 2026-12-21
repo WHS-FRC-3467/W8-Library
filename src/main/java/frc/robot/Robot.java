@@ -138,10 +138,7 @@ public class Robot extends LoggedRobot {
      */
     @Override
     public void autonomousInit() {
-        if (robotContainer.autoCommand != null && robotContainer.startPose != null) {
-            Scheduler.getDefault().schedule(robotContainer.autoCommand);
-            GlobalPoseEstimator.getInstance().resetPose(robotContainer.startPose);
-        }
+        robotContainer.getAutoHandler().startAuto();
     }
 
     /** This function is called periodically during autonomous. */
@@ -151,7 +148,7 @@ public class Robot extends LoggedRobot {
     /** This function is called once when teleop is enabled. */
     @Override
     public void teleopInit() {
-        if (robotContainer.autoCommand != null) Scheduler.getDefault().cancel(robotContainer.autoCommand);
+        robotContainer.getAutoHandler().cancelAuto();
     }
 
     /** This function is called periodically during operator control. */
