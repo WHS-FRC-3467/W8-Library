@@ -14,6 +14,10 @@
  */
 package frc.robot.commands.autos;
 
+import static org.wpilib.units.Units.Meters;
+
+import frc.lib.util.DriveToPoseBase;
+import frc.robot.commands.DriveToPose;
 import java.util.List;
 import lombok.Getter;
 import org.wpilib.command3.Command;
@@ -40,11 +44,14 @@ public class Example implements Auto {
 
     @Override
     public Command create(AutoCtx ctx) {
+        DriveToPoseBase controller = new DriveToPose(ctx.drive());
 
         return Command.noRequirements(c -> {
                     var poses = getPoses();
-                    c.await(ctx.driveToPose(poses.get(1)));
-                    c.await(ctx.driveToPose(poses.get(2)));
+                    c.await(controller.driveToPose(AutoConstants.defaultDriveToPoseConfig(poses.get(1))));
+                    c.await(controller.driveToPose(AutoConstants.defaultDriveToPoseConfig(poses.get(2)).toBuilder()
+                            .linearTolerance(Meters.of(1.0))
+                            .build()));
                 })
                 .named(name);
     }

@@ -15,13 +15,6 @@
 
 package frc.robot;
 
-import static org.wpilib.units.Units.Degrees;
-import static org.wpilib.units.Units.Meters;
-import static org.wpilib.units.Units.MetersPerSecondPerSecond;
-import static org.wpilib.units.Units.RotationsPerSecond;
-import static org.wpilib.units.Units.RotationsPerSecondPerSecond;
-
-import frc.lib.util.DriveToPoseBase.DriveToPoseConfig;
 import frc.lib.util.GamePieceVisualizer;
 import frc.lib.util.PowerProfiler;
 import frc.robot.commands.DriveCommands;
@@ -96,20 +89,7 @@ public class RobotContainer {
 
         Tunables.publish("AutoOptions", autoChooser);
 
-        AutoCtx ctx = new AutoCtx(
-                drive,
-                indexer,
-                intake,
-                shooter,
-                tower,
-                new DriveToPoseConfig(
-                        new Pose2d(),
-                        Meters.of(0.2),
-                        Degrees.of(90.0),
-                        DriveConstants.kSpeedAt12Volts,
-                        RotationsPerSecond.of(3.0),
-                        MetersPerSecondPerSecond.of(10.0),
-                        RotationsPerSecondPerSecond.of(20.0)));
+        AutoCtx ctx = new AutoCtx(drive, indexer, intake, shooter, tower);
 
         AutoUtil.addToChooser(autoChooser, new Example("ExampleLeft", false));
         AutoUtil.addToChooser(autoChooser, new Example("ExampleRight", true));

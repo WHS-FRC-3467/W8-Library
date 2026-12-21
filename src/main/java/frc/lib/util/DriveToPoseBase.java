@@ -14,7 +14,9 @@
  */
 package frc.lib.util;
 
+import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
+import lombok.Builder;
 import lombok.ToString;
 import org.wpilib.command3.Command;
 import org.wpilib.math.geometry.Pose2d;
@@ -27,7 +29,8 @@ import org.wpilib.units.measure.LinearVelocity;
 
 @FunctionalInterface
 public interface DriveToPoseBase {
-    @AllArgsConstructor
+    @AllArgsConstructor(access = AccessLevel.PRIVATE)
+    @Builder(toBuilder = true)
     @ToString
     public class DriveToPoseConfig {
         public Pose2d target;
