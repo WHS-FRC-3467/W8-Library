@@ -28,9 +28,10 @@ public abstract class RotaryActuator<ConfigType> extends Actuator<ConfigType> {
     public static record RotaryMechCharacteristics(
             Distance armLength, Angle minAngle, Angle maxAngle, Angle startingAngle) {}
 
+    public record EncoderData<E extends AbsoluteEncoderIO>(String name, E io) {}
+
     protected final AbsoluteEncoderInputsAutoLogged absoluteEncoderInputs = new AbsoluteEncoderInputsAutoLogged();
-    protected final Optional<? extends AbsoluteEncoderIO> absoluteEncoder;
-    private final String encoderName;
+    protected final Optional<? extends EncoderData<?>> absoluteEncoder;
 
     private final RotaryActuatorVisualizer visualizer;
 
@@ -38,11 +39,9 @@ public abstract class RotaryActuator<ConfigType> extends Actuator<ConfigType> {
             String name,
             RotaryMechCharacteristics characteristics,
             MotorIO<ConfigType> io,
-            Optional<? extends AbsoluteEncoderIO> absoluteEncoder,
-            String encoderName) {
+            Optional<? extends EncoderData<?>> absoluteEncoder) {
         super(name, io);
         this.absoluteEncoder = absoluteEncoder;
-        this.encoderName = encoderName;
         visualizer = new RotaryActuatorVisualizer(name, characteristics);
     }
 
@@ -82,14 +81,14 @@ public abstract class RotaryActuator<ConfigType> extends Actuator<ConfigType> {
 
         // Finally, update and log absolute encoder inputs if present.
         absoluteEncoder.ifPresent(encoder -> {
-            encoder.updateInputs(absoluteEncoderInputs);
-            Logger.processInputs(encoderName, absoluteEncoderInputs);
+            encoder.io().updateInputs(absoluteEncoderInputs);
+            Logger.processInputs(encoder.name(), absoluteEncoderInputs);
         });
     }
 
     @Override
     public void close() {
         super.close();
-        absoluteEncoder.ifPresent(AbsoluteEncoderIO::close);
+        absoluteEncoder.ifPresent(encoder -> encoder.io().close());
     }
 }

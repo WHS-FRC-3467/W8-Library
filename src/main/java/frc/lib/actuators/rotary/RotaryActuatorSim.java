@@ -68,9 +68,8 @@ public class RotaryActuatorSim<ConfigType> extends RotaryActuator<ConfigType> {
      * @param useGravity Whether to simulate gravity effects (applies when orientation is vertical)
      * @param characteristics RotaryMechCharacteristics object containing arm length, min/max
      *     angles, starting angle, and axis
-     * @param absoluteEncoder Optional AbsoluteEncoderIOSim implementation for absolute encoder
-     *     feedback
-     * @param encoderName Name of the absolute encoder (used for logging)
+     * @param absoluteEncoder Optional simulated absolute encoder and its log name, for absolute
+     *     encoder feedback
      */
     public RotaryActuatorSim(
             String name,
@@ -81,9 +80,8 @@ public class RotaryActuatorSim<ConfigType> extends RotaryActuator<ConfigType> {
             MomentOfInertia momentOfInertia,
             Boolean useGravity,
             RotaryMechCharacteristics characteristics,
-            Optional<AbsoluteEncoderIOSim> absoluteEncoder,
-            String encoderName) {
-        super(name, characteristics, io, absoluteEncoder, encoderName);
+            Optional<EncoderData<AbsoluteEncoderIOSim>> absoluteEncoder) {
+        super(name, characteristics, io, absoluteEncoder);
 
         if (!Double.isFinite(rotorToMechanismRatio) || rotorToMechanismRatio <= 0.0) {
             throw new IllegalArgumentException("Rotor-to-mechanism ratio must be greater than zero and finite.");
@@ -98,7 +96,7 @@ public class RotaryActuatorSim<ConfigType> extends RotaryActuator<ConfigType> {
             throw new IllegalArgumentException("momentOfInertia must be greater than zero!");
 
         this.simMotorIO = io;
-        this.simEncoderIO = absoluteEncoder;
+        this.simEncoderIO = absoluteEncoder.map(EncoderData::io);
 
         this.rotorToMechanismRatio = rotorToMechanismRatio;
         this.numMotors = numMotors;

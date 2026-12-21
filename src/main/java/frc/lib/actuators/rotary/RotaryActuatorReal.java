@@ -4,7 +4,6 @@
 
 package frc.lib.actuators.rotary;
 
-import frc.lib.io.absoluteencoder.AbsoluteEncoderIO;
 import frc.lib.io.motor.MotorIO;
 import java.util.Optional;
 
@@ -19,8 +18,7 @@ public class RotaryActuatorReal<ConfigType> extends RotaryActuator<ConfigType> {
             String name,
             MotorIO<ConfigType> io,
             RotaryMechCharacteristics characteristics,
-            Optional<AbsoluteEncoderIO> absoluteEncoder,
-            String encoderName) {
-        super(name, characteristics, io, absoluteEncoder, encoderName);
+            Optional<? extends EncoderData<?>> absoluteEncoder) {
+        super(name, characteristics, io, absoluteEncoder);
     }
 }

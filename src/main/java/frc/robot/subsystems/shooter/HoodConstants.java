@@ -17,6 +17,7 @@ import com.ctre.phoenix6.sim.TalonFXSimState.MotorType;
 import frc.lib.actuators.ActuatorUtil;
 import frc.lib.actuators.ActuatorUtil.EncoderConfig;
 import frc.lib.actuators.rotary.RotaryActuator;
+import frc.lib.actuators.rotary.RotaryActuator.EncoderData;
 import frc.lib.actuators.rotary.RotaryActuator.RotaryMechCharacteristics;
 import frc.lib.actuators.rotary.RotaryActuatorReal;
 import frc.lib.actuators.rotary.RotaryActuatorSim;
@@ -142,8 +143,7 @@ public class HoodConstants {
                         NAME,
                         new MotorIOTalonFX(NAME, MOTOR_MODEL, getFXConfig(), LEADER_PORT, FOLLOWERS),
                         CONSTANTS,
-                        ActuatorUtil.getRealEncoder(ENCODER_CONFIG),
-                        ENCODER_NAME);
+                        ActuatorUtil.getRealEncoder(ENCODER_CONFIG).map(e -> new EncoderData<>(ENCODER_NAME, e)));
             case SIM ->
                 mechanism = new RotaryActuatorSim<>(
                         NAME,
@@ -154,15 +154,14 @@ public class HoodConstants {
                         MOI,
                         false,
                         CONSTANTS,
-                        ActuatorUtil.getSimulatedEncoder(ENCODER_CONFIG),
-                        ENCODER_NAME);
+                        ActuatorUtil.getSimulatedEncoder(ENCODER_CONFIG).map(e -> new EncoderData<>(ENCODER_NAME, e)));
             case REPLAY ->
                 mechanism = new RotaryActuator<>(
                         NAME,
                         CONSTANTS,
                         new MotorIO<>() {},
-                        ActuatorUtil.getSimulatedEncoder(ENCODER_CONFIG),
-                        ENCODER_NAME) {};
+                        ActuatorUtil.getSimulatedEncoder(ENCODER_CONFIG)
+                                .map(e -> new EncoderData<>(ENCODER_NAME, e))) {};
             default -> throw new IllegalStateException("Unrecognized Robot Mode");
         }
         mechanism.enableTunablePID(PIDSlot.SLOT_0, SLOT0_PID);
