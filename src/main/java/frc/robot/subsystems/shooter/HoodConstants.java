@@ -17,7 +17,6 @@ import com.ctre.phoenix6.sim.TalonFXSimState.MotorType;
 import frc.lib.actuators.ActuatorUtil;
 import frc.lib.actuators.ActuatorUtil.EncoderConfig;
 import frc.lib.actuators.rotary.RotaryActuator;
-import frc.lib.actuators.rotary.RotaryActuator.RotaryAxis;
 import frc.lib.actuators.rotary.RotaryActuator.RotaryMechCharacteristics;
 import frc.lib.actuators.rotary.RotaryActuatorReal;
 import frc.lib.actuators.rotary.RotaryActuatorSim;
@@ -53,7 +52,7 @@ public class HoodConstants {
     public static final Distance ARM_LENGTH = Inches.of(6.9);
 
     public static final RotaryMechCharacteristics CONSTANTS =
-            new RotaryMechCharacteristics(ARM_LENGTH, MIN_ANGLE, MAX_ANGLE, STARTING_ANGLE, RotaryAxis.PITCH);
+            new RotaryMechCharacteristics(ARM_LENGTH, MIN_ANGLE, MAX_ANGLE, STARTING_ANGLE);
 
     public static final Angle TOLERANCE = Degrees.of(1.5);
 

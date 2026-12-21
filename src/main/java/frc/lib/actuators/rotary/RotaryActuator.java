@@ -25,14 +25,8 @@ import org.wpilib.units.measure.Distance;
  */
 public abstract class RotaryActuator<ConfigType> extends Actuator<ConfigType> {
 
-    public enum RotaryAxis {
-        PITCH,
-        YAW,
-        ROLL
-    }
-
     public static record RotaryMechCharacteristics(
-            Distance armLength, Angle minAngle, Angle maxAngle, Angle startingAngle, RotaryAxis axis) {}
+            Distance armLength, Angle minAngle, Angle maxAngle, Angle startingAngle) {}
 
     protected final AbsoluteEncoderInputsAutoLogged absoluteEncoderInputs = new AbsoluteEncoderInputsAutoLogged();
     protected final Optional<? extends AbsoluteEncoderIO> absoluteEncoder;
