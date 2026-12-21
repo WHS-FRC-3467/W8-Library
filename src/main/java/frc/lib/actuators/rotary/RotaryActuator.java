@@ -23,14 +23,35 @@ import org.wpilib.units.measure.Angle;
  */
 public abstract class RotaryActuator<ConfigType> extends Actuator<ConfigType> {
 
+    /**
+     * Contains the data needed to elect to use hard limits in a {@link RotaryActuator}
+     *
+     * On a {@link RotaryActuatorReal} w/o an encoder, the motor is zeroed to {@code minAngle} on startup
+     * On a {@link RotaryActuatorSim}, the mechanism starts at {@code minAngle} and these are used as hard limits to the actuator's motion
+     *
+     * @param minAngle The lowest angle the
+     */
+    public record HardLimits(Angle minAngle, Angle maxAngle) {
+        // For syntactic sugar
+        public static Optional<HardLimits> none() {
+            return Optional.empty();
+        }
+
+        public static Optional<HardLimits> of(Angle minAngle, Angle maxAngle) {
+            return Optional.of(new HardLimits(minAngle, maxAngle));
+        }
+    }
+
     public record EncoderData<E extends AbsoluteEncoderIO>(String name, E io) {}
 
     protected final AbsoluteEncoderInputsAutoLogged absoluteEncoderInputs = new AbsoluteEncoderInputsAutoLogged();
     protected final Optional<? extends EncoderData<?>> absoluteEncoder;
 
-    public RotaryActuator(String name, MotorIO<ConfigType> io, Optional<? extends EncoderData<?>> absoluteEncoder) {
+    public RotaryActuator(String name, MotorIO<ConfigType> io, Optional<HardLimits> hardLimits, Optional<? extends EncoderData<?>> absoluteEncoder) {
         super(name, io);
         this.absoluteEncoder = absoluteEncoder;
+
+        hardLimits.ifPresent(l -> io.setEncoderPosition(l.minAngle()));
     }
 
     // Checks if mechanism is near a goal position within a specified tolerance

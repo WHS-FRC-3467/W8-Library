@@ -14,7 +14,11 @@ import java.util.Optional;
  * @param <ConfigType> the type which holds the MotorIO implementation's config
  */
 public class RotaryActuatorReal<ConfigType> extends RotaryActuator<ConfigType> {
-    public RotaryActuatorReal(String name, MotorIO<ConfigType> io, Optional<? extends EncoderData<?>> absoluteEncoder) {
-        super(name, io, absoluteEncoder);
+    public RotaryActuatorReal(
+            String name,
+            MotorIO<ConfigType> io,
+            Optional<HardLimits> hardLimits,
+            Optional<? extends EncoderData<?>> absoluteEncoder) {
+        super(name, io, hardLimits, absoluteEncoder);
     }
 }

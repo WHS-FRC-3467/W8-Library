@@ -20,7 +20,7 @@ import frc.lib.actuators.rotary.RotaryActuator.EncoderData;
 import frc.lib.actuators.rotary.RotaryActuatorReal;
 import frc.lib.actuators.rotary.RotaryActuatorSim;
 import frc.lib.actuators.rotary.RotaryActuatorSim.Gravity;
-import frc.lib.actuators.rotary.RotaryActuatorSim.HardLimits;
+import frc.lib.actuators.rotary.RotaryActuator.HardLimits;
 import frc.lib.io.motor.MotorIO;
 import frc.lib.io.motor.MotorIO.PIDSlot;
 import frc.lib.io.motor.MotorIOTalonFX;
@@ -134,6 +134,7 @@ public class HoodConstants {
                 mechanism = new RotaryActuatorReal<>(
                         NAME,
                         new MotorIOTalonFX(NAME, MOTOR_MODEL, getFXConfig(), LEADER_PORT, FOLLOWERS),
+                        HardLimits.of(MIN_ANGLE, MAX_ANGLE),
                         ActuatorUtil.getRealEncoder(ENCODER_CONFIG).map(e -> new EncoderData<>(ENCODER_NAME, e)));
             case SIM ->
                 mechanism = new RotaryActuatorSim<>(
@@ -150,6 +151,7 @@ public class HoodConstants {
                 mechanism = new RotaryActuator<>(
                         NAME,
                         new MotorIO<>() {},
+                        HardLimits.of(MIN_ANGLE, MAX_ANGLE),
                         ActuatorUtil.getSimulatedEncoder(ENCODER_CONFIG)
                                 .map(e -> new EncoderData<>(ENCODER_NAME, e))) {};
             default -> throw new IllegalStateException("Unrecognized Robot Mode");

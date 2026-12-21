@@ -52,22 +52,6 @@ public class RotaryActuatorSim<ConfigType> extends RotaryActuator<ConfigType> {
         }
     }
 
-    /**
-     * Contains the data needed to elect to use hard limits in a a {@link RotaryActuatorSim}
-     *
-     * @param minAngle The lowest angle the
-     */
-    public record HardLimits(Angle minAngle, Angle maxAngle) {
-        // For syntactic sugar
-        public static Optional<HardLimits> none() {
-            return Optional.empty();
-        }
-
-        public static Optional<HardLimits> of(Angle minAngle, Angle maxAngle) {
-            return Optional.of(new HardLimits(minAngle, maxAngle));
-        }
-    }
-
     // Must be the same object as {@code super.io}
     private final MotorIOSim<ConfigType> simMotorIO;
     // Must be the same object as {@code super.absoluteEncoder}
@@ -115,7 +99,7 @@ public class RotaryActuatorSim<ConfigType> extends RotaryActuator<ConfigType> {
             Optional<Gravity> gravity,
             Optional<HardLimits> hardLimits,
             Optional<EncoderData<AbsoluteEncoderIOSim>> absoluteEncoder) {
-        super(name, io, absoluteEncoder);
+        super(name, io, hardLimits, absoluteEncoder);
 
         if (!Double.isFinite(rotorToMechanismRatio) || rotorToMechanismRatio <= 0.0) {
             throw new IllegalArgumentException("Rotor-to-mechanism ratio must be greater than zero and finite.");
