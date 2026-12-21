@@ -23,6 +23,7 @@ import frc.lib.util.DriveToPoseBase;
 import frc.lib.util.LoggedTunableProfiledPID;
 import frc.robot.GlobalPoseEstimator;
 import frc.robot.subsystems.drive.Drive;
+
 import org.wpilib.command3.Command;
 import org.wpilib.math.geometry.Rotation2d;
 import org.wpilib.math.geometry.Transform2d;
@@ -31,9 +32,9 @@ import org.wpilib.math.kinematics.ChassisVelocities;
 
 public class DriveToPose implements DriveToPoseBase {
 
-    private static final LoggedTunableProfiledPID linearController =
+    private final LoggedTunableProfiledPID linearController =
             new LoggedTunableProfiledPID("DriveToPose/LinearController", 14.0, 0.0, 0.0, 4.0, 7.0);
-    private static final LoggedTunableProfiledPID angularController =
+    private final LoggedTunableProfiledPID angularController =
             new LoggedTunableProfiledPID("DriveToPose/AngularController", 8.0, 0.0, 0.1, 8.3, 20.0);
 
     private final Drive drive;
@@ -53,15 +54,20 @@ public class DriveToPose implements DriveToPoseBase {
 
         return Command.requiring(drive)
                 .executing(c -> {
-                    ChassisVelocities fieldVelocity = drive.getChassisVelocities()
-                            .toFieldRelative(poseEstimator.getEstimatedPose().getRotation());
+                    ChassisVelocities fieldVelocity =
+                            drive.getChassisVelocities()
+                                    .toFieldRelative(
+                                            poseEstimator.getEstimatedPose().getRotation());
                     angularController.reset(
-                            poseEstimator.getEstimatedPose().getRotation().getRadians(), fieldVelocity.omega);
+                            poseEstimator.getEstimatedPose().getRotation().getRadians(),
+                            fieldVelocity.omega);
 
-                    Transform2d transformToTarget = config.target.minus(poseEstimator.getEstimatedPose());
+                    Transform2d transformToTarget =
+                            config.target.minus(poseEstimator.getEstimatedPose());
 
                     boolean withinDistanceTolerance =
-                            Math.abs(transformToTarget.getTranslation().getNorm()) < config.linearTolerance.in(Meters);
+                            Math.abs(transformToTarget.getTranslation().getNorm())
+                                    < config.linearTolerance.in(Meters);
 
                     boolean withinAngularTolerance =
                             Math.abs(transformToTarget.getRotation().getRadians())
@@ -71,33 +77,42 @@ public class DriveToPose implements DriveToPoseBase {
                         linearController.updatePID();
                         angularController.updatePID();
 
-                        Translation2d translationToTarget = config.target
-                                .getTranslation()
-                                .minus(poseEstimator.getEstimatedPose().getTranslation());
+                        Translation2d translationToTarget =
+                                config.target
+                                        .getTranslation()
+                                        .minus(poseEstimator.getEstimatedPose().getTranslation());
                         Rotation2d directionToTarget =
                                 translationToTarget.getAngle().orElse(Rotation2d.PI);
-                        double linearOutput = -linearController.calculate(translationToTarget.getNorm());
-                        linearOutput = Math.clamp(linearOutput, -maxLinearVelocity, maxLinearVelocity);
-                        double angularOutput = angularController.calculate(
-                                poseEstimator.getEstimatedPose().getRotation().getRadians(),
-                                config.target.getRotation().getRadians());
+                        double linearOutput =
+                                -linearController.calculate(translationToTarget.getNorm());
+                        linearOutput =
+                                Math.clamp(linearOutput, -maxLinearVelocity, maxLinearVelocity);
+                        double angularOutput =
+                                angularController.calculate(
+                                        poseEstimator.getEstimatedPose().getRotation().getRadians(),
+                                        config.target.getRotation().getRadians());
 
-                        angularOutput = Math.clamp(angularOutput, -maxAngularVelocity, maxAngularVelocity);
+                        angularOutput =
+                                Math.clamp(angularOutput, -maxAngularVelocity, maxAngularVelocity);
 
                         // Convert to robot-relative speeds and set request velocities
-                        var fieldRelativeSpeed = new ChassisVelocities(
-                                linearOutput * Math.cos(directionToTarget.getRadians()),
-                                linearOutput * Math.sin(directionToTarget.getRadians()),
-                                angularOutput);
+                        var fieldRelativeSpeed =
+                                new ChassisVelocities(
+                                        linearOutput * Math.cos(directionToTarget.getRadians()),
+                                        linearOutput * Math.sin(directionToTarget.getRadians()),
+                                        angularOutput);
 
-                        drive.runVelocity(fieldRelativeSpeed.toRobotRelative(
-                                poseEstimator.getEstimatedPose().getRotation()));
+                        drive.runVelocity(
+                                fieldRelativeSpeed.toRobotRelative(
+                                        poseEstimator.getEstimatedPose().getRotation()));
 
                         withinDistanceTolerance =
-                                Math.abs(linearController.getPositionError()) < config.linearTolerance.in(Meters);
+                                Math.abs(linearController.getPositionError())
+                                        < config.linearTolerance.in(Meters);
 
                         withinAngularTolerance =
-                                Math.abs(angularController.getPositionError()) < config.angularTolerance.in(Radians);
+                                Math.abs(angularController.getPositionError())
+                                        < config.angularTolerance.in(Radians);
 
                         c.yield();
                     }

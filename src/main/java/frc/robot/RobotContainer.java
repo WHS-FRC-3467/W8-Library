@@ -40,7 +40,8 @@ import frc.robot.subsystems.shooter.ShooterSuperstructureConstants;
 import frc.robot.subsystems.tower.Tower;
 import frc.robot.subsystems.tower.TowerConstants;
 import frc.robot.subsystems.vision.VisionConstants;
-import java.util.List;
+
+import org.littletonrobotics.junction.AutoLogOutput;
 import org.littletonrobotics.junction.Logger;
 import org.wpilib.command3.Command;
 import org.wpilib.command3.button.CommandXboxController;
@@ -64,9 +65,9 @@ public class RobotContainer {
     private final GlobalPoseEstimator robotState = GlobalPoseEstimator.getInstance();
     private final PowerProfiler powerProfiler = PowerProfiler.getInstance();
     private final Selectable<Auto> autoChooser = new Selectable<>();
-    private final List<Pose2d> autoPreview = List.of();
     public Command autoCommand = null;
-    public Pose2d startPose = Pose2d.ZERO;
+    public Pose2d startPose = null;
+    @AutoLogOutput private boolean autoIsOk = false;
 
     // Subsystems
     public final Drive drive;
@@ -95,32 +96,37 @@ public class RobotContainer {
 
         Tunables.publish("AutoOptions", autoChooser);
 
-        AutoCtx ctx = new AutoCtx(
-                drive,
-                indexer,
-                intake,
-                shooter,
-                tower,
-                new DriveToPoseConfig(
-                        new Pose2d(),
-                        Meters.of(0.2),
-                        Degrees.of(90.0),
-                        DriveConstants.kSpeedAt12Volts,
-                        RotationsPerSecond.of(3.0),
-                        MetersPerSecondPerSecond.of(10.0),
-                        RotationsPerSecondPerSecond.of(20.0)));
+        AutoCtx ctx =
+                new AutoCtx(
+                        drive,
+                        indexer,
+                        intake,
+                        shooter,
+                        tower,
+                        new DriveToPoseConfig(
+                                new Pose2d(),
+                                Meters.of(0.2),
+                                Degrees.of(90.0),
+                                DriveConstants.kSpeedAt12Volts,
+                                RotationsPerSecond.of(3.0),
+                                MetersPerSecondPerSecond.of(10.0),
+                                RotationsPerSecondPerSecond.of(20.0)));
 
         AutoUtil.addToChooser(autoChooser, new Example("ExampleLeft", false));
         AutoUtil.addToChooser(autoChooser, new Example("ExampleRight", true));
         autoChooser.onChange(auto -> {
             var poses = auto.getPoses();
-            startPose = poses.get(0);
+            if (poses.size() > 1) startPose = poses.get(0);
+            else return;
+
             Logger.recordOutput("AutoPreview", poses.toArray(Pose2d[]::new));
             autoCommand = auto.create(ctx);
+            autoIsOk = true;
         });
 
         GamePieceVisualizer algae =
-                new GamePieceVisualizer("Algae", new Pose3d(new Translation3d(3, 3, 1), new Rotation3d(0, 0, 0)));
+                new GamePieceVisualizer(
+                        "Algae", new Pose3d(new Translation3d(3, 3, 1), new Rotation3d(0, 0, 0)));
     }
 
     /**
@@ -130,8 +136,12 @@ public class RobotContainer {
      * {@link org.wpilib.command2.button.JoystickButton}.
      */
     private void configureButtonBindings() {
-        drive.setDefaultCommand(DriveCommands.joystickDrive(
-                drive, () -> -controller.getLeftY(), () -> -controller.getLeftX(), () -> -controller.getRightX()));
+        drive.setDefaultCommand(
+                DriveCommands.joystickDrive(
+                        drive,
+                        () -> -controller.getLeftY(),
+                        () -> -controller.getLeftX(),
+                        () -> -controller.getRightX()));
     }
 
     /** Register all of the subsystems' mechanisms and generic power channels. */

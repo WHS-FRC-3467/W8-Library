@@ -744,7 +744,6 @@ spotless {
         // Target all Java files
         target '**/*.java'
         targetExclude '**/generated/**', 'third_party/**', 'C2/**'
-        toggleOffOn()
         palantirJavaFormat()
         trimTrailingWhitespace()
         endWithNewline()
