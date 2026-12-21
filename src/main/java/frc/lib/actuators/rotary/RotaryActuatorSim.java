@@ -24,6 +24,7 @@ import org.wpilib.system.RobotController;
 import org.wpilib.units.measure.Angle;
 import org.wpilib.units.measure.AngularAcceleration;
 import org.wpilib.units.measure.AngularVelocity;
+import org.wpilib.units.measure.Distance;
 import org.wpilib.units.measure.MomentOfInertia;
 import org.wpilib.units.measure.Time;
 
@@ -34,6 +35,39 @@ import org.wpilib.units.measure.Time;
  * @param <ConfigType> the type which holds the MotorIO implementation's config
  */
 public class RotaryActuatorSim<ConfigType> extends RotaryActuator<ConfigType> {
+
+    /**
+     * Contains the data needed to elect to simulate gravity in {@link RotaryActuatorSim}
+     *
+     * @param armLength The length of the simulated arm from the pivot point
+     */
+    public record Gravity(Distance armLength) {
+        // For syntactic sugar
+        public static Optional<Gravity> none() {
+            return Optional.empty();
+        }
+
+        public static Optional<Gravity> of(Distance armLength) {
+            return Optional.of(new Gravity(armLength));
+        }
+    }
+
+    /**
+     * Contains the data needed to elect to use hard limits in a a {@link RotaryActuatorSim}
+     *
+     * @param minAngle The lowest angle the
+     */
+    public record HardLimits(Angle minAngle, Angle maxAngle) {
+        // For syntactic sugar
+        public static Optional<HardLimits> none() {
+            return Optional.empty();
+        }
+
+        public static Optional<HardLimits> of(Angle minAngle, Angle maxAngle) {
+            return Optional.of(new HardLimits(minAngle, maxAngle));
+        }
+    }
+
     // Must be the same object as {@code super.io}
     private final MotorIOSim<ConfigType> simMotorIO;
     // Must be the same object as {@code super.absoluteEncoder}
@@ -78,10 +112,10 @@ public class RotaryActuatorSim<ConfigType> extends RotaryActuator<ConfigType> {
             double rotorToMechanismRatio,
             int numMotors,
             MomentOfInertia momentOfInertia,
-            Boolean useGravity,
-            RotaryMechCharacteristics characteristics,
+            Optional<Gravity> gravity,
+            Optional<HardLimits> hardLimits,
             Optional<EncoderData<AbsoluteEncoderIOSim>> absoluteEncoder) {
-        super(name, characteristics, io, absoluteEncoder);
+        super(name, io, absoluteEncoder);
 
         if (!Double.isFinite(rotorToMechanismRatio) || rotorToMechanismRatio <= 0.0) {
             throw new IllegalArgumentException("Rotor-to-mechanism ratio must be greater than zero and finite.");
@@ -109,11 +143,19 @@ public class RotaryActuatorSim<ConfigType> extends RotaryActuator<ConfigType> {
                 motorGroup,
                 rotorToMechanismRatio,
                 momentOfInertia.in(KilogramSquareMeters),
-                characteristics.armLength().in(Meters),
-                characteristics.minAngle().in(Radians),
-                characteristics.maxAngle().in(Radians),
-                useGravity,
-                characteristics.startingAngle().in(Radians));
+                gravity.map(g -> g.armLength().in(Meters))
+                        .orElse(1.0), // 1.0 as a stand-in, this value is unused if gravity is disabled
+                hardLimits
+                        .map(l -> l.minAngle().in(Radians))
+                        .orElse(Double.NEGATIVE_INFINITY), // Unreachable value, literally designates no limit
+                hardLimits
+                        .map(l -> l.maxAngle().in(Radians))
+                        .orElse(Double.POSITIVE_INFINITY), // Unreachable value, literally designates no limit
+                gravity.isPresent(),
+                hardLimits
+                        .map(l -> l.minAngle().in(Radians))
+                        .orElse(0.0) // Start at low limit if it exists, otherwise 0.0
+                );
     }
 
     @Override

@@ -8,13 +8,11 @@ import frc.lib.actuators.Actuator;
 import frc.lib.io.absoluteencoder.AbsoluteEncoderIO;
 import frc.lib.io.absoluteencoder.AbsoluteEncoderInputsAutoLogged;
 import frc.lib.io.motor.MotorIO;
-import frc.lib.io.motor.MotorIO.ControlType;
 import java.util.Optional;
 import org.littletonrobotics.junction.Logger;
 import org.wpilib.math.util.MathUtil;
 import org.wpilib.units.BaseUnits;
 import org.wpilib.units.measure.Angle;
-import org.wpilib.units.measure.Distance;
 
 /**
  * Abstract base class for rotary mechanisms that pivot around an axis. Examples include arms,
@@ -25,40 +23,14 @@ import org.wpilib.units.measure.Distance;
  */
 public abstract class RotaryActuator<ConfigType> extends Actuator<ConfigType> {
 
-    public static record RotaryMechCharacteristics(
-            Distance armLength, Angle minAngle, Angle maxAngle, Angle startingAngle) {}
-
     public record EncoderData<E extends AbsoluteEncoderIO>(String name, E io) {}
 
     protected final AbsoluteEncoderInputsAutoLogged absoluteEncoderInputs = new AbsoluteEncoderInputsAutoLogged();
     protected final Optional<? extends EncoderData<?>> absoluteEncoder;
 
-    private final RotaryActuatorVisualizer visualizer;
-
-    public RotaryActuator(
-            String name,
-            RotaryMechCharacteristics characteristics,
-            MotorIO<ConfigType> io,
-            Optional<? extends EncoderData<?>> absoluteEncoder) {
+    public RotaryActuator(String name, MotorIO<ConfigType> io, Optional<? extends EncoderData<?>> absoluteEncoder) {
         super(name, io);
         this.absoluteEncoder = absoluteEncoder;
-        visualizer = new RotaryActuatorVisualizer(name, characteristics);
-    }
-
-    private Optional<Angle> getTrajectoryAngle() {
-        if (inputs.controlType != ControlType.POSITION || inputs.positionError == null) {
-            return Optional.empty();
-        }
-
-        return Optional.of(inputs.activeTrajectoryPosition);
-    }
-
-    private Optional<Angle> getGoalAngle() {
-        if (inputs.controlType != ControlType.POSITION || inputs.positionError == null) {
-            return Optional.empty();
-        }
-
-        return Optional.of(inputs.goalPosition);
     }
 
     // Checks if mechanism is near a goal position within a specified tolerance
@@ -73,11 +45,6 @@ public abstract class RotaryActuator<ConfigType> extends Actuator<ConfigType> {
     public void periodic() {
         // First, refresh motor inputs from hardware in the base class.
         super.periodic();
-
-        // Then, use the up-to-date inputs to update the visualizer.
-        visualizer.setCurrentAngle(inputs.position);
-        visualizer.setTrajectoryAngle(getTrajectoryAngle());
-        visualizer.setGoalAngle(getGoalAngle());
 
         // Finally, update and log absolute encoder inputs if present.
         absoluteEncoder.ifPresent(encoder -> {
