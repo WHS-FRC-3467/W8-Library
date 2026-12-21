@@ -27,13 +27,14 @@ import org.wpilib.units.measure.Distance;
 import org.wpilib.units.measure.LinearAcceleration;
 import org.wpilib.units.measure.LinearVelocity;
 
-@FunctionalInterface
+/**
+ * Interface containing the implementation necessities for a DriveToPose command factory of any kind.
+ */
 public interface DriveToPoseBase {
     @AllArgsConstructor(access = AccessLevel.PRIVATE)
     @Builder(toBuilder = true)
     @ToString
     public class DriveToPoseConfig {
-        public Pose2d target;
         public Distance linearTolerance;
         public Angle angularTolerance;
         public LinearVelocity maxLinearVelocity;
@@ -44,7 +45,6 @@ public interface DriveToPoseBase {
         @Override
         public DriveToPoseConfig clone() {
             return new DriveToPoseConfig(
-                    target,
                     linearTolerance,
                     angularTolerance,
                     maxLinearVelocity,
@@ -54,5 +54,20 @@ public interface DriveToPoseBase {
         }
     }
 
-    public Command driveToPose(DriveToPoseConfig config);
+    /**
+     * Create a new drive to pose command with the default {@link DriveToPoseConfig}
+     *
+     * @param target The target to drive to
+     * @return The drive to pose command
+     */
+    public Command driveToPose(Pose2d target);
+
+    /**
+     * Create a new drive to pose command with a particular specified {@link DriveToPoseConfig}
+     *
+     * @param target The target to drive to
+     * @param config The particular {@link DriveToPoseConfig} to use
+     * @return The drive to pose command
+     */
+    public Command driveToPose(Pose2d target, DriveToPoseConfig config);
 }

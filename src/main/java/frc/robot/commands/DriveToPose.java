@@ -24,6 +24,7 @@ import frc.lib.util.LoggedTunableProfiledPID;
 import frc.robot.GlobalPoseEstimator;
 import frc.robot.subsystems.drive.Drive;
 import org.wpilib.command3.Command;
+import org.wpilib.math.geometry.Pose2d;
 import org.wpilib.math.geometry.Rotation2d;
 import org.wpilib.math.geometry.Transform2d;
 import org.wpilib.math.geometry.Translation2d;
@@ -38,12 +39,15 @@ public class DriveToPose implements DriveToPoseBase {
 
     private final Drive drive;
 
-    public DriveToPose(Drive drive) {
+    private final DriveToPoseConfig defaultConfig;
+
+    public DriveToPose(Drive drive, DriveToPoseConfig defaultConfig) {
         this.drive = drive;
+        this.defaultConfig = defaultConfig;
     }
 
     @Override
-    public Command driveToPose(DriveToPoseConfig config) {
+    public Command driveToPose(Pose2d target, DriveToPoseConfig config) {
 
         GlobalPoseEstimator poseEstimator = GlobalPoseEstimator.getInstance();
         angularController.enableContinuousInput(-Math.PI, Math.PI);
@@ -58,7 +62,7 @@ public class DriveToPose implements DriveToPoseBase {
                     angularController.reset(
                             poseEstimator.getEstimatedPose().getRotation().getRadians(), fieldVelocity.omega);
 
-                    Transform2d transformToTarget = config.target.minus(poseEstimator.getEstimatedPose());
+                    Transform2d transformToTarget = target.minus(poseEstimator.getEstimatedPose());
 
                     boolean withinDistanceTolerance =
                             Math.abs(transformToTarget.getTranslation().getNorm()) < config.linearTolerance.in(Meters);
@@ -71,8 +75,7 @@ public class DriveToPose implements DriveToPoseBase {
                         linearController.updatePID();
                         angularController.updatePID();
 
-                        Translation2d translationToTarget = config.target
-                                .getTranslation()
+                        Translation2d translationToTarget = target.getTranslation()
                                 .minus(poseEstimator.getEstimatedPose().getTranslation());
                         Rotation2d directionToTarget =
                                 translationToTarget.getAngle().orElse(Rotation2d.PI);
@@ -80,7 +83,7 @@ public class DriveToPose implements DriveToPoseBase {
                         linearOutput = Math.clamp(linearOutput, -maxLinearVelocity, maxLinearVelocity);
                         double angularOutput = angularController.calculate(
                                 poseEstimator.getEstimatedPose().getRotation().getRadians(),
-                                config.target.getRotation().getRadians());
+                                target.getRotation().getRadians());
 
                         angularOutput = Math.clamp(angularOutput, -maxAngularVelocity, maxAngularVelocity);
 
@@ -103,5 +106,10 @@ public class DriveToPose implements DriveToPoseBase {
                     }
                 })
                 .named("DriveToPose");
+    }
+
+    @Override
+    public Command driveToPose(Pose2d target) {
+        return driveToPose(target, defaultConfig);
     }
 }

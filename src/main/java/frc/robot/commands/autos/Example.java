@@ -44,14 +44,16 @@ public class Example implements Auto {
 
     @Override
     public Command create(AutoCtx ctx) {
-        DriveToPoseBase controller = new DriveToPose(ctx.drive());
+        DriveToPoseBase controller = new DriveToPose(ctx.drive(), AutoConstants.DEFAULT_DRIVE_TO_POSE_CONFIG);
 
         return Command.noRequirements(c -> {
                     var poses = getPoses();
-                    c.await(controller.driveToPose(AutoConstants.defaultDriveToPoseConfig(poses.get(1))));
-                    c.await(controller.driveToPose(AutoConstants.defaultDriveToPoseConfig(poses.get(2)).toBuilder()
-                            .linearTolerance(Meters.of(1.0))
-                            .build()));
+                    c.await(controller.driveToPose(poses.get(1)));
+                    c.await(controller.driveToPose(
+                            poses.get(2),
+                            AutoConstants.DEFAULT_DRIVE_TO_POSE_CONFIG.toBuilder()
+                                    .linearTolerance(Meters.of(1.0))
+                                    .build()));
                 })
                 .named(name);
     }

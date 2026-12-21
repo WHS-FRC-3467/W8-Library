@@ -40,6 +40,15 @@ public class AutoConstants {
     public static final LinearAcceleration DEFAULT_MAX_LINEAR_ACCELERATION = MetersPerSecondPerSecond.of(10.0);
     public static final AngularAcceleration DEFAULT_MAX_ANGULAR_ACCELERATION = RotationsPerSecondPerSecond.of(20.0);
 
+    public static final DriveToPoseConfig DEFAULT_DRIVE_TO_POSE_CONFIG = DriveToPoseConfig.builder()
+            .linearTolerance(DEFAULT_LINEAR_TOLERANCE)
+            .angularTolerance(DEFAULT_ANGULAR_TOLERANCE)
+            .maxLinearVelocity(DEFAULT_MAX_LINEAR_VELOCITY)
+            .maxAngularVelocity(DEFAULT_MAX_ANGULAR_VELOCITY)
+            .maxLinearAcceleration(DEFAULT_MAX_LINEAR_ACCELERATION)
+            .maxAngularAcceleration(DEFAULT_MAX_ANGULAR_ACCELERATION)
+            .build();
+
     public static final Rotation2d DEG_0 = new Rotation2d(Degrees.of(0.0));
     public static final Rotation2d DEG_90 = new Rotation2d(Degrees.of(90.0));
     public static final Rotation2d DEG_N90 = new Rotation2d(Degrees.of(-90.0));
@@ -52,16 +61,4 @@ public class AutoConstants {
     public static final Pose2d BUMP_END = new Pose2d(-4.5, 1.4, DEG_180);
 
     public static final Pose2d SHOOT = new Pose2d(-6.0, 1.4, new Rotation2d(Radians.of(-0.68187)));
-
-    public static DriveToPoseConfig defaultDriveToPoseConfig(Pose2d target) {
-        return DriveToPoseConfig.builder()
-                .target(target)
-                .linearTolerance(DEFAULT_LINEAR_TOLERANCE)
-                .angularTolerance(DEFAULT_ANGULAR_TOLERANCE)
-                .maxLinearVelocity(DEFAULT_MAX_LINEAR_VELOCITY)
-                .maxAngularVelocity(DEFAULT_MAX_ANGULAR_VELOCITY)
-                .maxLinearAcceleration(DEFAULT_MAX_LINEAR_ACCELERATION)
-                .maxAngularAcceleration(DEFAULT_MAX_ANGULAR_ACCELERATION)
-                .build();
-    }
 }
