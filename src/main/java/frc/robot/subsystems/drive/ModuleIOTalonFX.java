@@ -147,8 +147,14 @@ public class ModuleIOTalonFX implements ModuleIO {
                     return null;
                 });
 
-        // Configure turn motor
-        var turnConfig = new TalonFXConfiguration();
+        /*
+         * Configure turn motor
+         * CTRE's SwerveModuleConstantsFactory exposes a dedicated drive slip-current
+         * limit, but no equivalent steer-current-limit builder. Cloning the initial
+         * steer configuration preserves its configured current limits in constants before
+         * applying separate module-specific overrides.
+         */
+        var turnConfig = constants.SteerMotorInitialConfigs.clone();
         turnConfig.MotorOutput.NeutralMode = NeutralModeValue.Brake;
         turnConfig.Slot0 = constants.SteerMotorGains;
         turnConfig.Feedback.FeedbackRemoteSensorID = constants.EncoderId;
@@ -184,7 +190,7 @@ public class ModuleIOTalonFX implements ModuleIO {
                 });
 
         // Configure CANCoder
-        CANcoderConfiguration cancoderConfig = constants.EncoderInitialConfigs;
+        CANcoderConfiguration cancoderConfig = constants.EncoderInitialConfigs.clone();
         cancoderConfig.MagnetSensor.MagnetOffset = constants.EncoderOffset;
         cancoderConfig.MagnetSensor.SensorDirection = constants.EncoderInverted
                 ? SensorDirectionValue.Clockwise_Positive
