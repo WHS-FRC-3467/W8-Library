@@ -20,7 +20,6 @@ import frc.lib.util.PowerProfiler;
 import frc.robot.commands.DriveCommands;
 import frc.robot.subsystems.drive.Drive;
 import frc.robot.subsystems.drive.DriveConstants;
-import frc.robot.subsystems.vision.VisionConstants;
 import org.wpilib.command3.button.CommandXboxController;
 import org.wpilib.driverstation.GenericHID;
 import org.wpilib.driverstation.XboxController;
@@ -48,7 +47,7 @@ public class RobotContainer {
     /** The container for the robot. Contains subsystems, IO devices, and commands. */
     public RobotContainer() {
         drive = DriveConstants.get();
-        VisionConstants.create();
+        // VisionConstants.create();
 
         // Configure the button bindings
         configureButtonBindings();
