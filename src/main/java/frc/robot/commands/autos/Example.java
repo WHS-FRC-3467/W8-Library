@@ -18,7 +18,6 @@ import static org.wpilib.units.Units.Meters;
 
 import frc.lib.util.DriveToPoseBase;
 import frc.lib.util.DriveToPoseBase.DriveToPoseConfig;
-import frc.robot.commands.DriveToPose;
 import frc.robot.commands.autos.AutoUtil.AutoPoses;
 import lombok.Getter;
 import org.wpilib.command3.Command;
@@ -45,7 +44,7 @@ public class Example implements AutoUtil.Auto {
 
     @Override
     public Command create(AutoUtil.AutoCtx ctx) {
-        DriveToPoseBase controller = new DriveToPose(ctx.drive(), AutoConstants.DEFAULT_DRIVE_TO_POSE_CONFIG);
+        DriveToPoseBase controller = ctx.driveToPose();
 
         return Command.noRequirements(c -> {
                     var poses = getPoses(); // Important that this is evaluated in the command body so it's run on the

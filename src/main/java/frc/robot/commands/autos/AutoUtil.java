@@ -14,6 +14,7 @@
  */
 package frc.robot.commands.autos;
 
+import frc.lib.util.DriveToPoseBase;
 import frc.robot.subsystems.drive.Drive;
 import frc.robot.subsystems.indexer.Indexer;
 import frc.robot.subsystems.intake.IntakeSuperstructure;
@@ -84,7 +85,12 @@ public class AutoUtil {
     }
 
     public record AutoCtx(
-            Drive drive, Indexer indexer, IntakeSuperstructure intake, ShooterSuperstructure shooter, Tower tower) {}
+            Drive drive,
+            Indexer indexer,
+            IntakeSuperstructure intake,
+            ShooterSuperstructure shooter,
+            Tower tower,
+            DriveToPoseBase driveToPose) {}
 
     private static Pose2d transformPose(Pose2d pose, boolean mirrored) {
         return new Pose2d(

@@ -18,6 +18,8 @@ package frc.robot;
 import frc.lib.util.GamePieceVisualizer;
 import frc.lib.util.PowerProfiler;
 import frc.robot.commands.DriveCommands;
+import frc.robot.commands.DriveToPose;
+import frc.robot.commands.autos.AutoConstants;
 import frc.robot.commands.autos.AutoUtil;
 import frc.robot.subsystems.drive.Drive;
 import frc.robot.subsystems.drive.DriveConstants;
@@ -76,7 +78,13 @@ public class RobotContainer {
         // Register mechanisms and generic power channels with the power profiler for logging
         registerMechanismsAndGenerics();
 
-        AutoUtil.AutoCtx ctx = new AutoUtil.AutoCtx(drive, indexer, intake, shooter, tower);
+        AutoUtil.AutoCtx ctx = new AutoUtil.AutoCtx(
+                drive,
+                indexer,
+                intake,
+                shooter,
+                tower,
+                new DriveToPose(drive, AutoConstants.DEFAULT_DRIVE_TO_POSE_CONFIG));
         autoHandler = new AutoHandler(ctx);
 
         GamePieceVisualizer algae =
