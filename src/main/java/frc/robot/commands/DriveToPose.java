@@ -64,6 +64,10 @@ public class DriveToPose {
     /**
      * The direction the robot should be travelling as it reaches a target.
      *
+     * A non-zero end velocity is best effort: the command also ends once the robot passes the target,
+     * however far to the side it is. Use it for gentle transitions. For sharp turns, or where
+     * position matters, use a zero end velocity.
+     *
      * @param beelineRadius Within this distance of the target, the robot stops curving and drives straight at it
      * @param entryAngle The field-relative direction of travel to approach the target from
      */
