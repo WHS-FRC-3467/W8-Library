@@ -44,8 +44,8 @@ public class AutoHandler {
                 cacheAutoCommand();
             }
 
-            Scheduler.getDefault().schedule(selectedAutoCommand);
             GlobalPoseEstimator.getInstance().resetPose(selectedAuto.getPoses().first());
+            Scheduler.getDefault().schedule(selectedAutoCommand);
         }
     }
 
