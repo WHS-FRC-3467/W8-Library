@@ -59,12 +59,13 @@ public class Example implements AutoUtil.Auto {
 
                     // Waits for a DtP command with the default configuration to complete before moving on
                     c.await(controller.driveToPose(
+                            "FirstPath",
                             poses.get(1),
                             DriveConstants.kSpeedAt12Volts,
                             new DriveToPose.EntryAngle(
                                     AutoConstants.defaultDriveToPoseConfig().linearTolerance(), entry)));
-                    // Creates a DtP command with a modified configuration, then waits for it to complete
-                    c.await(controller.driveToPose(poses.get(2)));
+                    // Creates a DtP command that stops at the pose, then waits for it to complete
+                    c.await(controller.driveToPose("SecondPath", poses.get(2)));
                 })
                 .named(name);
     }

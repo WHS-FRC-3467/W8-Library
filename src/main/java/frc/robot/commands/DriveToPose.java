@@ -17,6 +17,7 @@ package frc.robot.commands;
 import static org.wpilib.units.Units.Meters;
 import static org.wpilib.units.Units.MetersPerSecond;
 import static org.wpilib.units.Units.MetersPerSecondPerSecond;
+import static org.wpilib.units.Units.Radians;
 import static org.wpilib.units.Units.RadiansPerSecond;
 import static org.wpilib.units.Units.RadiansPerSecondPerSecond;
 import static org.wpilib.units.Units.Second;
@@ -34,6 +35,7 @@ import frc.robot.subsystems.drive.Drive;
 import java.util.Optional;
 import java.util.function.Supplier;
 import lombok.Builder;
+import org.littletonrobotics.junction.Logger;
 import org.wpilib.command3.Command;
 import org.wpilib.math.controller.ProfiledPIDController;
 import org.wpilib.math.geometry.Pose2d;
@@ -50,7 +52,23 @@ import org.wpilib.units.measure.LinearAcceleration;
 import org.wpilib.units.measure.LinearVelocity;
 import org.wpilib.units.measure.Velocity;
 
+/**
+ * Creates commands that drive the robot to a field pose, using Autopilot for translation and a profiled PID controller
+ * for heading.
+ */
 public class DriveToPose {
+    /**
+     * The tolerances and motion limits of a drive to pose command.
+     *
+     * @param linearTolerance How close the robot must be to the target position
+     * @param angularTolerance How close the robot must be to the target heading, not checked for a non-zero end
+     *     velocity
+     * @param maxLinearVelocity The maximum translational speed
+     * @param maxAngularVelocity The maximum rotational speed
+     * @param maxLinearAcceleration The maximum translational acceleration
+     * @param maxAngularAcceleration The maximum rotational acceleration
+     * @param maxLinearJerk The maximum translational jerk
+     */
     @Builder(toBuilder = true)
     public record DriveToPoseConfig(
             Distance linearTolerance,
@@ -73,7 +91,7 @@ public class DriveToPose {
      */
     public record EntryAngle(Distance beelineRadius, Rotation2d entryAngle) {}
 
-    private static final LoggedTunableNumber ANGLE_P = new LoggedTunableNumber("DriveToPose/AnglePID/P", 0.0);
+    private static final LoggedTunableNumber ANGLE_P = new LoggedTunableNumber("DriveToPose/AnglePID/P", 4.0);
     private static final LoggedTunableNumber ANGLE_I = new LoggedTunableNumber("DriveToPose/AnglePID/I", 0.0);
     private static final LoggedTunableNumber ANGLE_D = new LoggedTunableNumber("DriveToPose/AnglePID/D", 0.0);
 
@@ -94,6 +112,7 @@ public class DriveToPose {
     /**
      * Create a new drive to pose command.
      *
+     * @param name The name of the command, used for logging
      * @param target The target pose to drive to
      * @param endVelocity The speed the robot should be moving at when it reaches the target. If this is not zero, the
      *     robot is left moving when the command ends, so another drive command should follow it
@@ -104,6 +123,7 @@ public class DriveToPose {
      * @return The drive to pose command
      */
     private Command driveToPose(
+            String name,
             Pose2d target,
             LinearVelocity endVelocity,
             Optional<EntryAngle> entryAngle,
@@ -200,17 +220,28 @@ public class DriveToPose {
                         c.yield();
                     }
 
+                    Pose2d endPose = poseEstimator.getEstimatedPose();
+                    Logger.recordOutput(
+                            "DriveToPose/" + name + "/LinearEndError",
+                            Meters.of(target.getTranslation().getDistance(endPose.getTranslation())));
+                    Logger.recordOutput(
+                            "DriveToPose/" + name + "/AngularEndError",
+                            Radians.of(target.getRotation()
+                                    .minus(endPose.getRotation())
+                                    .getRadians()));
+
                     if (!passThrough) {
                         drive.stop();
                     }
                 })
-                .named("DriveToPose");
+                .named(name);
     }
 
     /**
      * Create a new drive to pose command with an optional entry angle and a particular specified {@link
      * DriveToPoseConfig}.
      *
+     * @param name The name of the command, used for logging
      * @param target The target pose to drive to
      * @param endVelocity The speed the robot should be moving at when it reaches the target. If this is not zero, the
      *     robot is left moving when the command ends, so another drive command should follow it
@@ -219,28 +250,34 @@ public class DriveToPose {
      * @return The drive to pose command
      */
     public Command driveToPose(
-            Pose2d target, LinearVelocity endVelocity, Optional<EntryAngle> entryAngle, DriveToPoseConfig config) {
-        return driveToPose(target, endVelocity, entryAngle, () -> config);
+            String name,
+            Pose2d target,
+            LinearVelocity endVelocity,
+            Optional<EntryAngle> entryAngle,
+            DriveToPoseConfig config) {
+        return driveToPose(name, target, endVelocity, entryAngle, () -> config);
     }
 
     /**
      * Create a new drive to pose command with an end velocity, an entry angle and the default {@link
      * DriveToPoseConfig}.
      *
+     * @param name The name of the command, used for logging
      * @param target The target pose to drive to
      * @param endVelocity The speed the robot should be moving at when it reaches the target. If this is not zero, the
      *     robot is left moving when the command ends, so another drive command should follow it
      * @param entryAngle The direction the robot should be travelling as it approaches the target
      * @return The drive to pose command
      */
-    public Command driveToPose(Pose2d target, LinearVelocity endVelocity, EntryAngle entryAngle) {
-        return driveToPose(target, endVelocity, Optional.of(entryAngle), defaultConfig);
+    public Command driveToPose(String name, Pose2d target, LinearVelocity endVelocity, EntryAngle entryAngle) {
+        return driveToPose(name, target, endVelocity, Optional.of(entryAngle), defaultConfig);
     }
 
     /**
      * Create a new drive to pose command with an end velocity, an entry angle and a particular specified {@link
      * DriveToPoseConfig}.
      *
+     * @param name The name of the command, used for logging
      * @param target The target pose to drive to
      * @param endVelocity The speed the robot should be moving at when it reaches the target. If this is not zero, the
      *     robot is left moving when the command ends, so another drive command should follow it
@@ -249,82 +286,88 @@ public class DriveToPose {
      * @return The drive to pose command
      */
     public Command driveToPose(
-            Pose2d target, LinearVelocity endVelocity, EntryAngle entryAngle, DriveToPoseConfig config) {
-        return driveToPose(target, endVelocity, Optional.of(entryAngle), () -> config);
+            String name, Pose2d target, LinearVelocity endVelocity, EntryAngle entryAngle, DriveToPoseConfig config) {
+        return driveToPose(name, target, endVelocity, Optional.of(entryAngle), () -> config);
     }
 
     /**
      * Create a new drive to pose command with an end velocity, no entry angle and the default {@link
      * DriveToPoseConfig}.
      *
+     * @param name The name of the command, used for logging
      * @param target The target pose to drive to
      * @param endVelocity The speed the robot should be moving at when it reaches the target. If this is not zero, the
      *     robot is left moving when the command ends, so another drive command should follow it
      * @return The drive to pose command
      */
-    public Command driveToPose(Pose2d target, LinearVelocity endVelocity) {
-        return driveToPose(target, endVelocity, Optional.empty(), defaultConfig);
+    public Command driveToPose(String name, Pose2d target, LinearVelocity endVelocity) {
+        return driveToPose(name, target, endVelocity, Optional.empty(), defaultConfig);
     }
 
     /**
      * Create a new drive to pose command with an end velocity, no entry angle and a particular specified {@link
      * DriveToPoseConfig}.
      *
+     * @param name The name of the command, used for logging
      * @param target The target pose to drive to
      * @param endVelocity The speed the robot should be moving at when it reaches the target. If this is not zero, the
      *     robot is left moving when the command ends, so another drive command should follow it
      * @param config The {@link DriveToPoseConfig} to use
      * @return The drive to pose command
      */
-    public Command driveToPose(Pose2d target, LinearVelocity endVelocity, DriveToPoseConfig config) {
-        return driveToPose(target, endVelocity, Optional.empty(), () -> config);
+    public Command driveToPose(String name, Pose2d target, LinearVelocity endVelocity, DriveToPoseConfig config) {
+        return driveToPose(name, target, endVelocity, Optional.empty(), () -> config);
     }
 
     /**
      * Create a new drive to pose command that stops at the target, with an entry angle and the default {@link
      * DriveToPoseConfig}.
      *
+     * @param name The name of the command, used for logging
      * @param target The target pose to drive to
      * @param entryAngle The direction the robot should be travelling as it approaches the target
      * @return The drive to pose command
      */
-    public Command driveToPose(Pose2d target, EntryAngle entryAngle) {
-        return driveToPose(target, MetersPerSecond.zero(), Optional.of(entryAngle), defaultConfig);
+    public Command driveToPose(String name, Pose2d target, EntryAngle entryAngle) {
+        return driveToPose(name, target, MetersPerSecond.zero(), Optional.of(entryAngle), defaultConfig);
     }
 
     /**
      * Create a new drive to pose command that stops at the target, with an entry angle and a particular specified
      * {@link DriveToPoseConfig}.
      *
+     * @param name The name of the command, used for logging
      * @param target The target pose to drive to
      * @param entryAngle The direction the robot should be travelling as it approaches the target
      * @param config The {@link DriveToPoseConfig} to use
      * @return The drive to pose command
      */
-    public Command driveToPose(Pose2d target, EntryAngle entryAngle, DriveToPoseConfig config) {
-        return driveToPose(target, MetersPerSecond.zero(), Optional.of(entryAngle), () -> config);
+    public Command driveToPose(String name, Pose2d target, EntryAngle entryAngle, DriveToPoseConfig config) {
+        return driveToPose(name, target, MetersPerSecond.zero(), Optional.of(entryAngle), () -> config);
     }
 
     /**
      * Create a new drive to pose command that stops at the target, with no entry angle and a particular specified
      * {@link DriveToPoseConfig}.
      *
+     * @param name The name of the command, used for logging
      * @param target The target pose to drive to
      * @param config The {@link DriveToPoseConfig} to use
      * @return The drive to pose command
      */
-    public Command driveToPose(Pose2d target, DriveToPoseConfig config) {
-        return driveToPose(target, MetersPerSecond.zero(), Optional.empty(), () -> config);
+    public Command driveToPose(String name, Pose2d target, DriveToPoseConfig config) {
+        return driveToPose(name, target, MetersPerSecond.zero(), Optional.empty(), () -> config);
     }
 
     /**
      * Create a new drive to pose command that stops at the target, with no entry angle and the default {@link
      * DriveToPoseConfig}.
      *
+     * @param name The name of the command, used for logging
      * @param target The target pose to drive to
      * @return The drive to pose command
      */
-    public Command driveToPose(Pose2d target) {
-        return driveToPose(target, MetersPerSecond.zero(), Optional.empty(), defaultConfig);
+    public Command driveToPose(String name, Pose2d target) {
+        return driveToPose(name, target, MetersPerSecond.zero(), Optional.empty(), defaultConfig);
     }
 }
