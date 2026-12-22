@@ -20,17 +20,20 @@ import static org.wpilib.units.Units.MetersPerSecondPerSecond;
 import static org.wpilib.units.Units.Radians;
 import static org.wpilib.units.Units.RotationsPerSecond;
 import static org.wpilib.units.Units.RotationsPerSecondPerSecond;
+import static org.wpilib.units.Units.Second;
 
-import frc.lib.util.DriveToPoseBase.DriveToPoseConfig;
+import frc.robot.commands.DriveToPose.DriveToPoseConfig;
 import frc.robot.subsystems.drive.DriveConstants;
 import org.wpilib.math.geometry.Pose2d;
 import org.wpilib.math.geometry.Rotation2d;
+import org.wpilib.units.LinearAccelerationUnit;
 import org.wpilib.units.measure.Angle;
 import org.wpilib.units.measure.AngularAcceleration;
 import org.wpilib.units.measure.AngularVelocity;
 import org.wpilib.units.measure.Distance;
 import org.wpilib.units.measure.LinearAcceleration;
 import org.wpilib.units.measure.LinearVelocity;
+import org.wpilib.units.measure.Velocity;
 
 public class AutoConstants {
     public static final Distance DEFAULT_LINEAR_TOLERANCE = Meters.of(0.2);
@@ -39,6 +42,8 @@ public class AutoConstants {
     public static final AngularVelocity DEFAULT_MAX_ANGULAR_VELOCITY = RotationsPerSecond.of(3.0);
     public static final LinearAcceleration DEFAULT_MAX_LINEAR_ACCELERATION = MetersPerSecondPerSecond.of(10.0);
     public static final AngularAcceleration DEFAULT_MAX_ANGULAR_ACCELERATION = RotationsPerSecondPerSecond.of(20.0);
+    public static final Velocity<LinearAccelerationUnit> DEFAULT_MAX_LINEAR_JERK =
+            MetersPerSecondPerSecond.per(Second).of(10.0);
 
     public static final DriveToPoseConfig DEFAULT_DRIVE_TO_POSE_CONFIG = DriveToPoseConfig.builder()
             .linearTolerance(DEFAULT_LINEAR_TOLERANCE)
@@ -47,6 +52,7 @@ public class AutoConstants {
             .maxAngularVelocity(DEFAULT_MAX_ANGULAR_VELOCITY)
             .maxLinearAcceleration(DEFAULT_MAX_LINEAR_ACCELERATION)
             .maxAngularAcceleration(DEFAULT_MAX_ANGULAR_ACCELERATION)
+            .maxLinearJerk(DEFAULT_MAX_LINEAR_JERK)
             .build();
 
     public static final Rotation2d DEG_0 = new Rotation2d(Degrees.of(0.0));

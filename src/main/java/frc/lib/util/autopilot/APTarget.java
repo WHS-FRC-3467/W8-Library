@@ -126,6 +126,7 @@ public class APTarget {
     /**
      * Creates a copy of this APTarget.
      */
+    @Override
     public APTarget clone() {
         APTarget target = new APTarget(m_reference);
         target.m_velocity = m_velocity;

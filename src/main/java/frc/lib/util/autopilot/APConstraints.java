@@ -56,8 +56,14 @@ public class APConstraints {
         this.acceleration = acceleration;
         this.jerk = jerk;
 
-        x0 = Math.pow(acceleration, 3.0) / (18.0 * jerk * jerk);
-        v0 = jerkConstrainedVelocity(x0);
+        if (Double.isInfinite(jerk)) {
+            // Unlimited jerk: no jerk-limited end phase. Computing this directly gives 0 * inf = NaN.
+            x0 = 0.0;
+            v0 = 0.0;
+        } else {
+            x0 = Math.pow(acceleration, 3.0) / (18.0 * jerk * jerk);
+            v0 = jerkConstrainedVelocity(x0);
+        }
     }
 
     /**

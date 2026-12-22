@@ -16,12 +16,14 @@ package frc.lib.util.autopilot;
 import static org.wpilib.units.Units.Meters;
 import static org.wpilib.units.Units.MetersPerSecond;
 import static org.wpilib.units.Units.Radians;
+import static org.wpilib.units.Units.Seconds;
 
 import org.wpilib.math.geometry.Pose2d;
 import org.wpilib.math.geometry.Rotation2d;
 import org.wpilib.math.geometry.Translation2d;
 import org.wpilib.math.kinematics.ChassisVelocities;
 import org.wpilib.units.measure.LinearVelocity;
+import org.wpilib.units.measure.Time;
 
 /**
  * Autopilot is a class that tries to drive a target to a goal in 2-D space.
@@ -35,14 +37,15 @@ import org.wpilib.units.measure.LinearVelocity;
 public class Autopilot {
     private APProfile profile;
 
-    private final double dt = 0.020;
+    private final double dt;
 
     /**
      * Constructs an Autopilot from a given profile. This is the profile that the autopilot will use
      * for all actions.
      */
-    public Autopilot(APProfile profile) {
+    public Autopilot(APProfile profile, Time loopPeriod) {
         this.profile = profile;
+        this.dt = loopPeriod.in(Seconds);
     }
 
     /**
