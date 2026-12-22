@@ -303,7 +303,10 @@ public class DriveToPose {
      * @param name The name of the command, used for logging
      * @param target The target pose to drive to
      * @param endVelocity The speed the robot should be moving at when it reaches the target. If this is not zero, the
-     *     robot is left moving when the command ends, so another drive command should follow it
+     *     robot is left moving when the command ends, so another drive command should follow it.
+     *     A non-zero end velocity is best effort: the command also ends once the robot passes the target,
+     *     however far to the side it is. Use it for gentle transitions. For sharp turns, or where
+     *     position matters, use a zero end velocity.
      * @return The drive to pose command
      */
     public Command driveToPose(String name, Pose2d target, LinearVelocity endVelocity) {
