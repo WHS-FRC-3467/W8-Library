@@ -82,10 +82,6 @@ public class DriveToPose {
     /**
      * The direction the robot should be travelling as it reaches a target.
      *
-     * A non-zero end velocity is best effort: the command also ends once the robot passes the target,
-     * however far to the side it is. Use it for gentle transitions. For sharp turns, or where
-     * position matters, use a zero end velocity.
-     *
      * @param beelineRadius Within this distance of the target, the robot stops curving and drives straight at it
      * @param entryAngle The field-relative direction of travel to approach the target from
      */
@@ -115,7 +111,10 @@ public class DriveToPose {
      * @param name The name of the command, used for logging
      * @param target The target pose to drive to
      * @param endVelocity The speed the robot should be moving at when it reaches the target. If this is not zero, the
-     *     robot is left moving when the command ends, so another drive command should follow it
+     *     robot is left moving when the command ends, so another drive command should follow it.
+     *     A non-zero end velocity is best effort: the command also ends once the robot passes the target,
+     *     however far to the side it is. Use it for gentle transitions. For sharp turns, or where
+     *     position matters, use a zero end velocity.
      * @param entryAngle The direction the robot should be travelling as it approaches the target, and the distance
      *     from the target within which it stops curving to match that direction and drives straight at it. If empty,
      *     the robot drives straight at the target the whole way
@@ -244,7 +243,10 @@ public class DriveToPose {
      * @param name The name of the command, used for logging
      * @param target The target pose to drive to
      * @param endVelocity The speed the robot should be moving at when it reaches the target. If this is not zero, the
-     *     robot is left moving when the command ends, so another drive command should follow it
+     *     robot is left moving when the command ends, so another drive command should follow it.
+     *     A non-zero end velocity is best effort: the command also ends once the robot passes the target,
+     *     however far to the side it is. Use it for gentle transitions. For sharp turns, or where
+     *     position matters, use a zero end velocity.
      * @param entryAngle The direction the robot should be travelling as it approaches the target, if any
      * @param config The {@link DriveToPoseConfig} to use
      * @return The drive to pose command
@@ -265,7 +267,10 @@ public class DriveToPose {
      * @param name The name of the command, used for logging
      * @param target The target pose to drive to
      * @param endVelocity The speed the robot should be moving at when it reaches the target. If this is not zero, the
-     *     robot is left moving when the command ends, so another drive command should follow it
+     *     robot is left moving when the command ends, so another drive command should follow it.
+     *     A non-zero end velocity is best effort: the command also ends once the robot passes the target,
+     *     however far to the side it is. Use it for gentle transitions. For sharp turns, or where
+     *     position matters, use a zero end velocity.
      * @param entryAngle The direction the robot should be travelling as it approaches the target
      * @return The drive to pose command
      */
