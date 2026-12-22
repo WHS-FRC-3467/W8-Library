@@ -23,24 +23,24 @@ import au.grapplerobotics.interfaces.LaserCanInterface.Measurement;
 import au.grapplerobotics.interfaces.LaserCanInterface.RangingMode;
 import au.grapplerobotics.interfaces.LaserCanInterface.RegionOfInterest;
 import au.grapplerobotics.interfaces.LaserCanInterface.TimingBudget;
-
 import frc.lib.util.Device;
-
 import lombok.Getter;
-
 import org.wpilib.util.Alert;
 
 /** A distance sensor implementation that uses a LaserCAN */
 public class DistanceSensorIOLaserCAN implements DistanceSensorIO {
     private final LaserCan laserCAN;
-    @Getter private final String name;
+
+    @Getter
+    private final String name;
+
     private final Alert disconnectedAlert;
 
     /**
      * Constructs a new {@link DistanceSensorIOLaserCAN} with specified parameters and
      * configuration.
      *
-     * @param id The CAN device ID and bus to which the sensor is connected.
+     * @param can The CAN device to which the sensor is connected.
      * @param name A human-readable name for the sensor instance.
      * @param rangingMode The ranging mode to configure on the sensor.
      * @param regionOfInterest The region of interest setting for the sensor.
@@ -54,10 +54,7 @@ public class DistanceSensorIOLaserCAN implements DistanceSensorIO {
             TimingBudget timingBudget) {
         this.name = name;
         disconnectedAlert =
-                new Alert(
-                        "LaserCAN_" + name + "_disconnect",
-                        "LaserCAN: " + name + ", Disconnected",
-                        Alert.Level.HIGH);
+                new Alert("LaserCAN_" + name + "_disconnect", "LaserCAN: " + name + ", Disconnected", Alert.Level.HIGH);
 
         laserCAN = new LaserCan(can.id());
         try {

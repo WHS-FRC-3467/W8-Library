@@ -23,25 +23,25 @@ import au.grapplerobotics.interfaces.LaserCanInterface.Measurement;
 import au.grapplerobotics.interfaces.LaserCanInterface.RangingMode;
 import au.grapplerobotics.interfaces.LaserCanInterface.RegionOfInterest;
 import au.grapplerobotics.interfaces.LaserCanInterface.TimingBudget;
-
 import frc.lib.util.Device;
-
 import lombok.Getter;
-
 import org.wpilib.units.measure.Distance;
 import org.wpilib.util.Alert;
 
 /** A beam break sensor implementation that uses a LaserCAN */
 public class BeamBreakIOLaserCAN implements BeamBreakIO {
     private final LaserCan laserCAN;
-    @Getter private final String name;
+
+    @Getter
+    private final String name;
+
     private final Distance triggerDistance;
     private final Alert disconnectedAlert;
 
     /**
      * Constructs a new {@link BeamBreakIOLaserCAN} with specified parameters and configuration.
      *
-     * @param id The CAN device ID and bus to which the sensor is connected.
+     * @param can The CAN device to which the sensor is connected.
      * @param name A human-readable name for the sensor instance.
      * @param triggerDistance The distance at which the BeamBreak is triggered.
      * @param rangingMode The ranging mode to configure on the sensor.
@@ -58,10 +58,7 @@ public class BeamBreakIOLaserCAN implements BeamBreakIO {
         this.name = name;
         this.triggerDistance = triggerDistance;
         disconnectedAlert =
-                new Alert(
-                        "LaserCAN_" + name + "_disconnect",
-                        "LaserCAN: " + name + ", Disconnected",
-                        Alert.Level.HIGH);
+                new Alert("LaserCAN_" + name + "_disconnect", "LaserCAN: " + name + ", Disconnected", Alert.Level.HIGH);
 
         laserCAN = new LaserCan(can.id());
         try {
