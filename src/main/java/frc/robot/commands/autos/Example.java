@@ -14,13 +14,12 @@
  */
 package frc.robot.commands.autos;
 
-import static org.wpilib.units.Units.Meters;
-
 import frc.robot.commands.DriveToPose;
-import frc.robot.commands.DriveToPose.DriveToPoseConfig;
 import frc.robot.commands.autos.AutoUtil.AutoPoses;
+import frc.robot.subsystems.drive.DriveConstants;
 import lombok.Getter;
 import org.wpilib.command3.Command;
+import org.wpilib.math.geometry.Rotation2d;
 
 public class Example implements AutoUtil.Auto {
 
@@ -51,16 +50,21 @@ public class Example implements AutoUtil.Auto {
                     // correct alliance no matter what
                     var poses = getPoses();
 
-                    // Creates an alternate configuration for use elsewhere,
-                    // without clogging up the sequence to keep things easy to read
-                    DriveToPoseConfig highToleranceConfig = AutoConstants.DEFAULT_DRIVE_TO_POSE_CONFIG.toBuilder()
-                            .linearTolerance(Meters.of(1.0))
-                            .build();
+                    // Angle between pose 1 and 2, for a curved entry between them
+                    Rotation2d entry = poses.get(2)
+                            .getTranslation()
+                            .minus(poses.get(1).getTranslation())
+                            .getAngle()
+                            .get();
 
                     // Waits for a DtP command with the default configuration to complete before moving on
-                    c.await(controller.driveToPose(poses.get(1)));
+                    c.await(controller.driveToPose(
+                            poses.get(1),
+                            DriveConstants.kSpeedAt12Volts,
+                            new DriveToPose.EntryAngle(
+                                    AutoConstants.defaultDriveToPoseConfig().linearTolerance(), entry)));
                     // Creates a DtP command with a modified configuration, then waits for it to complete
-                    c.await(controller.driveToPose(poses.get(2), highToleranceConfig));
+                    c.await(controller.driveToPose(poses.get(2)));
                 })
                 .named(name);
     }

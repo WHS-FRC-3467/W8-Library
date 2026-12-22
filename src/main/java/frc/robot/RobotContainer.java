@@ -84,7 +84,7 @@ public class RobotContainer {
                 intake,
                 shooter,
                 tower,
-                new DriveToPose(drive, AutoConstants.DEFAULT_DRIVE_TO_POSE_CONFIG));
+                new DriveToPose(drive, AutoConstants::defaultDriveToPoseConfig));
         autoHandler = new AutoHandler(ctx);
 
         GamePieceVisualizer algae =

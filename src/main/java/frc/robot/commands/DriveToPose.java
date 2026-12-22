@@ -32,6 +32,7 @@ import frc.robot.Constants;
 import frc.robot.GlobalPoseEstimator;
 import frc.robot.subsystems.drive.Drive;
 import java.util.Optional;
+import java.util.function.Supplier;
 import lombok.Builder;
 import org.wpilib.command3.Command;
 import org.wpilib.math.controller.ProfiledPIDController;
@@ -68,15 +69,19 @@ public class DriveToPose {
      */
     public record EntryAngle(Distance beelineRadius, Rotation2d entryAngle) {}
 
-    private static final LoggedTunableNumber ANGLE_P = new LoggedTunableNumber("DriveToPose/P", 0.0);
-    private static final LoggedTunableNumber ANGLE_I = new LoggedTunableNumber("DriveToPose/I", 0.0);
-    private static final LoggedTunableNumber ANGLE_D = new LoggedTunableNumber("DriveToPose/D", 0.0);
+    private static final LoggedTunableNumber ANGLE_P = new LoggedTunableNumber("DriveToPose/AnglePID/P", 0.0);
+    private static final LoggedTunableNumber ANGLE_I = new LoggedTunableNumber("DriveToPose/AnglePID/I", 0.0);
+    private static final LoggedTunableNumber ANGLE_D = new LoggedTunableNumber("DriveToPose/AnglePID/D", 0.0);
 
     private final GlobalPoseEstimator poseEstimator;
     private final Drive drive;
-    private final DriveToPoseConfig defaultConfig;
+    private final Supplier<DriveToPoseConfig> defaultConfig;
 
-    public DriveToPose(Drive drive, DriveToPoseConfig defaultConfig) {
+    /**
+     * @param drive The drive subsystem
+     * @param defaultConfig Supplies the config for commands that aren't given one
+     */
+    public DriveToPose(Drive drive, Supplier<DriveToPoseConfig> defaultConfig) {
         poseEstimator = GlobalPoseEstimator.getInstance();
         this.drive = drive;
         this.defaultConfig = defaultConfig;
@@ -91,12 +96,16 @@ public class DriveToPose {
      * @param entryAngle The direction the robot should be travelling as it approaches the target, and the distance
      *     from the target within which it stops curving to match that direction and drives straight at it. If empty,
      *     the robot drives straight at the target the whole way
-     * @param config The {@link DriveToPoseConfig} to use
+     * @param configSupplier Supplies the {@link DriveToPoseConfig} to use, read when the command starts
      * @return The drive to pose command
      */
-    public Command driveToPose(
-            Pose2d target, LinearVelocity endVelocity, Optional<EntryAngle> entryAngle, DriveToPoseConfig config) {
+    private Command driveToPose(
+            Pose2d target,
+            LinearVelocity endVelocity,
+            Optional<EntryAngle> entryAngle,
+            Supplier<DriveToPoseConfig> configSupplier) {
         return drive.run(c -> {
+                    DriveToPoseConfig config = configSupplier.get();
                     APConstraints constraints = new APConstraints(
                             config.maxLinearVelocity().in(MetersPerSecond),
                             config.maxLinearAcceleration().in(MetersPerSecondPerSecond),
@@ -195,6 +204,22 @@ public class DriveToPose {
     }
 
     /**
+     * Create a new drive to pose command with an optional entry angle and a particular specified {@link
+     * DriveToPoseConfig}.
+     *
+     * @param target The target pose to drive to
+     * @param endVelocity The speed the robot should be moving at when it reaches the target. If this is not zero, the
+     *     robot is left moving when the command ends, so another drive command should follow it
+     * @param entryAngle The direction the robot should be travelling as it approaches the target, if any
+     * @param config The {@link DriveToPoseConfig} to use
+     * @return The drive to pose command
+     */
+    public Command driveToPose(
+            Pose2d target, LinearVelocity endVelocity, Optional<EntryAngle> entryAngle, DriveToPoseConfig config) {
+        return driveToPose(target, endVelocity, entryAngle, () -> config);
+    }
+
+    /**
      * Create a new drive to pose command with an end velocity, an entry angle and the default {@link
      * DriveToPoseConfig}.
      *
@@ -221,7 +246,7 @@ public class DriveToPose {
      */
     public Command driveToPose(
             Pose2d target, LinearVelocity endVelocity, EntryAngle entryAngle, DriveToPoseConfig config) {
-        return driveToPose(target, endVelocity, Optional.of(entryAngle), config);
+        return driveToPose(target, endVelocity, Optional.of(entryAngle), () -> config);
     }
 
     /**
@@ -248,7 +273,7 @@ public class DriveToPose {
      * @return The drive to pose command
      */
     public Command driveToPose(Pose2d target, LinearVelocity endVelocity, DriveToPoseConfig config) {
-        return driveToPose(target, endVelocity, Optional.empty(), config);
+        return driveToPose(target, endVelocity, Optional.empty(), () -> config);
     }
 
     /**
@@ -273,7 +298,7 @@ public class DriveToPose {
      * @return The drive to pose command
      */
     public Command driveToPose(Pose2d target, EntryAngle entryAngle, DriveToPoseConfig config) {
-        return driveToPose(target, MetersPerSecond.zero(), Optional.of(entryAngle), config);
+        return driveToPose(target, MetersPerSecond.zero(), Optional.of(entryAngle), () -> config);
     }
 
     /**
@@ -285,7 +310,7 @@ public class DriveToPose {
      * @return The drive to pose command
      */
     public Command driveToPose(Pose2d target, DriveToPoseConfig config) {
-        return driveToPose(target, MetersPerSecond.zero(), Optional.empty(), config);
+        return driveToPose(target, MetersPerSecond.zero(), Optional.empty(), () -> config);
     }
 
     /**

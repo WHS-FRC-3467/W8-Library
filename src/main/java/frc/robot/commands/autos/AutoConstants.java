@@ -16,44 +16,50 @@ package frc.robot.commands.autos;
 
 import static org.wpilib.units.Units.Degrees;
 import static org.wpilib.units.Units.Meters;
+import static org.wpilib.units.Units.MetersPerSecond;
 import static org.wpilib.units.Units.MetersPerSecondPerSecond;
 import static org.wpilib.units.Units.Radians;
 import static org.wpilib.units.Units.RotationsPerSecond;
 import static org.wpilib.units.Units.RotationsPerSecondPerSecond;
 import static org.wpilib.units.Units.Second;
 
+import frc.lib.util.LoggedTunableNumber;
 import frc.robot.commands.DriveToPose.DriveToPoseConfig;
 import frc.robot.subsystems.drive.DriveConstants;
 import org.wpilib.math.geometry.Pose2d;
 import org.wpilib.math.geometry.Rotation2d;
-import org.wpilib.units.LinearAccelerationUnit;
-import org.wpilib.units.measure.Angle;
-import org.wpilib.units.measure.AngularAcceleration;
-import org.wpilib.units.measure.AngularVelocity;
-import org.wpilib.units.measure.Distance;
-import org.wpilib.units.measure.LinearAcceleration;
-import org.wpilib.units.measure.LinearVelocity;
-import org.wpilib.units.measure.Velocity;
 
 public class AutoConstants {
-    public static final Distance DEFAULT_LINEAR_TOLERANCE = Meters.of(0.2);
-    public static final Angle DEFAULT_ANGULAR_TOLERANCE = Degrees.of(90.0);
-    public static final LinearVelocity DEFAULT_MAX_LINEAR_VELOCITY = DriveConstants.kSpeedAt12Volts;
-    public static final AngularVelocity DEFAULT_MAX_ANGULAR_VELOCITY = RotationsPerSecond.of(3.0);
-    public static final LinearAcceleration DEFAULT_MAX_LINEAR_ACCELERATION = MetersPerSecondPerSecond.of(10.0);
-    public static final AngularAcceleration DEFAULT_MAX_ANGULAR_ACCELERATION = RotationsPerSecondPerSecond.of(20.0);
-    public static final Velocity<LinearAccelerationUnit> DEFAULT_MAX_LINEAR_JERK =
-            MetersPerSecondPerSecond.per(Second).of(10.0);
+    private static final LoggedTunableNumber LINEAR_TOLERANCE =
+            new LoggedTunableNumber("DriveToPose/LinearToleranceMeters", 0.05);
+    private static final LoggedTunableNumber ANGULAR_TOLERANCE =
+            new LoggedTunableNumber("DriveToPose/AngularToleranceDegrees", 2.0);
+    private static final LoggedTunableNumber MAX_LINEAR_VELOCITY = new LoggedTunableNumber(
+            "DriveToPose/MaxLinearVelocityMps", DriveConstants.kSpeedAt12Volts.in(MetersPerSecond));
+    private static final LoggedTunableNumber MAX_ANGULAR_VELOCITY =
+            new LoggedTunableNumber("DriveToPose/MaxAngularVelocityRotPerSec", 2.0);
+    private static final LoggedTunableNumber MAX_LINEAR_ACCELERATION =
+            new LoggedTunableNumber("DriveToPose/MaxLinearAccelerationMps2", 6.0);
+    private static final LoggedTunableNumber MAX_ANGULAR_ACCELERATION =
+            new LoggedTunableNumber("DriveToPose/MaxAngularAccelerationRotPerSec2", 6.0);
+    private static final LoggedTunableNumber MAX_LINEAR_JERK =
+            new LoggedTunableNumber("DriveToPose/MaxLinearJerkMps3", 12.0);
 
-    public static final DriveToPoseConfig DEFAULT_DRIVE_TO_POSE_CONFIG = DriveToPoseConfig.builder()
-            .linearTolerance(DEFAULT_LINEAR_TOLERANCE)
-            .angularTolerance(DEFAULT_ANGULAR_TOLERANCE)
-            .maxLinearVelocity(DEFAULT_MAX_LINEAR_VELOCITY)
-            .maxAngularVelocity(DEFAULT_MAX_ANGULAR_VELOCITY)
-            .maxLinearAcceleration(DEFAULT_MAX_LINEAR_ACCELERATION)
-            .maxAngularAcceleration(DEFAULT_MAX_ANGULAR_ACCELERATION)
-            .maxLinearJerk(DEFAULT_MAX_LINEAR_JERK)
-            .build();
+    /**
+     * The default {@link DriveToPoseConfig}, built from the current tunable values. Call this each time a config is
+     * needed so that dashboard edits are picked up.
+     */
+    public static DriveToPoseConfig defaultDriveToPoseConfig() {
+        return DriveToPoseConfig.builder()
+                .linearTolerance(Meters.of(LINEAR_TOLERANCE.get()))
+                .angularTolerance(Degrees.of(ANGULAR_TOLERANCE.get()))
+                .maxLinearVelocity(MetersPerSecond.of(MAX_LINEAR_VELOCITY.get()))
+                .maxAngularVelocity(RotationsPerSecond.of(MAX_ANGULAR_VELOCITY.get()))
+                .maxLinearAcceleration(MetersPerSecondPerSecond.of(MAX_LINEAR_ACCELERATION.get()))
+                .maxAngularAcceleration(RotationsPerSecondPerSecond.of(MAX_ANGULAR_ACCELERATION.get()))
+                .maxLinearJerk(MetersPerSecondPerSecond.per(Second).of(MAX_LINEAR_JERK.get()))
+                .build();
+    }
 
     public static final Rotation2d DEG_0 = new Rotation2d(Degrees.of(0.0));
     public static final Rotation2d DEG_90 = new Rotation2d(Degrees.of(90.0));

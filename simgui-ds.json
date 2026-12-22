@@ -1,4 +1,6 @@
 {
+  "DS": {"window": {"visible": false}},
+  "Display": {"window": {"visible": false}},
   "keyboardJoysticks": [{
     "axisConfig": [{
       "decKey": 546,
