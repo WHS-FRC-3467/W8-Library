@@ -219,6 +219,11 @@ public class DriveToPose {
                         c.yield();
                     }
 
+                    if (!passThrough) {
+                        drive.stop();
+                    }
+                })
+                .whenExited(() -> {
                     Pose2d endPose = poseEstimator.getEstimatedPose();
                     Logger.recordOutput(
                             "DriveToPose/" + name + "/LinearEndError",
@@ -228,10 +233,6 @@ public class DriveToPose {
                             Radians.of(target.getRotation()
                                     .minus(endPose.getRotation())
                                     .getRadians()));
-
-                    if (!passThrough) {
-                        drive.stop();
-                    }
                 })
                 .named(name);
     }
