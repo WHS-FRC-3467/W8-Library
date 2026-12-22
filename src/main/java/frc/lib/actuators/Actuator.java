@@ -71,8 +71,8 @@ public abstract class Actuator<T extends MotorIO> {
      */
     public final Trigger isStalled = new Trigger(() -> inputs.controlType != ControlType.COAST
                     && inputs.controlType != ControlType.BRAKE
-                    && (Math.abs(inputs.torqueCurrent.in(Amps)) < stallAmps
-                            && inputs.velocity.in(RadiansPerSecond) < stallRads))
+                    && (Math.abs(inputs.torqueCurrent.in(Amps)) > stallAmps
+                            && Math.abs(inputs.velocity.in(RadiansPerSecond)) < stallRads))
             .debounce(Seconds.of(0.25));
 
     /**
