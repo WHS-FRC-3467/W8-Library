@@ -74,7 +74,7 @@ public class RobotContainer {
         configureButtonBindings();
 
         // Register mechanisms and generic power channels with the power profiler for logging
-        //  registerMechanismsAndGenerics();
+        registerMechanismsAndGenerics();
 
         AutoUtil.AutoCtx ctx = new AutoUtil.AutoCtx(drive, indexer, intake, shooter, tower);
         autoHandler = new AutoHandler(ctx);
