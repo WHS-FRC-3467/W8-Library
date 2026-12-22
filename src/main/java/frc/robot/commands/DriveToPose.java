@@ -14,99 +14,21 @@
  */
 package frc.robot.commands;
 
-import static org.wpilib.units.Units.Meters;
-import static org.wpilib.units.Units.MetersPerSecond;
-import static org.wpilib.units.Units.Radians;
-import static org.wpilib.units.Units.RadiansPerSecond;
-
 import frc.lib.util.DriveToPoseBase;
-import frc.lib.util.LoggedTunableProfiledPID;
-import frc.robot.GlobalPoseEstimator;
-import frc.robot.subsystems.drive.Drive;
 import org.wpilib.command3.Command;
 import org.wpilib.math.geometry.Pose2d;
-import org.wpilib.math.geometry.Rotation2d;
-import org.wpilib.math.geometry.Transform2d;
-import org.wpilib.math.geometry.Translation2d;
-import org.wpilib.math.kinematics.ChassisVelocities;
 
+/** Incomplete {@link DriveToPoseBase} implementation for now */
 public class DriveToPose implements DriveToPoseBase {
-
-    private final LoggedTunableProfiledPID linearController =
-            new LoggedTunableProfiledPID("DriveToPose/LinearController", 14.0, 0.0, 0.0, 4.0, 7.0);
-    private final LoggedTunableProfiledPID angularController =
-            new LoggedTunableProfiledPID("DriveToPose/AngularController", 8.0, 0.0, 0.1, 8.3, 20.0);
-
-    private final Drive drive;
-
     private final DriveToPoseConfig defaultConfig;
 
-    public DriveToPose(Drive drive, DriveToPoseConfig defaultConfig) {
-        this.drive = drive;
+    public DriveToPose(DriveToPoseConfig defaultConfig) {
         this.defaultConfig = defaultConfig;
     }
 
     @Override
     public Command driveToPose(Pose2d target, DriveToPoseConfig config) {
-
-        GlobalPoseEstimator poseEstimator = GlobalPoseEstimator.getInstance();
-        angularController.enableContinuousInput(-Math.PI, Math.PI);
-
-        double maxLinearVelocity = config.maxLinearVelocity().in(MetersPerSecond);
-        double maxAngularVelocity = config.maxAngularVelocity().in(RadiansPerSecond);
-
-        return Command.requiring(drive)
-                .executing(c -> {
-                    ChassisVelocities fieldVelocity = drive.getChassisVelocities()
-                            .toFieldRelative(poseEstimator.getEstimatedPose().getRotation());
-                    angularController.reset(
-                            poseEstimator.getEstimatedPose().getRotation().getRadians(), fieldVelocity.omega);
-
-                    Transform2d transformToTarget = target.minus(poseEstimator.getEstimatedPose());
-
-                    boolean withinDistanceTolerance =
-                            Math.abs(transformToTarget.getTranslation().getNorm())
-                                    < config.linearTolerance().in(Meters);
-
-                    boolean withinAngularTolerance =
-                            Math.abs(transformToTarget.getRotation().getRadians())
-                                    < config.angularTolerance().in(Radians);
-
-                    while (!(withinDistanceTolerance && withinAngularTolerance)) {
-                        linearController.updatePID();
-                        angularController.updatePID();
-
-                        Translation2d translationToTarget = target.getTranslation()
-                                .minus(poseEstimator.getEstimatedPose().getTranslation());
-                        Rotation2d directionToTarget =
-                                translationToTarget.getAngle().orElse(Rotation2d.PI);
-                        double linearOutput = -linearController.calculate(translationToTarget.getNorm());
-                        linearOutput = Math.clamp(linearOutput, -maxLinearVelocity, maxLinearVelocity);
-                        double angularOutput = angularController.calculate(
-                                poseEstimator.getEstimatedPose().getRotation().getRadians(),
-                                target.getRotation().getRadians());
-
-                        angularOutput = Math.clamp(angularOutput, -maxAngularVelocity, maxAngularVelocity);
-
-                        // Convert to robot-relative speeds and set request velocities
-                        var fieldRelativeSpeed = new ChassisVelocities(
-                                linearOutput * Math.cos(directionToTarget.getRadians()),
-                                linearOutput * Math.sin(directionToTarget.getRadians()),
-                                angularOutput);
-
-                        drive.runVelocity(fieldRelativeSpeed.toRobotRelative(
-                                poseEstimator.getEstimatedPose().getRotation()));
-
-                        withinDistanceTolerance = Math.abs(linearController.getPositionError())
-                                < config.linearTolerance().in(Meters);
-
-                        withinAngularTolerance = Math.abs(angularController.getPositionError())
-                                < config.angularTolerance().in(Radians);
-
-                        c.yield();
-                    }
-                })
-                .named("DriveToPose");
+        return Command.noRequirements(c -> {}).named("DriveToPose");
     }
 
     @Override
