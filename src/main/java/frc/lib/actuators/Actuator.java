@@ -23,6 +23,7 @@ import static org.wpilib.units.Units.Radians;
 import static org.wpilib.units.Units.RadiansPerSecond;
 import static org.wpilib.units.Units.RadiansPerSecondPerSecond;
 import static org.wpilib.units.Units.RotationsPerSecond;
+import static org.wpilib.units.Units.Seconds;
 
 import frc.lib.io.motor.MotorIO;
 import frc.lib.io.motor.MotorIO.ControlType;
@@ -61,17 +62,18 @@ public abstract class Actuator<T extends MotorIO> {
     protected final T io;
     private final List<TunablePidConfig> tunablePidConfigs = new ArrayList<>();
 
-    public static final Current STALL_CURRENT = Amps.of(6.0);
-    public static final AngularVelocity STALL_VELOCITY = RotationsPerSecond.of(1.0);
+    private double stallAmps = 6.0;
+    private double stallRads = RotationsPerSecond.of(1.0).baseUnitMagnitude();
 
     /**
-     * Activates when the control is not coast or brake<br>
-     * and the current is under {@link #STALL_CURRENT The Stall Current} or the velocity is under
-     * {@link #STALL_VELOCITY The Stall Velocity}
+     * Activates when motor is controlled to be driven, the speed is below the threshold and the
+     * current is below a threshold
      */
     public final Trigger isStalled = new Trigger(() -> inputs.controlType != ControlType.COAST
-            && inputs.controlType != ControlType.BRAKE
-            && (inputs.supplyCurrent.lt(STALL_CURRENT) || inputs.velocity.lt(STALL_VELOCITY)));
+                    && inputs.controlType != ControlType.BRAKE
+                    && (Math.abs(inputs.torqueCurrent.in(Amps)) < stallAmps
+                            && inputs.velocity.in(RadiansPerSecond) < stallRads))
+            .debounce(Seconds.of(0.25));
 
     /**
      * Effective radius used for linear-to-angular conversion (meters). {@code null} means linear
@@ -82,6 +84,20 @@ public abstract class Actuator<T extends MotorIO> {
     protected Actuator(String name, T io) {
         this.name = name;
         this.io = io;
+    }
+
+    /**
+     * Configures this mechanism with stall threshold. Please note that without these the stall
+     * detection uses unreliable defaults
+     *
+     * @param stallCurrent The miniumum current before stalling
+     * @param stallVelocity The minimum velocity before stalling
+     * @return This mechanism, for chaining
+     */
+    public Actuator<T> withStallThreshold(Current stallCurrent, AngularVelocity stallVelocity) {
+        this.stallAmps = stallCurrent.in(Amps);
+        this.stallRads = stallVelocity.in(RadiansPerSecond);
+        return this;
     }
 
     /**
