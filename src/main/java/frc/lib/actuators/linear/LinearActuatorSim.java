@@ -26,6 +26,7 @@ import static org.wpilib.units.Units.Volts;
 import frc.lib.actuators.MotorSimCalcs;
 import frc.lib.io.motor.MotorIOSim;
 import frc.lib.util.BatteryModel;
+import java.util.function.Consumer;
 import org.wpilib.math.system.DCMotor;
 import org.wpilib.simulation.ElevatorSim;
 import org.wpilib.system.RobotController;
@@ -39,13 +40,22 @@ import org.wpilib.units.measure.Time;
  * A simulated implementation of the LinearActuator class that uses ElevatorSim to simulate the
  * behavior of a linear mechanism at any orientation. The orientation's pitch component (Y-axis
  * rotation) determines the angle from horizontal, affecting gravity simulation.
+ *
+ * @param <ConfigType> the type which holds the MotorIO implementation's config
  */
-public class LinearActuatorSim extends LinearActuator<MotorIOSim> {
-    private final ElevatorSim sim;
+public class LinearActuatorSim<ConfigType> extends LinearActuator<ConfigType> {
+    // Must be the same object as {@code super.io}
+    private final MotorIOSim<ConfigType> simIO;
+
+    private final DCMotor motorGroup;
+    private final Mass mass;
+    private final boolean useGravity;
+    private final LinearMechCharacteristics characteristics;
+    private ElevatorSim sim;
 
     private Time lastTime = RobotController.getMeasureTime();
     private AngularVelocity lastVelocity = RadiansPerSecond.zero();
-    private final double rotorToMechanismRatio;
+    private double rotorToMechanismRatio;
     private final int numMotors;
 
     /**
@@ -72,7 +82,7 @@ public class LinearActuatorSim extends LinearActuator<MotorIOSim> {
      */
     public LinearActuatorSim(
             String name,
-            MotorIOSim io,
+            MotorIOSim<ConfigType> io,
             DCMotor motorGroup,
             double rotorToMechanismRatio,
             int numMotors,
@@ -90,9 +100,19 @@ public class LinearActuatorSim extends LinearActuator<MotorIOSim> {
                     "Number of motors in the motor group must be greater than or equal to one.");
         }
 
+        this.simIO = io;
+
         this.rotorToMechanismRatio = rotorToMechanismRatio;
         this.numMotors = numMotors;
 
+        this.motorGroup = motorGroup;
+        this.mass = mass;
+        this.useGravity = useGravity;
+        this.characteristics = characteristics;
+        sim = createSim();
+    }
+
+    private ElevatorSim createSim() {
         /*
          * Both the underlying plant and sim API require an unreduced DCMotor object with the proper number of
          * motors to properly model the gearbox; gearing is manually applied.
@@ -103,7 +123,7 @@ public class LinearActuatorSim extends LinearActuator<MotorIOSim> {
          * is vertical (pitch = -90° for upward, 90° for downward), or when useGravity=false for
          * horizontal mechanisms.
          */
-        sim = new ElevatorSim(
+        return new ElevatorSim(
                 motorGroup,
                 rotorToMechanismRatio,
                 mass.in(Kilograms),
@@ -112,6 +132,27 @@ public class LinearActuatorSim extends LinearActuator<MotorIOSim> {
                 characteristics.maxDistance().in(Meters),
                 useGravity,
                 characteristics.startingDistance().in(Meters));
+    }
+
+    /**
+     * {@inheritDoc}
+     *
+     * <p>If this changes the rotor-to-mechanism ratio, the physics simulation is rebuilt with the new
+     * ratio, keeping the mechanism's position and velocity.
+     */
+    @Override
+    public void reconfigure(Consumer<ConfigType> modifier) {
+        double previousRatio = simIO.getRotorToMechanismRatio();
+        super.reconfigure(modifier);
+        double newRatio = simIO.getRotorToMechanismRatio();
+
+        if (newRatio != previousRatio) {
+            double position = sim.getPosition();
+            double velocity = sim.getVelocity();
+            rotorToMechanismRatio = newRatio;
+            sim = createSim();
+            sim.setState(position, velocity);
+        }
     }
 
     @Override
@@ -152,9 +193,9 @@ public class LinearActuatorSim extends LinearActuator<MotorIOSim> {
         lastTime = currentTime;
         lastVelocity = currentVelocity;
 
-        io.setMechanismPosition(toAngle(Meters.of(sim.getPosition())));
-        io.setMechanismVelocity(currentVelocity);
-        io.setMechanismAcceleration(currentAcceleration);
+        simIO.setMechanismPosition(toAngle(Meters.of(sim.getPosition())));
+        simIO.setMechanismVelocity(currentVelocity);
+        simIO.setMechanismAcceleration(currentAcceleration);
 
         /*
          * Enforce consistency between the gear ratio and number of motors used to construct this mechanism's state-space model and that

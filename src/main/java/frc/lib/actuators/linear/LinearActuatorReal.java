@@ -20,9 +20,11 @@ import frc.lib.io.motor.MotorIO;
 /**
  * A real implementation of the LinearActuator class that interacts with a physical motor through a
  * MotorIO interface.
+ *
+ * @param <ConfigType> the type which holds the MotorIO implementation's config
  */
-public class LinearActuatorReal extends LinearActuator<MotorIO> {
-    public LinearActuatorReal(String name, MotorIO io, LinearMechCharacteristics characteristics) {
+public class LinearActuatorReal<ConfigType> extends LinearActuator<ConfigType> {
+    public LinearActuatorReal(String name, MotorIO<ConfigType> io, LinearMechCharacteristics characteristics) {
         super(name, characteristics, io);
     }
 }

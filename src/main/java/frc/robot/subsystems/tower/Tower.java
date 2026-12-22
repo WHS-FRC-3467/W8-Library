@@ -18,6 +18,7 @@ package frc.robot.subsystems.tower;
 import static org.wpilib.units.Units.Amps;
 import static org.wpilib.units.Units.RotationsPerSecond;
 
+import com.ctre.phoenix6.configs.TalonFXConfiguration;
 import frc.lib.actuators.flywheel.FlywheelActuator;
 import frc.lib.util.LoggedTunableNumber;
 import frc.lib.util.PowerProfiler;
@@ -38,14 +39,14 @@ public class Tower implements Mechanism {
     private static final LoggedTunableNumber EJECT_TORQUE_CURRENT =
             new LoggedTunableNumber(TowerConstants.NAME + "/EjectTorqueCurrent", -40.0);
 
-    private final FlywheelActuator<?> io;
+    private final FlywheelActuator<TalonFXConfiguration> io;
 
     /**
      * Constructs a new Tower subsystem with the specified flywheel actuator.
      *
      * @param io the flywheel actuator for the tower
      */
-    public Tower(FlywheelActuator<?> io) {
+    public Tower(FlywheelActuator<TalonFXConfiguration> io) {
         this.io = io;
 
         Scheduler.getDefault().addPeriodic(this::periodic);

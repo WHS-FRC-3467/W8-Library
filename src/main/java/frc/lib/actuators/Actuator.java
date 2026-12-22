@@ -31,6 +31,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.OptionalDouble;
+import java.util.function.Consumer;
 import lombok.Getter;
 import org.littletonrobotics.junction.Logger;
 import org.wpilib.units.measure.Angle;
@@ -47,14 +48,14 @@ import org.wpilib.units.measure.Voltage;
  * motor control, PID tuning, logging, and visualization. Mechanisms include flywheels, linear
  * actuators, and rotary arms.
  *
- * @param <T> the type of MotorIO implementation used by this mechanism
+ * @param <ConfigType> the type which holds the MotorIO implementation's config
  */
-public abstract class Actuator<T extends MotorIO> {
+public abstract class Actuator<ConfigType> {
     @Getter
     protected final String name;
 
     protected final MotorIOInputsAutoLogged inputs = new MotorIOInputsAutoLogged();
-    protected final T io;
+    protected final MotorIO<ConfigType> io;
     private final List<TunablePidConfig> tunablePidConfigs = new ArrayList<>();
 
     /**
@@ -63,7 +64,7 @@ public abstract class Actuator<T extends MotorIO> {
      */
     private Double radiusMeters = null;
 
-    protected Actuator(String name, T io) {
+    protected Actuator(String name, MotorIO<ConfigType> io) {
         this.name = name;
         this.io = io;
     }
@@ -77,7 +78,7 @@ public abstract class Actuator<T extends MotorIO> {
      * @return This mechanism, for chaining
      * @throws IllegalArgumentException if radius is zero or negative
      */
-    public Actuator<T> withRadius(Distance radius) {
+    public Actuator<ConfigType> withRadius(Distance radius) {
         double r = radius.in(Meters);
         if (r <= 0.0) {
             throw new IllegalArgumentException("radius must be greater than 0 meters");
@@ -578,6 +579,25 @@ public abstract class Actuator<T extends MotorIO> {
     public LinearVelocity getLinearVelocityError() {
         requireRadius();
         return MetersPerSecond.of(inputs.velocityError.in(RadiansPerSecond) * radiusMeters);
+    }
+
+    /**
+     * Modifies the motor configuration and applies it asynchronously.
+     *
+     * <ul>
+     *     <li> The apply is asynchronous, so the new config is not live when
+     *              this returns, and failures are only logged.
+     *     <li> Each call queues a full config apply for the leader and every
+     *              follower on a single thread. It shouldn't be called every
+     *              loop, or the queue backs up and delays later updates such as
+     *              Motion Magic changes.
+     *     <li> The consumer shouldn't keep a reference to the config object.
+     * </ul>
+     *
+     * @param modifier a consumer intended to modify the config in-place
+     */
+    public void reconfigure(Consumer<ConfigType> modifier) {
+        io.reconfigure(modifier);
     }
 
     /** Closes the mechanism and releases resources. */
