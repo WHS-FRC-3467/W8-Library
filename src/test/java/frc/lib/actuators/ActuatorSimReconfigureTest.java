@@ -17,6 +17,7 @@ package frc.lib.actuators;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.wpilib.units.Units.KilogramSquareMeters;
@@ -42,6 +43,10 @@ import org.junit.jupiter.api.Test;
 import org.wpilib.hardware.hal.HAL;
 import org.wpilib.math.geometry.Rotation3d;
 import org.wpilib.math.system.DCMotor;
+import org.wpilib.simulation.ElevatorSim;
+import org.wpilib.simulation.FlywheelSim;
+import org.wpilib.simulation.SingleJointedArmSim;
+import org.wpilib.units.measure.Angle;
 
 /** Verifies that simulated actuators accept a gear ratio change made through reconfigure. */
 class ActuatorSimReconfigureTest {
@@ -89,6 +94,46 @@ class ActuatorSimReconfigureTest {
                 RadiansPerSecond.of(1.0));
     }
 
+    private static LinearActuatorSim<TalonFXConfiguration> createLinear() {
+        return new LinearActuatorSim<>(
+                "linear",
+                createIO(),
+                DCMotor.getKrakenX60Foc(1),
+                INITIAL_RATIO,
+                1,
+                Kilograms.of(2.0),
+                false,
+                new LinearMechCharacteristics(
+                        Meters.zero(), Meters.of(1.0), Meters.of(0.5), Meters.of(0.02), new Rotation3d()));
+    }
+
+    private static RotaryActuatorSim<TalonFXConfiguration> createRotary() {
+        return new RotaryActuatorSim<>(
+                "rotary",
+                createIO(),
+                DCMotor.getKrakenX60Foc(1),
+                INITIAL_RATIO,
+                1,
+                KilogramSquareMeters.of(0.1),
+                false,
+                new RotaryMechCharacteristics(
+                        Meters.of(0.5), Radians.of(-1.0), Radians.of(1.0), Radians.zero(), RotaryAxis.PITCH),
+                Optional.empty(),
+                "encoder");
+    }
+
+    private void changeRatio() {
+        actuator.reconfigure(c -> c.Feedback.SensorToMechanismRatio = NEW_RATIO);
+    }
+
+    /** Reads a private field, since the sim actuators don't expose their physics models. */
+    @SuppressWarnings("unchecked")
+    private static <T> T readField(Object target, String name) throws ReflectiveOperationException {
+        var field = target.getClass().getDeclaredField(name);
+        field.setAccessible(true);
+        return (T) field.get(target);
+    }
+
     private void assertAcceptsNewRatio() {
         actuator.periodic();
         actuator.reconfigure(c -> c.Feedback.SensorToMechanismRatio = NEW_RATIO);
@@ -105,34 +150,59 @@ class ActuatorSimReconfigureTest {
 
     @Test
     void linearAcceptsNewRatio() {
-        actuator = new LinearActuatorSim<>(
-                "linear",
-                createIO(),
-                DCMotor.getKrakenX60Foc(1),
-                INITIAL_RATIO,
-                1,
-                Kilograms.of(2.0),
-                false,
-                new LinearMechCharacteristics(
-                        Meters.zero(), Meters.of(1.0), Meters.of(0.5), Meters.of(0.02), new Rotation3d()));
+        actuator = createLinear();
         assertAcceptsNewRatio();
     }
 
     @Test
     void rotaryAcceptsNewRatio() {
-        actuator = new RotaryActuatorSim<>(
-                "rotary",
-                createIO(),
-                DCMotor.getKrakenX60Foc(1),
-                INITIAL_RATIO,
-                1,
-                KilogramSquareMeters.of(0.1),
-                false,
-                new RotaryMechCharacteristics(
-                        Meters.of(0.5), Radians.of(-1.0), Radians.of(1.0), Radians.zero(), RotaryAxis.PITCH),
-                Optional.empty(),
-                "encoder");
+        actuator = createRotary();
         assertAcceptsNewRatio();
+    }
+
+    @Test
+    void flywheelRebuildKeepsPositionAndVelocity() throws ReflectiveOperationException {
+        actuator = createFlywheel(INITIAL_RATIO);
+        FlywheelSim before = readField(actuator, "sim");
+        before.setAngularVelocity(50.0);
+        actuator.setEncoderPosition(Radians.of(3.0));
+
+        changeRatio();
+
+        FlywheelSim after = readField(actuator, "sim");
+        assertNotSame(before, after);
+        assertEquals(50.0, after.getAngularVelocity(), 1e-6);
+        // Flywheel position is tracked by the actuator, outside the rebuilt model.
+        Angle position = readField(actuator, "simPosition");
+        assertEquals(3.0, position.in(Radians), 1e-6);
+    }
+
+    @Test
+    void linearRebuildKeepsPositionAndVelocity() throws ReflectiveOperationException {
+        actuator = createLinear();
+        ElevatorSim before = readField(actuator, "sim");
+        before.setState(0.7, 0.3);
+
+        changeRatio();
+
+        ElevatorSim after = readField(actuator, "sim");
+        assertNotSame(before, after);
+        assertEquals(0.7, after.getPosition(), 1e-6);
+        assertEquals(0.3, after.getVelocity(), 1e-6);
+    }
+
+    @Test
+    void rotaryRebuildKeepsAngleAndVelocity() throws ReflectiveOperationException {
+        actuator = createRotary();
+        SingleJointedArmSim before = readField(actuator, "sim");
+        before.setState(0.4, 1.5);
+
+        changeRatio();
+
+        SingleJointedArmSim after = readField(actuator, "sim");
+        assertNotSame(before, after);
+        assertEquals(0.4, after.getAngle(), 1e-6);
+        assertEquals(1.5, after.getVelocity(), 1e-6);
     }
 
     @Test
