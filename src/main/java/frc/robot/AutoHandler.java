@@ -17,9 +17,12 @@ package frc.robot;
 
 import frc.robot.commands.autos.AutoUtil;
 import frc.robot.commands.autos.Example;
+import java.util.Optional;
 import org.littletonrobotics.junction.Logger;
 import org.wpilib.command3.Command;
 import org.wpilib.command3.Scheduler;
+import org.wpilib.driverstation.Alliance;
+import org.wpilib.driverstation.MatchState;
 import org.wpilib.math.geometry.Pose2d;
 import org.wpilib.tunable.Selectable;
 import org.wpilib.tunable.Tunables;
@@ -29,19 +32,38 @@ public class AutoHandler {
     private final Selectable<AutoUtil.Auto> autoChooser = new Selectable<>();
     private final AutoUtil.AutoCtx autoContext;
 
+    private AutoUtil.Auto selectedAuto = null;
     private Command selectedAutoCommand = null;
-    private Pose2d selectedAutoStartPose = null;
 
+    private Optional<Alliance> lastAlliance = Optional.empty();
+
+    /** Schedules the auto to run if an auto has been selected */
     public void startAuto() {
-        if (selectedAutoCommand != null && selectedAutoStartPose != null) {
+        if (selectedAuto != null) {
+            if (selectedAutoCommand == null) {
+                cacheAutoCommand();
+            }
+
             Scheduler.getDefault().schedule(selectedAutoCommand);
-            GlobalPoseEstimator.getInstance().resetPose(selectedAutoStartPose);
+            GlobalPoseEstimator.getInstance().resetPose(selectedAuto.getPoses().first());
         }
     }
 
+    /** Cancels the auto if one is currently running */
     public void cancelAuto() {
         if (selectedAutoCommand != null) {
             Scheduler.getDefault().cancel(selectedAutoCommand);
+        }
+    }
+
+    /** Call while disabled to keep the dashboard preview in sync with the current alliance. */
+    public void prepare() {
+        var alliance = MatchState.getAlliance();
+        if (!alliance.equals(lastAlliance)) {
+            lastAlliance = alliance;
+
+            logPreview();
+            cacheAutoCommand();
         }
     }
 
@@ -50,6 +72,7 @@ public class AutoHandler {
 
         addAutos();
         autoChooser.onChange(this::onChange);
+
         Tunables.publish("AutoOptions", autoChooser);
     }
 
@@ -59,13 +82,19 @@ public class AutoHandler {
     }
 
     private void onChange(AutoUtil.Auto auto) {
-        var poses = auto.getPoses();
-        if (poses.size() <= 1) {
-            return;
-        }
+        selectedAuto = auto;
 
-        selectedAutoStartPose = poses.get(0);
-        Logger.recordOutput("AutoPreview", poses.toArray(Pose2d[]::new));
-        selectedAutoCommand = auto.create(autoContext);
+        cacheAutoCommand();
+        logPreview();
+    }
+
+    private void logPreview() {
+        if (selectedAuto == null) return;
+        Logger.recordOutput("AutoPreview", selectedAuto.getPoses().toArray(Pose2d[]::new));
+    }
+
+    private void cacheAutoCommand() {
+        if (selectedAuto == null) return;
+        selectedAutoCommand = selectedAuto.create(autoContext);
     }
 }

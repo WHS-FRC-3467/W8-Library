@@ -19,14 +19,14 @@ import static org.wpilib.units.Units.Meters;
 import frc.lib.util.DriveToPoseBase;
 import frc.lib.util.DriveToPoseBase.DriveToPoseConfig;
 import frc.robot.commands.DriveToPose;
-import java.util.List;
+import frc.robot.commands.autos.AutoUtil.AutoPoses;
 import lombok.Getter;
 import org.wpilib.command3.Command;
-import org.wpilib.math.geometry.Pose2d;
 
 public class Example implements AutoUtil.Auto {
 
-    private List<Pose2d> poses = List.of(AutoConstants.TRENCH_START, AutoConstants.BUMP_END, AutoConstants.SHOOT);
+    private final AutoPoses poses =
+            AutoPoses.of(AutoConstants.TRENCH_START, AutoConstants.BUMP_END, AutoConstants.SHOOT);
 
     @Getter
     private final String name;
@@ -39,7 +39,7 @@ public class Example implements AutoUtil.Auto {
     }
 
     @Override
-    public List<Pose2d> getPoses() {
+    public AutoPoses getPoses() {
         return AutoUtil.flipPoses(poses, isMirrored);
     }
 
@@ -48,7 +48,8 @@ public class Example implements AutoUtil.Auto {
         DriveToPoseBase controller = new DriveToPose(ctx.drive(), AutoConstants.DEFAULT_DRIVE_TO_POSE_CONFIG);
 
         return Command.noRequirements(c -> {
-                    var poses = getPoses();
+                    var poses = getPoses(); // Important that this is evaluated in the command body so it's run on the
+                    // correct alliance no matter what
 
                     // Creates an alternate configuration for use elsewhere, without clogging up the sequence to keep
                     // things easy to read
