@@ -70,9 +70,8 @@ public abstract class Actuator<T extends MotorIO> {
      * {@link #STALL_VELOCITY The Stall Velocity}
      */
     public final Trigger isStalled = new Trigger(() -> inputs.controlType != ControlType.COAST
-                    && inputs.controlType != ControlType.BRAKE
-                    && inputs.supplyCurrent.lt(STALL_CURRENT)
-            || inputs.velocity.lt(STALL_VELOCITY));
+            && inputs.controlType != ControlType.BRAKE
+            && (inputs.supplyCurrent.lt(STALL_CURRENT) || inputs.velocity.lt(STALL_VELOCITY)));
 
     /**
      * Effective radius used for linear-to-angular conversion (meters). {@code null} means linear
