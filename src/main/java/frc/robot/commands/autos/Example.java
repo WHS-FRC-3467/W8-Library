@@ -14,6 +14,8 @@
  */
 package frc.robot.commands.autos;
 
+import static org.wpilib.units.Units.Meters;
+
 import frc.robot.commands.DriveToPose;
 import frc.robot.commands.autos.AutoUtil.AutoPoses;
 import frc.robot.subsystems.drive.DriveConstants;
@@ -62,8 +64,7 @@ public class Example implements AutoUtil.Auto {
                             "FirstPath",
                             poses.get(1),
                             DriveConstants.kSpeedAt12Volts,
-                            new DriveToPose.EntryAngle(
-                                    AutoConstants.defaultDriveToPoseConfig().linearTolerance(), entry)));
+                            new DriveToPose.EntryAngle(Meters.of(0.1), entry)));
                     // Creates a DtP command that stops at the pose, then waits for it to complete
                     c.await(controller.driveToPose("SecondPath", poses.get(2)));
                 })
