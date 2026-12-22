@@ -98,13 +98,13 @@ public class MotorIOTalonFX implements MotorIO<TalonFXConfiguration> {
     private int numberOfMotors;
 
     @Getter(AccessLevel.PROTECTED)
-    private double rotorToSensorRatio;
+    private volatile double rotorToSensorRatio;
 
     @Getter(AccessLevel.PROTECTED)
-    private double sensorToMechanismRatio;
+    private volatile double sensorToMechanismRatio;
 
     @Getter(AccessLevel.PROTECTED)
-    private double rotorToMechanismRatio;
+    private volatile double rotorToMechanismRatio;
 
     @Getter(AccessLevel.PROTECTED)
     private OptionalDouble motorTorqueConstant;
@@ -545,11 +545,12 @@ public class MotorIOTalonFX implements MotorIO<TalonFXConfiguration> {
     @Override
     public void setSupplyCurrentLimit(Current currentLimit) {
         double currentLimitAmps = Math.abs(currentLimit.in(Amps));
-        currentConfig.CurrentLimits.SupplyCurrentLimitEnable = true;
-        currentConfig.CurrentLimits.SupplyCurrentLimit = currentLimitAmps;
-        currentConfig.CurrentLimits.SupplyCurrentLowerLimit = currentLimitAmps;
 
-        applyCurrentConfig();
+        reconfigure(c -> {
+            c.CurrentLimits.SupplyCurrentLimitEnable = true;
+            c.CurrentLimits.SupplyCurrentLimit = currentLimitAmps;
+            c.CurrentLimits.SupplyCurrentLowerLimit = currentLimitAmps;
+        });
     }
 
     private void queueMotionMagicConfigUpdate(double cruiseVelocity, double acceleration) {
@@ -620,6 +621,8 @@ public class MotorIOTalonFX implements MotorIO<TalonFXConfiguration> {
 
         lastRequestedMmCruiseVelocity = currentConfig.MotionMagic.MotionMagicCruiseVelocity;
         lastRequestedMmAcceleration = currentConfig.MotionMagic.MotionMagicAcceleration;
+        updateMotorRatios(
+                currentConfig.Feedback.RotorToSensorRatio, currentConfig.Feedback.SensorToMechanismRatio);
 
         applyCurrentConfig();
     }
@@ -632,20 +635,24 @@ public class MotorIOTalonFX implements MotorIO<TalonFXConfiguration> {
      *     followers)
      * @param rotorToSensorRatio Sets the ratio of rotor rotations to the motor's internal encoder
      *     rotations
-     * @param sensorToMechanismRation Sets the ratio of the motor's internal encoder rotations to
+     * @param sensorToMechanismRatio Sets the ratio of the motor's internal encoder rotations to
      *     mechanism rotations
      * @param motorTorqueConstant Optional motor torque constant Kt ((N*m)/A)
      */
     private void setMotorParameters(
             int numberOfMotors,
             double rotorToSensorRatio,
-            double sensorToMechanismRation,
+            double sensorToMechanismRatio,
             OptionalDouble motorTorqueConstant) {
         this.numberOfMotors = numberOfMotors;
-        this.rotorToSensorRatio = rotorToSensorRatio;
-        this.sensorToMechanismRatio = sensorToMechanismRation;
-        this.rotorToMechanismRatio = rotorToSensorRatio * sensorToMechanismRatio;
         this.motorTorqueConstant = motorTorqueConstant;
+        updateMotorRatios(rotorToSensorRatio, sensorToMechanismRatio);
+    }
+
+    private void updateMotorRatios(double rotorToSensorRatio, double sensorToMechanismRatio) {
+        this.rotorToSensorRatio = rotorToSensorRatio;
+        this.sensorToMechanismRatio = sensorToMechanismRatio;
+        this.rotorToMechanismRatio = rotorToSensorRatio * sensorToMechanismRatio;
     }
 
     @Override

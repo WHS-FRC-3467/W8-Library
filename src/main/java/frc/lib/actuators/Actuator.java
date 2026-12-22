@@ -32,7 +32,6 @@ import java.util.List;
 import java.util.Objects;
 import java.util.OptionalDouble;
 import java.util.function.Consumer;
-
 import lombok.Getter;
 import org.littletonrobotics.junction.Logger;
 import org.wpilib.units.measure.Angle;
