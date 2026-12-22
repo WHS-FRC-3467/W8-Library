@@ -4,21 +4,31 @@
 
 package frc.lib.actuators.rotary;
 
-import frc.lib.io.absoluteencoder.AbsoluteEncoderIO;
 import frc.lib.io.motor.MotorIO;
 import java.util.Optional;
 
 /**
  * A real implementation of the generic RotaryActuator base class that interacts with a physical
  * motor through a MotorIO interface.
+ *
+ * @param <ConfigType> the type which holds the MotorIO implementation's config
  */
-public class RotaryActuatorReal extends RotaryActuator<MotorIO, AbsoluteEncoderIO> {
+public class RotaryActuatorReal<ConfigType> extends RotaryActuator<ConfigType> {
+    /**
+     * Constructs a real rotary mechanism.
+     *
+     * @param name Name of the rotary mechanism
+     * @param io MotorIO implementation for the mechanism's motors
+     * @param hardLimits The mechanism's hard stops, or {@link HardLimits#none()} if it can rotate
+     *     freely. When present, the motor's encoder is set to the lower limit, so the mechanism must
+     *     be resting against its lower hard stop when the robot starts.
+     * @param absoluteEncoder The mechanism's absolute encoder, if it has one
+     */
     public RotaryActuatorReal(
             String name,
-            MotorIO io,
-            RotaryMechCharacteristics characteristics,
-            Optional<AbsoluteEncoderIO> absoluteEncoder,
-            String encoderName) {
-        super(name, characteristics, io, absoluteEncoder, encoderName);
+            MotorIO<ConfigType> io,
+            Optional<HardLimits> hardLimits,
+            Optional<? extends EncoderData<?>> absoluteEncoder) {
+        super(name, io, hardLimits, absoluteEncoder);
     }
 }

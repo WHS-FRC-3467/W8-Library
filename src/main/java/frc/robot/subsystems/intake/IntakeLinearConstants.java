@@ -15,13 +15,11 @@
 
 package frc.robot.subsystems.intake;
 
-import static org.wpilib.units.Units.Degrees;
 import static org.wpilib.units.Units.Inches;
 import static org.wpilib.units.Units.Kilograms;
 import static org.wpilib.units.Units.Meters;
 import static org.wpilib.units.Units.MetersPerSecond;
 import static org.wpilib.units.Units.MetersPerSecondPerSecond;
-import static org.wpilib.units.Units.Radians;
 
 import com.ctre.phoenix6.configs.Slot0Configs;
 import com.ctre.phoenix6.configs.TalonFXConfiguration;
@@ -45,7 +43,6 @@ import frc.robot.Ports;
 import lombok.AccessLevel;
 import lombok.NoArgsConstructor;
 import org.wpilib.framework.RobotBase;
-import org.wpilib.math.geometry.Rotation3d;
 import org.wpilib.math.system.DCMotor;
 import org.wpilib.math.util.Units;
 import org.wpilib.units.measure.Distance;
@@ -66,16 +63,9 @@ public class IntakeLinearConstants {
     public static final Distance STARTING_DISTANCE = Inches.of(0.1);
     public static final Distance DRUM_RADIUS = Inches.of(0.511);
     public static final Mass CARRIAGE_MASS = Kilograms.of(.1);
-    // Orientation for the linear mechanism.
-    // Uses WPILib's counter-clockwise positive convention around Y-axis:
-    // A pitch of -90 degrees represents a vertical mechanism extending upward (like an elevator).
-    // Pitch of 0 degrees would be horizontal extending forward.
-    // Roll and yaw can be used for mechanisms that extend in other directions.
-    public static final Rotation3d ORIENTATION =
-            new Rotation3d(0.0, Degrees.of(0.0).in(Radians), 0.0);
 
     public static final LinearMechCharacteristics CHARACTERISTICS =
-            new LinearMechCharacteristics(MIN_DISTANCE, MAX_DISTANCE, STARTING_DISTANCE, DRUM_RADIUS, ORIENTATION);
+            new LinearMechCharacteristics(MIN_DISTANCE, MAX_DISTANCE, STARTING_DISTANCE, DRUM_RADIUS);
 
     public static final Distance TOLERANCE = Inches.of(2);
 
@@ -146,16 +136,16 @@ public class IntakeLinearConstants {
      *
      * @return A configured LinearActuator instance
      */
-    public static LinearActuator<?> getMechanism() {
-        LinearActuator<?> mechanism;
+    public static LinearActuator<TalonFXConfiguration> getMechanism() {
+        LinearActuator<TalonFXConfiguration> mechanism;
         switch (Constants.CURRENT_MODE) {
             case REAL ->
-                mechanism = new LinearActuatorReal(
+                mechanism = new LinearActuatorReal<>(
                         NAME,
                         new MotorIOTalonFX(NAME, MOTOR_MODEL, getFXConfig(), LEADER_PORT, FOLLOWERS),
                         CHARACTERISTICS);
             case SIM ->
-                mechanism = new LinearActuatorSim(
+                mechanism = new LinearActuatorSim<>(
                         NAME,
                         new MotorIOTalonFXSim(NAME, MOTOR_TYPE, MOTOR_MODEL, getFXConfig(), LEADER_PORT, FOLLOWERS),
                         MOTOR_GROUP,
@@ -164,7 +154,7 @@ public class IntakeLinearConstants {
                         CARRIAGE_MASS,
                         false,
                         CHARACTERISTICS);
-            case REPLAY -> mechanism = new LinearActuator<>(NAME, CHARACTERISTICS, new MotorIO() {}) {};
+            case REPLAY -> mechanism = new LinearActuator<>(NAME, CHARACTERISTICS, new MotorIO<>() {}) {};
             default -> throw new IllegalStateException("Unrecognized Robot Mode");
         }
         mechanism.enableTunablePID(PIDSlot.SLOT_0, SLOT0_PID);

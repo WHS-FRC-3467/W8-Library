@@ -19,7 +19,7 @@ import org.wpilib.units.measure.Angle;
 import org.wpilib.units.measure.AngularAcceleration;
 import org.wpilib.units.measure.AngularVelocity;
 
-public interface MotorIOSim extends MotorIO {
+public interface MotorIOSim<ConfigType> extends MotorIO<ConfigType> {
     /**
      * Setter for the position of the mechanism associated with this motor group, typically taken
      * from a WPILib mechanism simulation

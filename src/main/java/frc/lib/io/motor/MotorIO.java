@@ -24,6 +24,7 @@ import static org.wpilib.units.Units.RotationsPerSecond;
 import static org.wpilib.units.Units.Volts;
 
 import frc.lib.util.PID;
+import java.util.function.Consumer;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 import org.littletonrobotics.junction.AutoLog;
@@ -38,7 +39,7 @@ import org.wpilib.units.measure.Voltage;
  * Standardized interface for motor controllers used in FRC. Supports multiple control modes and
  * telemetry reporting.
  */
-public interface MotorIO extends AutoCloseable {
+public interface MotorIO<ConfigType> extends AutoCloseable {
 
     @Getter
     @AllArgsConstructor
@@ -256,6 +257,13 @@ public interface MotorIO extends AutoCloseable {
      * @param pid The PID to set
      */
     public default void setPID(PIDSlot slot, PID pid) {}
+
+    /**
+     * Updates the motor's configuration
+     *
+     * @param modifier a consumer intended to modify the config in-place
+     */
+    public default void reconfigure(Consumer<ConfigType> modifier) {}
 
     /**
      * Updates the motor supply current limit.

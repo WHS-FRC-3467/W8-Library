@@ -5,7 +5,6 @@
 package frc.robot.subsystems.shooter;
 
 import static org.wpilib.units.Units.Degrees;
-import static org.wpilib.units.Units.Inches;
 import static org.wpilib.units.Units.KilogramSquareMeters;
 
 import com.ctre.phoenix6.configs.*;
@@ -17,10 +16,11 @@ import com.ctre.phoenix6.sim.TalonFXSimState.MotorType;
 import frc.lib.actuators.ActuatorUtil;
 import frc.lib.actuators.ActuatorUtil.EncoderConfig;
 import frc.lib.actuators.rotary.RotaryActuator;
-import frc.lib.actuators.rotary.RotaryActuator.RotaryAxis;
-import frc.lib.actuators.rotary.RotaryActuator.RotaryMechCharacteristics;
+import frc.lib.actuators.rotary.RotaryActuator.EncoderData;
+import frc.lib.actuators.rotary.RotaryActuator.HardLimits;
 import frc.lib.actuators.rotary.RotaryActuatorReal;
 import frc.lib.actuators.rotary.RotaryActuatorSim;
+import frc.lib.actuators.rotary.RotaryActuatorSim.Gravity;
 import frc.lib.io.motor.MotorIO;
 import frc.lib.io.motor.MotorIO.PIDSlot;
 import frc.lib.io.motor.MotorIOTalonFX;
@@ -37,7 +37,6 @@ import org.wpilib.framework.RobotBase;
 import org.wpilib.math.system.DCMotor;
 import org.wpilib.units.Units;
 import org.wpilib.units.measure.Angle;
-import org.wpilib.units.measure.Distance;
 import org.wpilib.units.measure.MomentOfInertia;
 
 /** Constants and factory methods for the hood. */
@@ -45,15 +44,8 @@ import org.wpilib.units.measure.MomentOfInertia;
 public class HoodConstants {
     public static final String NAME = "Hood";
 
-    // Actual arm angle from horizontal is 15 to 39 deg
-    public static final Angle MIN_ANGLE_OFFSET = Degrees.of(15.0);
-    public static final Angle MIN_ANGLE = Degrees.of(0.0);
-    public static final Angle MAX_ANGLE = Degrees.of(27.0);
-    public static final Angle STARTING_ANGLE = Degrees.of(0.0);
-    public static final Distance ARM_LENGTH = Inches.of(6.9);
-
-    public static final RotaryMechCharacteristics CONSTANTS =
-            new RotaryMechCharacteristics(ARM_LENGTH, MIN_ANGLE, MAX_ANGLE, STARTING_ANGLE, RotaryAxis.PITCH);
+    public static final Angle MIN_ANGLE = Degrees.of(15.0);
+    public static final Angle MAX_ANGLE = Degrees.of(39.0);
 
     public static final Angle TOLERANCE = Degrees.of(1.5);
 
@@ -135,35 +127,33 @@ public class HoodConstants {
      *
      * @return configured hood mechanism
      */
-    public static RotaryActuator<?, ?> get() {
-        RotaryActuator<?, ?> mechanism;
+    public static RotaryActuator<TalonFXConfiguration> get() {
+        RotaryActuator<TalonFXConfiguration> mechanism;
         switch (Constants.CURRENT_MODE) {
             case REAL ->
-                mechanism = new RotaryActuatorReal(
+                mechanism = new RotaryActuatorReal<>(
                         NAME,
                         new MotorIOTalonFX(NAME, MOTOR_MODEL, getFXConfig(), LEADER_PORT, FOLLOWERS),
-                        CONSTANTS,
-                        ActuatorUtil.getRealEncoder(ENCODER_CONFIG),
-                        ENCODER_NAME);
+                        HardLimits.of(MIN_ANGLE, MAX_ANGLE),
+                        ActuatorUtil.getRealEncoder(ENCODER_CONFIG).map(e -> new EncoderData<>(ENCODER_NAME, e)));
             case SIM ->
-                mechanism = new RotaryActuatorSim(
+                mechanism = new RotaryActuatorSim<>(
                         NAME,
                         new MotorIOTalonFXSim(NAME, MOTOR_TYPE, MOTOR_MODEL, getFXConfig(), LEADER_PORT, FOLLOWERS),
                         MOTOR_GROUP,
                         GEARING,
                         NUM_MOTORS,
                         MOI,
-                        false,
-                        CONSTANTS,
-                        ActuatorUtil.getSimulatedEncoder(ENCODER_CONFIG),
-                        ENCODER_NAME);
+                        Gravity.none(),
+                        HardLimits.of(MIN_ANGLE, MAX_ANGLE),
+                        ActuatorUtil.getSimulatedEncoder(ENCODER_CONFIG).map(e -> new EncoderData<>(ENCODER_NAME, e)));
             case REPLAY ->
                 mechanism = new RotaryActuator<>(
                         NAME,
-                        CONSTANTS,
-                        new MotorIO() {},
-                        ActuatorUtil.getSimulatedEncoder(ENCODER_CONFIG),
-                        ENCODER_NAME) {};
+                        new MotorIO<>() {},
+                        HardLimits.of(MIN_ANGLE, MAX_ANGLE),
+                        ActuatorUtil.getSimulatedEncoder(ENCODER_CONFIG)
+                                .map(e -> new EncoderData<>(ENCODER_NAME, e))) {};
             default -> throw new IllegalStateException("Unrecognized Robot Mode");
         }
         mechanism.enableTunablePID(PIDSlot.SLOT_0, SLOT0_PID);

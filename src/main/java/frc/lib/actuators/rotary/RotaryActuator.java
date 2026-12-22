@@ -8,65 +8,79 @@ import frc.lib.actuators.Actuator;
 import frc.lib.io.absoluteencoder.AbsoluteEncoderIO;
 import frc.lib.io.absoluteencoder.AbsoluteEncoderInputsAutoLogged;
 import frc.lib.io.motor.MotorIO;
-import frc.lib.io.motor.MotorIO.ControlType;
 import java.util.Optional;
 import org.littletonrobotics.junction.Logger;
 import org.wpilib.math.util.MathUtil;
 import org.wpilib.units.BaseUnits;
 import org.wpilib.units.measure.Angle;
-import org.wpilib.units.measure.Distance;
 
 /**
  * Abstract base class for rotary mechanisms that pivot around an axis. Examples include arms,
- * hoods, and pivots. Supports position control with optional absolute encoder feedback and 3D
- * visualization.
+ * hoods, and pivots. Supports position control with optional absolute encoder feedback.
  *
- * @param <T> the type of MotorIO implementation used by this mechanism
- * @param <E> the type of AbsoluteEncoderIO implementation (if used)
+ * @param <ConfigType> the type which holds the MotorIO implementation's config
  */
-public abstract class RotaryActuator<T extends MotorIO, E extends AbsoluteEncoderIO> extends Actuator<T> {
+public abstract class RotaryActuator<ConfigType> extends Actuator<ConfigType> {
 
-    public enum RotaryAxis {
-        PITCH,
-        YAW,
-        ROLL
+    /**
+     * The physical hard stops of a {@link RotaryActuator}, for mechanisms whose travel is limited.
+     *
+     * <p>When present, the motor's encoder is set to {@code minAngle} at construction, so the
+     * mechanism must be resting against its lower hard stop when the robot starts. In a {@link
+     * RotaryActuatorSim}, the simulated mechanism also starts at {@code minAngle} and cannot move
+     * outside {@code [minAngle, maxAngle]}.
+     *
+     * @param minAngle The angle of the lower hard stop, where the mechanism rests at startup
+     * @param maxAngle The angle of the upper hard stop
+     */
+    public record HardLimits(Angle minAngle, Angle maxAngle) {
+        /** Returns no hard limits, for a mechanism that can rotate freely. */
+        public static Optional<HardLimits> none() {
+            return Optional.empty();
+        }
+
+        /**
+         * Returns hard limits with the given bounds.
+         *
+         * @param minAngle The angle of the lower hard stop, where the mechanism rests at startup
+         * @param maxAngle The angle of the upper hard stop
+         * @return the hard limits
+         */
+        public static Optional<HardLimits> of(Angle minAngle, Angle maxAngle) {
+            return Optional.of(new HardLimits(minAngle, maxAngle));
+        }
     }
 
-    public static record RotaryMechCharacteristics(
-            Distance armLength, Angle minAngle, Angle maxAngle, Angle startingAngle, RotaryAxis axis) {}
+    /**
+     * An absolute encoder attached to a {@link RotaryActuator}.
+     *
+     * @param <E> the type of the absolute encoder's IO implementation
+     * @param name The name the encoder's inputs are logged under
+     * @param io The encoder's IO implementation
+     */
+    public record EncoderData<E extends AbsoluteEncoderIO>(String name, E io) {}
 
     protected final AbsoluteEncoderInputsAutoLogged absoluteEncoderInputs = new AbsoluteEncoderInputsAutoLogged();
-    protected final Optional<E> absoluteEncoder;
-    private final String encoderName;
+    protected final Optional<? extends EncoderData<?>> absoluteEncoder;
 
-    private final RotaryActuatorVisualizer visualizer;
-
+    /**
+     * Constructs a rotary mechanism.
+     *
+     * @param name Name of the rotary mechanism
+     * @param io MotorIO implementation for the mechanism's motors
+     * @param hardLimits The mechanism's hard stops, or {@link HardLimits#none()} if it can rotate
+     *     freely. When present, the motor's encoder is set to the lower limit.
+     * @param absoluteEncoder The mechanism's absolute encoder, if it has one
+     */
     public RotaryActuator(
             String name,
-            RotaryMechCharacteristics characteristics,
-            T io,
-            Optional<E> absoluteEncoder,
-            String encoderName) {
+            MotorIO<ConfigType> io,
+            Optional<HardLimits> hardLimits,
+            Optional<? extends EncoderData<?>> absoluteEncoder) {
         super(name, io);
         this.absoluteEncoder = absoluteEncoder;
-        this.encoderName = encoderName;
-        visualizer = new RotaryActuatorVisualizer(name, characteristics);
-    }
 
-    private Optional<Angle> getTrajectoryAngle() {
-        if (inputs.controlType != ControlType.POSITION || inputs.positionError == null) {
-            return Optional.empty();
-        }
-
-        return Optional.of(inputs.activeTrajectoryPosition);
-    }
-
-    private Optional<Angle> getGoalAngle() {
-        if (inputs.controlType != ControlType.POSITION || inputs.positionError == null) {
-            return Optional.empty();
-        }
-
-        return Optional.of(inputs.goalPosition);
+        hardLimits.ifPresent(l -> io.setEncoderPosition(l.minAngle()));
     }
 
     // Checks if mechanism is near a goal position within a specified tolerance
@@ -82,21 +96,16 @@ public abstract class RotaryActuator<T extends MotorIO, E extends AbsoluteEncode
         // First, refresh motor inputs from hardware in the base class.
         super.periodic();
 
-        // Then, use the up-to-date inputs to update the visualizer.
-        visualizer.setCurrentAngle(inputs.position);
-        visualizer.setTrajectoryAngle(getTrajectoryAngle());
-        visualizer.setGoalAngle(getGoalAngle());
-
         // Finally, update and log absolute encoder inputs if present.
         absoluteEncoder.ifPresent(encoder -> {
-            encoder.updateInputs(absoluteEncoderInputs);
-            Logger.processInputs(encoderName, absoluteEncoderInputs);
+            encoder.io().updateInputs(absoluteEncoderInputs);
+            Logger.processInputs(encoder.name(), absoluteEncoderInputs);
         });
     }
 
     @Override
     public void close() {
         super.close();
-        absoluteEncoder.ifPresent(AbsoluteEncoderIO::close);
+        absoluteEncoder.ifPresent(encoder -> encoder.io().close());
     }
 }

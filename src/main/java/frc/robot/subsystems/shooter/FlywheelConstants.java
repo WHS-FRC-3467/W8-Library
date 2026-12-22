@@ -129,22 +129,21 @@ public class FlywheelConstants {
      *
      * @return configured flywheel mechanism
      */
-    public static FlywheelActuator<?> get() {
-        FlywheelActuator<?> mechanism;
+    public static FlywheelActuator<TalonFXConfiguration> get() {
+        FlywheelActuator<TalonFXConfiguration> mechanism;
         switch (Constants.CURRENT_MODE) {
             case REAL ->
-                mechanism = new FlywheelActuatorReal(
+                mechanism = new FlywheelActuatorReal<>(
                         NAME, new MotorIOTalonFX(NAME, MOTOR_MODEL, getFXConfig(), LEADER_PORT, FOLLOWERS));
             case SIM ->
-                mechanism = new FlywheelActuatorSim(
+                mechanism = new FlywheelActuatorSim<>(
                         NAME,
                         new MotorIOTalonFXSim(NAME, MOTOR_TYPE, MOTOR_MODEL, getFXConfig(), LEADER_PORT, FOLLOWERS),
                         MOTOR_GROUP,
                         GEARING,
                         NUM_MOTORS,
-                        MOI,
-                        TOLERANCE);
-            case REPLAY -> mechanism = new FlywheelActuator<>(NAME, new MotorIO() {}) {};
+                        MOI);
+            case REPLAY -> mechanism = new FlywheelActuator<>(NAME, new MotorIO<>() {}) {};
             default -> throw new IllegalStateException("Unrecognized Robot Mode");
         }
         mechanism.enableTunablePID(PIDSlot.SLOT_0, SLOT0_PID);

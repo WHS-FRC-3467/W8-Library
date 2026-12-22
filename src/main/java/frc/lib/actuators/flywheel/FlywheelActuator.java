@@ -22,11 +22,11 @@ import frc.lib.io.motor.MotorIO;
  * Abstract base class for flywheel mechanisms. Flywheels are rotating mechanisms used for intakes,
  * indexers, and shooters. Provides velocity control for spinning wheels at specific speeds.
  *
- * @param <T> the type of MotorIO implementation used by this flywheel
+ * @param <ConfigType> the type which holds the MotorIO implementation's config
  */
-public abstract class FlywheelActuator<T extends MotorIO> extends Actuator<T> {
+public abstract class FlywheelActuator<ConfigType> extends Actuator<ConfigType> {
 
-    public FlywheelActuator(String name, T io) {
+    public FlywheelActuator(String name, MotorIO<ConfigType> io) {
         super(name, io);
     }
 }

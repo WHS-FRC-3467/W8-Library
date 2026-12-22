@@ -35,7 +35,7 @@ import org.wpilib.units.measure.Voltage;
  * Abstraction for a simulated CTRE TalonFX motor implementing the {@link MotorIOSim} interface.
  * Wraps motor setup, control modes, telemetry polling, and error handling.
  */
-public class MotorIOTalonFXSim extends MotorIOTalonFX implements MotorIOSim {
+public class MotorIOTalonFXSim extends MotorIOTalonFX implements MotorIOSim<TalonFXConfiguration> {
     private TalonFXSimState simState;
 
     /**

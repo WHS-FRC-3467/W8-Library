@@ -34,6 +34,7 @@ import frc.lib.util.Device;
 import frc.lib.util.PID;
 import java.util.Optional;
 import java.util.OptionalDouble;
+import java.util.function.Consumer;
 import lombok.AccessLevel;
 import lombok.Getter;
 import org.wpilib.math.filter.Debouncer;
@@ -51,7 +52,7 @@ import org.wpilib.util.Alert.Level;
  * Abstraction for a CTRE TalonFX motor implementing the {@link MotorIO} interface. Wraps motor
  * setup, control modes, telemetry polling, and error handling.
  */
-public class MotorIOTalonFX implements MotorIO {
+public class MotorIOTalonFX implements MotorIO<TalonFXConfiguration> {
     private static final java.util.logging.Logger LOGGER =
             java.util.logging.Logger.getLogger(MotorIOTalonFX.class.getName());
 
@@ -108,11 +109,9 @@ public class MotorIOTalonFX implements MotorIO {
     @Getter(AccessLevel.PROTECTED)
     private OptionalDouble motorTorqueConstant;
 
-    // Caches for last-applied Motion Magic parameters (NaN = never applied)
-    private double lastAppliedMmCruiseVelocity = Double.NaN;
-    private double lastAppliedMmAcceleration = Double.NaN;
-    private double lastRequestedMmCruiseVelocity = Double.NaN;
-    private double lastRequestedMmAcceleration = Double.NaN;
+    // Caches for last-requested Motion Magic parameters
+    private double lastRequestedMmCruiseVelocity;
+    private double lastRequestedMmAcceleration;
 
     /**
      * Constructs and initializes a real TalonFX motor without a motor model, thereby disabling
@@ -156,19 +155,11 @@ public class MotorIOTalonFX implements MotorIO {
             TalonFXConfiguration config,
             Device.CAN main,
             TalonFXFollower... followerData) {
-        currentConfig = config;
-        lastAppliedMmCruiseVelocity = config.MotionMagic.MotionMagicCruiseVelocity;
-        lastAppliedMmAcceleration = config.MotionMagic.MotionMagicAcceleration;
-        lastRequestedMmCruiseVelocity = lastAppliedMmCruiseVelocity;
-        lastRequestedMmAcceleration = lastAppliedMmAcceleration;
+        currentConfig = config.clone();
+        lastRequestedMmCruiseVelocity = currentConfig.MotionMagic.MotionMagicCruiseVelocity;
+        lastRequestedMmAcceleration = currentConfig.MotionMagic.MotionMagicAcceleration;
 
         motor = new TalonFX(main.id(), new CANBus(main.bus()));
-        updateThread
-                .ctreCheckErrorAndRetry(() -> motor.getConfigurator().apply(config))
-                .exceptionally(ex -> {
-                    LOGGER.log(java.util.logging.Level.SEVERE, ex.toString(), ex);
-                    return null;
-                });
 
         // Initialize lists
         disconnectAlerts = new Alert[followerData.length + 1];
@@ -200,12 +191,6 @@ public class MotorIOTalonFX implements MotorIO {
             followers[i] = new TalonFX(id.id(), new CANBus(id.bus()));
 
             TalonFX follower = followers[i];
-            updateThread
-                    .ctreCheckErrorAndRetry(() -> follower.getConfigurator().apply(config))
-                    .exceptionally(ex -> {
-                        LOGGER.log(java.util.logging.Level.SEVERE, ex.toString(), ex);
-                        return null;
-                    });
             follower.setControl(new Follower(
                     main.id(),
                     followerData[i].opposesMain() ? MotorAlignmentValue.Opposed : MotorAlignmentValue.Aligned));
@@ -249,6 +234,8 @@ public class MotorIOTalonFX implements MotorIO {
                 });
 
         motor.optimizeBusUtilization(0, 1.0);
+
+        applyCurrentConfig();
     }
 
     /**
@@ -315,6 +302,32 @@ public class MotorIOTalonFX implements MotorIO {
         }
 
         return ControlType.COAST;
+    }
+
+    private void applyCurrentConfig() {
+        // Clone the current config to avoid data race when applying async
+        TalonFXConfiguration configClone = currentConfig.clone();
+
+        updateThread
+                .ctreCheckErrorAndRetry(() -> {
+                    StatusCode status = motor.getConfigurator().apply(configClone.clone());
+                    if (!status.isOK()) {
+                        return status;
+                    }
+
+                    for (TalonFX follower : followers) {
+                        status = follower.getConfigurator().apply(configClone.clone());
+                        if (!status.isOK()) {
+                            return status;
+                        }
+                    }
+
+                    return StatusCode.OK;
+                })
+                .exceptionally(ex -> {
+                    LOGGER.log(java.util.logging.Level.SEVERE, ex.toString(), ex);
+                    return null;
+                });
     }
 
     /**
@@ -536,26 +549,7 @@ public class MotorIOTalonFX implements MotorIO {
         currentConfig.CurrentLimits.SupplyCurrentLimit = currentLimitAmps;
         currentConfig.CurrentLimits.SupplyCurrentLowerLimit = currentLimitAmps;
 
-        updateThread
-                .ctreCheckErrorAndRetry(() -> {
-                    StatusCode status = motor.getConfigurator().apply(currentConfig);
-                    if (!status.isOK()) {
-                        return status;
-                    }
-
-                    for (TalonFX follower : followers) {
-                        status = follower.getConfigurator().apply(currentConfig);
-                        if (!status.isOK()) {
-                            return status;
-                        }
-                    }
-
-                    return StatusCode.OK;
-                })
-                .exceptionally(ex -> {
-                    LOGGER.log(java.util.logging.Level.SEVERE, ex.toString(), ex);
-                    return null;
-                });
+        applyCurrentConfig();
     }
 
     private void queueMotionMagicConfigUpdate(double cruiseVelocity, double acceleration) {
@@ -574,10 +568,6 @@ public class MotorIOTalonFX implements MotorIO {
 
         updateThread
                 .ctreCheckErrorAndRetry(() -> motor.getConfigurator().apply(mmConfig, 0.05))
-                .thenRun(() -> {
-                    lastAppliedMmCruiseVelocity = cruiseVelocity;
-                    lastAppliedMmAcceleration = acceleration;
-                })
                 .exceptionally(ex -> {
                     LOGGER.log(
                             java.util.logging.Level.WARNING, "Failed to apply MotionMagic config asynchronously", ex);
@@ -586,60 +576,33 @@ public class MotorIOTalonFX implements MotorIO {
     }
 
     private void setPIDSlot0(PID pid) {
-        currentConfig
-                .Slot0
-                .withKP(pid.P())
+        reconfigure(c -> c.Slot0.withKP(pid.P())
                 .withKI(pid.I())
                 .withKD(pid.D())
                 .withKA(pid.A())
                 .withKV(pid.V())
                 .withKG(pid.G())
-                .withKS(pid.S());
-
-        updateThread
-                .ctreCheckErrorAndRetry(() -> motor.getConfigurator().apply(currentConfig))
-                .exceptionally(ex -> {
-                    LOGGER.log(java.util.logging.Level.SEVERE, ex.toString(), ex);
-                    return null;
-                });
+                .withKS(pid.S()));
     }
 
     private void setPIDSlot1(PID pid) {
-        currentConfig
-                .Slot1
-                .withKP(pid.P())
+        reconfigure(c -> c.Slot1.withKP(pid.P())
                 .withKI(pid.I())
                 .withKD(pid.D())
                 .withKA(pid.A())
                 .withKV(pid.V())
                 .withKG(pid.G())
-                .withKS(pid.S());
-
-        updateThread
-                .ctreCheckErrorAndRetry(() -> motor.getConfigurator().apply(currentConfig))
-                .exceptionally(ex -> {
-                    LOGGER.log(java.util.logging.Level.SEVERE, ex.toString(), ex);
-                    return null;
-                });
+                .withKS(pid.S()));
     }
 
     private void setPIDSlot2(PID pid) {
-        currentConfig
-                .Slot2
-                .withKP(pid.P())
+        reconfigure(c -> c.Slot2.withKP(pid.P())
                 .withKI(pid.I())
                 .withKD(pid.D())
                 .withKA(pid.A())
                 .withKV(pid.V())
                 .withKG(pid.G())
-                .withKS(pid.S());
-
-        updateThread
-                .ctreCheckErrorAndRetry(() -> motor.getConfigurator().apply(currentConfig))
-                .exceptionally(ex -> {
-                    LOGGER.log(java.util.logging.Level.SEVERE, ex.toString(), ex);
-                    return null;
-                });
+                .withKS(pid.S()));
     }
 
     @Override
@@ -649,6 +612,16 @@ public class MotorIOTalonFX implements MotorIO {
             case SLOT_1 -> setPIDSlot1(pid);
             case SLOT_2 -> setPIDSlot2(pid);
         }
+    }
+
+    @Override
+    public void reconfigure(Consumer<TalonFXConfiguration> modifier) {
+        modifier.accept(currentConfig);
+
+        lastRequestedMmCruiseVelocity = currentConfig.MotionMagic.MotionMagicCruiseVelocity;
+        lastRequestedMmAcceleration = currentConfig.MotionMagic.MotionMagicAcceleration;
+
+        applyCurrentConfig();
     }
 
     /**

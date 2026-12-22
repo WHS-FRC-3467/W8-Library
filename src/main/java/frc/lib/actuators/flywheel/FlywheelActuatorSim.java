@@ -34,16 +34,18 @@ import org.wpilib.units.measure.Angle;
 import org.wpilib.units.measure.AngularVelocity;
 import org.wpilib.units.measure.MomentOfInertia;
 import org.wpilib.units.measure.Time;
-import org.wpilib.util.Color;
 
 /**
  * A simulated implementation of the FlywheelActuator abstract class that uses FlywheelSim to
  * simulate the behavior of a flywheel mechanism.
+ *
+ * @param <ConfigType> the type which holds the MotorIO implementation's config
  */
-public class FlywheelActuatorSim extends FlywheelActuator<MotorIOSim> {
+public class FlywheelActuatorSim<ConfigType> extends FlywheelActuator<ConfigType> {
+    // Must be the same object as {@code super.io}
+    private final MotorIOSim<ConfigType> simIO;
+
     private final FlywheelSim sim;
-    private final FlywheelActuatorVisualizer visualizer;
-    private final AngularVelocity tolerance;
     private final double rotorToMechanismRatio;
     private final int numMotors;
 
@@ -70,16 +72,14 @@ public class FlywheelActuatorSim extends FlywheelActuator<MotorIOSim> {
      *     An error will be thrown if the MotorIO implementation reports a different number than what
      *     is provided here.
      * @param momentOfInertia The moment of inertia of the flywheel in kg*m^2
-     * @param tolerance The acceptable angular velocity error tolerance for the flywheel in rad/s
      */
     public FlywheelActuatorSim(
             String name,
-            MotorIOSim io,
+            MotorIOSim<ConfigType> io,
             DCMotor motorGroup,
             double rotorToMechanismRatio,
             int numMotors,
-            MomentOfInertia momentOfInertia,
-            AngularVelocity tolerance) {
+            MomentOfInertia momentOfInertia) {
         super(name, io);
 
         if (!Double.isFinite(rotorToMechanismRatio) || rotorToMechanismRatio <= 0.0) {
@@ -94,9 +94,9 @@ public class FlywheelActuatorSim extends FlywheelActuator<MotorIOSim> {
         if (momentOfInertia.lte(KilogramSquareMeters.zero()))
             throw new IllegalArgumentException("momentOfInertia must be greater than zero!");
 
+        this.simIO = io;
         this.rotorToMechanismRatio = rotorToMechanismRatio;
         this.numMotors = numMotors;
-        this.tolerance = tolerance;
 
         /*
          * Both the sim API and plant require an unreduced DCMotor object with the proper number of motors to properly
@@ -106,8 +106,6 @@ public class FlywheelActuatorSim extends FlywheelActuator<MotorIOSim> {
                 Models.flywheelFromPhysicalConstants(
                         motorGroup, momentOfInertia.in(KilogramSquareMeters), rotorToMechanismRatio),
                 motorGroup);
-
-        visualizer = new FlywheelActuatorVisualizer(name);
     }
 
     @Override
@@ -139,9 +137,9 @@ public class FlywheelActuatorSim extends FlywheelActuator<MotorIOSim> {
         simPosition = simPosition.plus(positionChange);
         lastVelocity = currentVelocity;
 
-        io.setMechanismPosition(simPosition);
-        io.setMechanismVelocity(currentVelocity);
-        io.setMechanismAcceleration(RadiansPerSecondPerSecond.of(sim.getAngularAcceleration()));
+        simIO.setMechanismPosition(simPosition);
+        simIO.setMechanismVelocity(currentVelocity);
+        simIO.setMechanismAcceleration(RadiansPerSecondPerSecond.of(sim.getAngularAcceleration()));
 
         /*
          * Enforce consistency between the gear ratio and number of motors used to construct this mechanism's state-space model and that
@@ -167,13 +165,6 @@ public class FlywheelActuatorSim extends FlywheelActuator<MotorIOSim> {
             throw new IllegalStateException(String.format(
                     "Inconsistent motor count: " + "MotorIO reports %d, simulation configured %d",
                     getNumberOfMotors(), numMotors));
-        }
-
-        visualizer.setAngle(inputs.position);
-        if (inputs.velocityError != null && inputs.velocityError.isNear(RadiansPerSecond.zero(), tolerance)) {
-            visualizer.setColor(Color.GREEN);
-        } else {
-            visualizer.setColor(Color.BLACK);
         }
     }
 
