@@ -259,7 +259,17 @@ public interface MotorIO<ConfigType> extends AutoCloseable {
     public default void setPID(PIDSlot slot, PID pid) {}
 
     /**
-     * Updates the motor's configuration
+     * Modifies the motor configuration and applies it asynchronously.
+     *
+     * <ul>
+     *     <li> The apply is asynchronous, so the new config is not live when
+     *              this returns, and failures are only logged.
+     *     <li> Each call queues a full config apply for the leader and every
+     *              follower on a single thread. It shouldn't be called every
+     *              loop, or the queue backs up and delays later updates such as
+     *              Motion Magic changes.
+     *     <li> The consumer shouldn't keep a reference to the config object.
+     * </ul>
      *
      * @param modifier a consumer intended to modify the config in-place
      */
