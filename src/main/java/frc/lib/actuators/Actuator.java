@@ -15,14 +15,17 @@
 
 package frc.lib.actuators;
 
+import static org.wpilib.units.Units.Amps;
 import static org.wpilib.units.Units.Meters;
 import static org.wpilib.units.Units.MetersPerSecond;
 import static org.wpilib.units.Units.MetersPerSecondPerSecond;
 import static org.wpilib.units.Units.Radians;
 import static org.wpilib.units.Units.RadiansPerSecond;
 import static org.wpilib.units.Units.RadiansPerSecondPerSecond;
+import static org.wpilib.units.Units.RotationsPerSecond;
 
 import frc.lib.io.motor.MotorIO;
+import frc.lib.io.motor.MotorIO.ControlType;
 import frc.lib.io.motor.MotorIO.PIDSlot;
 import frc.lib.io.motor.MotorIOInputsAutoLogged;
 import frc.lib.util.LoggedTunableNumber;
@@ -33,6 +36,7 @@ import java.util.Objects;
 import java.util.OptionalDouble;
 import lombok.Getter;
 import org.littletonrobotics.junction.Logger;
+import org.wpilib.command3.Trigger;
 import org.wpilib.units.measure.Angle;
 import org.wpilib.units.measure.AngularAcceleration;
 import org.wpilib.units.measure.AngularVelocity;
@@ -56,6 +60,19 @@ public abstract class Actuator<T extends MotorIO> {
     protected final MotorIOInputsAutoLogged inputs = new MotorIOInputsAutoLogged();
     protected final T io;
     private final List<TunablePidConfig> tunablePidConfigs = new ArrayList<>();
+
+    public static final Current STALL_CURRENT = Amps.of(6.0);
+    public static final AngularVelocity STALL_VELOCITY = RotationsPerSecond.of(1.0);
+
+    /**
+     * Activates when the control is not coast or brake<br>
+     * and the current is under {@link #STALL_CURRENT The Stall Current} or the velocity is under
+     * {@link #STALL_VELOCITY The Stall Velocity}
+     */
+    public final Trigger isStalled = new Trigger(() -> inputs.controlType != ControlType.COAST
+                    && inputs.controlType != ControlType.BRAKE
+                    && inputs.supplyCurrent.lt(STALL_CURRENT)
+            || inputs.velocity.lt(STALL_VELOCITY));
 
     /**
      * Effective radius used for linear-to-angular conversion (meters). {@code null} means linear

@@ -24,12 +24,9 @@ import static org.wpilib.units.Units.RotationsPerSecond;
 import static org.wpilib.units.Units.Volts;
 
 import frc.lib.util.PID;
-
 import lombok.AllArgsConstructor;
 import lombok.Getter;
-
 import org.littletonrobotics.junction.AutoLog;
-import org.wpilib.command3.Trigger;
 import org.wpilib.units.measure.Angle;
 import org.wpilib.units.measure.AngularAcceleration;
 import org.wpilib.units.measure.AngularVelocity;
@@ -139,21 +136,6 @@ public interface MotorIO extends AutoCloseable {
 
         /** The motor's torque constant Kt ((N*m)/A). Returns -1.0 when a Kt is not set. */
         public double motorTorqueConstant = -1.0;
-
-        private static final double STALL_CURRENT_AMPS = 6.0;
-        private static final double STALL_VELOCITY_RPS = 1.0;
-
-        /**
-         * Activates when the control is not coast or brake and the current is under {@value
-         * #STALL_CURRENT_AMPS} Amps or the velocity is under {@value #STALL_VELOCITY_RPS}
-         * RotationsPerSecond
-         */
-        public final Trigger isStalled =
-                new Trigger(() ->
-                        controlType != ControlType.COAST
-                                        && controlType != ControlType.BRAKE
-                                        && supplyCurrent.lt(Amps.of(STALL_CURRENT_AMPS))
-                                || velocity.lt(RotationsPerSecond.of(STALL_VELOCITY_RPS)));
     }
 
     /**
@@ -230,10 +212,7 @@ public interface MotorIO extends AutoCloseable {
      * @param acceleration Motion Magic acceleration to use for the motion profile.
      */
     public default void runPosition(
-            Angle position,
-            PIDSlot slot,
-            AngularVelocity cruiseVelocity,
-            AngularAcceleration acceleration) {}
+            Angle position, PIDSlot slot, AngularVelocity cruiseVelocity, AngularAcceleration acceleration) {}
 
     /**
      * Runs the motor to a specific position without a motion profile.
@@ -259,8 +238,7 @@ public interface MotorIO extends AutoCloseable {
      * @param acceleration Motion Magic acceleration used to ramp to target velocity.
      * @param slot PID slot index.
      */
-    public default void runVelocity(
-            AngularVelocity velocity, AngularAcceleration acceleration, PIDSlot slot) {}
+    public default void runVelocity(AngularVelocity velocity, AngularAcceleration acceleration, PIDSlot slot) {}
 
     /**
      * Sets the motor's internal encoder to interpret the current mechanism position as "position".
