@@ -136,7 +136,8 @@ class ActuatorSimReconfigureTest {
 
     private void assertAcceptsNewRatio() {
         actuator.periodic();
-        actuator.reconfigure(c -> c.Feedback.SensorToMechanismRatio = NEW_RATIO);
+        changeRatio();
+
         assertDoesNotThrow(actuator::periodic);
         assertDoesNotThrow(actuator::periodic);
         assertEquals(NEW_RATIO, actuator.getRotorToMechanismRatio(), 1e-6);
