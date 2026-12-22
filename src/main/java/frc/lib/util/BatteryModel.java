@@ -121,6 +121,17 @@ public final class BatteryModel {
      */
     private final static double CRITICAL_SOC_RESISTANCE_FACTOR = 1.5;
 
+    /*
+     * The electrochemical polarization voltage drop (i.e. overpotential) time constant (seconds).
+     * This is the time constant associated with electrochemical polarization, as quantified by
+     * a 1-RC Thevenin parallel RC model of overpotential. Larger values of this parameter result
+     * in longer time to max theoretical overpotential (I * Rp) and longer time to recover back
+     * to baseline.
+     * 
+     * Set this field manually as desired to simulate various electrical performances.
+     */
+    private static final double POLARIZATION_TIME_CONSTANT = 15;
+
     /**
      * The accumulated signed supply-current load on the simulated battery. 
      * 
