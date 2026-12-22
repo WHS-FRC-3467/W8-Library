@@ -64,6 +64,11 @@ public class MotorIOTalonFXSim extends MotorIOTalonFX implements MotorIOSim<Talo
         simState.setMotorType(motorType);
     }
 
+    @Override
+    public double getRotorToMechanismRatio() {
+        return super.getRotorToMechanismRatio();
+    }
+
     /**
      * Setter for the position of the mechanism associated with this motor group, typically taken
      * from a WPILib mechanism simulation

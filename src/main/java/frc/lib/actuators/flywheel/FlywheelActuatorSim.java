@@ -26,6 +26,7 @@ import static org.wpilib.units.Units.Volts;
 import frc.lib.actuators.MotorSimCalcs;
 import frc.lib.io.motor.MotorIOSim;
 import frc.lib.util.BatteryModel;
+import java.util.function.Consumer;
 import org.wpilib.math.system.DCMotor;
 import org.wpilib.math.system.Models;
 import org.wpilib.simulation.FlywheelSim;
@@ -46,10 +47,12 @@ public class FlywheelActuatorSim<ConfigType> extends FlywheelActuator<ConfigType
     // Must be the same object as {@code super.io}
     private final MotorIOSim<ConfigType> simIO;
 
-    private final FlywheelSim sim;
+    private final DCMotor motorGroup;
+    private final MomentOfInertia momentOfInertia;
+    private FlywheelSim sim;
     private final FlywheelActuatorVisualizer visualizer;
     private final AngularVelocity tolerance;
-    private final double rotorToMechanismRatio;
+    private double rotorToMechanismRatio;
     private final int numMotors;
 
     private Time lastTime = RobotController.getMeasureTime();
@@ -104,16 +107,42 @@ public class FlywheelActuatorSim<ConfigType> extends FlywheelActuator<ConfigType
         this.numMotors = numMotors;
         this.tolerance = tolerance;
 
+        this.motorGroup = motorGroup;
+        this.momentOfInertia = momentOfInertia;
+        sim = createSim();
+
+        visualizer = new FlywheelActuatorVisualizer(name);
+    }
+
+    private FlywheelSim createSim() {
         /*
          * Both the sim API and plant require an unreduced DCMotor object with the proper number of motors to properly
          * model the gearbox; gearing is manually applied.
          */
-        sim = new FlywheelSim(
+        return new FlywheelSim(
                 Models.flywheelFromPhysicalConstants(
                         motorGroup, momentOfInertia.in(KilogramSquareMeters), rotorToMechanismRatio),
                 motorGroup);
+    }
 
-        visualizer = new FlywheelActuatorVisualizer(name);
+    /**
+     * {@inheritDoc}
+     *
+     * <p>If this changes the rotor-to-mechanism ratio, the physics simulation is rebuilt with the new
+     * ratio, keeping the mechanism's velocity.
+     */
+    @Override
+    public void reconfigure(Consumer<ConfigType> modifier) {
+        double previousRatio = simIO.getRotorToMechanismRatio();
+        super.reconfigure(modifier);
+        double newRatio = simIO.getRotorToMechanismRatio();
+
+        if (newRatio != previousRatio) {
+            double velocity = sim.getAngularVelocity();
+            rotorToMechanismRatio = newRatio;
+            sim = createSim();
+            sim.setAngularVelocity(velocity);
+        }
     }
 
     @Override

@@ -18,6 +18,7 @@ import frc.lib.io.absoluteencoder.AbsoluteEncoderIOSim;
 import frc.lib.io.motor.MotorIOSim;
 import frc.lib.util.BatteryModel;
 import java.util.Optional;
+import java.util.function.Consumer;
 import org.wpilib.math.system.DCMotor;
 import org.wpilib.simulation.SingleJointedArmSim;
 import org.wpilib.system.RobotController;
@@ -39,11 +40,15 @@ public class RotaryActuatorSim<ConfigType> extends RotaryActuator<ConfigType> {
     // Must be the same object as {@code super.absoluteEncoder}
     private final Optional<AbsoluteEncoderIOSim> simEncoderIO;
 
-    private final SingleJointedArmSim sim;
+    private final DCMotor motorGroup;
+    private final MomentOfInertia momentOfInertia;
+    private final boolean useGravity;
+    private final RotaryMechCharacteristics characteristics;
+    private SingleJointedArmSim sim;
 
     private Time lastTime = RobotController.getMeasureTime();
     private AngularVelocity lastVelocity = RadiansPerSecond.zero();
-    private final double rotorToMechanismRatio;
+    private double rotorToMechanismRatio;
     private final int numMotors;
 
     /**
@@ -103,11 +108,19 @@ public class RotaryActuatorSim<ConfigType> extends RotaryActuator<ConfigType> {
         this.rotorToMechanismRatio = rotorToMechanismRatio;
         this.numMotors = numMotors;
 
+        this.motorGroup = motorGroup;
+        this.momentOfInertia = momentOfInertia;
+        this.useGravity = useGravity;
+        this.characteristics = characteristics;
+        sim = createSim();
+    }
+
+    private SingleJointedArmSim createSim() {
         /*
          * Both the sim requires an unreduced DCMotor object with the proper number of motors to properly
          * model the gearbox; gearing is manually applied.
          */
-        sim = new SingleJointedArmSim(
+        return new SingleJointedArmSim(
                 motorGroup,
                 rotorToMechanismRatio,
                 momentOfInertia.in(KilogramSquareMeters),
@@ -116,6 +129,27 @@ public class RotaryActuatorSim<ConfigType> extends RotaryActuator<ConfigType> {
                 characteristics.maxAngle().in(Radians),
                 useGravity,
                 characteristics.startingAngle().in(Radians));
+    }
+
+    /**
+     * {@inheritDoc}
+     *
+     * <p>If this changes the rotor-to-mechanism ratio, the physics simulation is rebuilt with the new
+     * ratio, keeping the mechanism's angle and velocity.
+     */
+    @Override
+    public void reconfigure(Consumer<ConfigType> modifier) {
+        double previousRatio = simMotorIO.getRotorToMechanismRatio();
+        super.reconfigure(modifier);
+        double newRatio = simMotorIO.getRotorToMechanismRatio();
+
+        if (newRatio != previousRatio) {
+            double angle = sim.getAngle();
+            double velocity = sim.getVelocity();
+            rotorToMechanismRatio = newRatio;
+            sim = createSim();
+            sim.setState(angle, velocity);
+        }
     }
 
     @Override

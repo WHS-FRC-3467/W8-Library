@@ -621,8 +621,7 @@ public class MotorIOTalonFX implements MotorIO<TalonFXConfiguration> {
 
         lastRequestedMmCruiseVelocity = currentConfig.MotionMagic.MotionMagicCruiseVelocity;
         lastRequestedMmAcceleration = currentConfig.MotionMagic.MotionMagicAcceleration;
-        updateMotorRatios(
-                currentConfig.Feedback.RotorToSensorRatio, currentConfig.Feedback.SensorToMechanismRatio);
+        updateMotorRatios(currentConfig.Feedback.RotorToSensorRatio, currentConfig.Feedback.SensorToMechanismRatio);
 
         applyCurrentConfig();
     }
