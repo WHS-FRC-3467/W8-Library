@@ -31,6 +31,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.OptionalDouble;
+import java.util.function.Consumer;
+
 import lombok.Getter;
 import org.littletonrobotics.junction.Logger;
 import org.wpilib.units.measure.Angle;
@@ -578,6 +580,11 @@ public abstract class Actuator<ConfigType> {
     public LinearVelocity getLinearVelocityError() {
         requireRadius();
         return MetersPerSecond.of(inputs.velocityError.in(RadiansPerSecond) * radiusMeters);
+    }
+
+    /** Modifies the motor configuration and applies it asynchronously. */
+    public void reconfigure(Consumer<ConfigType> modifier) {
+        io.reconfigure(modifier);
     }
 
     /** Closes the mechanism and releases resources. */
