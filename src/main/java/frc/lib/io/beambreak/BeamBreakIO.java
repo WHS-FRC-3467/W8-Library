@@ -24,6 +24,9 @@ public interface BeamBreakIO {
     abstract class BeamBreakInputs {
         /** Whether the beam is broken */
         public boolean isBroken = false;
+
+        /** Whether the beamBreak is connected */
+        public boolean isConnected = false;
     }
 
     /**

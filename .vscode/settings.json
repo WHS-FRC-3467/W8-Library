@@ -90,20 +90,9 @@
     " * not, see <https://www.gnu.org/licenses/>.",
     " */",
   ],
-  "editor.formatOnSave": true,
-  "[java]": {
-    "editor.detectIndentation": false,
-    "editor.defaultFormatter": "josevseb.google-java-format-for-vs-code"
-  },
   "java.project.sourcePaths": [
     "src/main/java",
-    "processor/src/main/java"
-  ],
-  "java.project.referencedLibraries": [
-    "processor/build/libs/**/*.jar"
   ],
   "java.compile.nullAnalysis.mode": "automatic",
-  "java.format.settings.google.extra": "--aosp",
   "java.jdt.ls.vmargs": "-XX:+UseParallelGC -XX:GCTimeRatio=4 -XX:AdaptiveSizePolicyWeight=90 -Dsun.zip.disableMemoryMapping=true -Xmx16G -Xms100m -Xlog:disable",
-  "cmake.ignoreCMakeListsMissing": true
 }
