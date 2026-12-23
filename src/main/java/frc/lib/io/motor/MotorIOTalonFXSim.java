@@ -48,7 +48,7 @@ public class MotorIOTalonFXSim extends MotorIOTalonFX implements MotorIOSim {
      *     DCMotor.getKrakenX60Foc(1).
      * @param config Configuration to apply to the motor(s)
      * @param main CAN ID of the main motor
-     * @param followerData Configuration data for the follower(s)
+     * @param followerData Configuration data for the follower(s), with numMotors = followerLength + 1
      */
     public MotorIOTalonFXSim(
             String name,

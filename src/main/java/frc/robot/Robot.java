@@ -15,6 +15,8 @@
 
 package frc.robot;
 
+import static org.wpilib.units.Units.Seconds;
+
 import com.ctre.phoenix6.swerve.SwerveModuleConstants;
 import com.ctre.phoenix6.swerve.SwerveModuleConstants.DriveMotorArrangement;
 import com.ctre.phoenix6.swerve.SwerveModuleConstants.SteerMotorArrangement;
@@ -38,8 +40,11 @@ import org.wpilib.command3.Scheduler;
  */
 public class Robot extends LoggedRobot {
     private final PowerProfiler powerProfiler = PowerProfiler.getInstance();
+    private final RobotContainer robotContainer;
 
     public Robot() {
+        super(Constants.LOOP_PERIOD.in(Seconds));
+
         // Record metadata
         Logger.recordMetadata("ProjectName", BuildConstants.MAVEN_NAME);
         Logger.recordMetadata("BuildDate", BuildConstants.BUILD_DATE);
@@ -90,7 +95,7 @@ public class Robot extends LoggedRobot {
 
         // Instantiate our RobotContainer. This will perform all our button bindings,
         // and put our autonomous chooser on the dashboard.
-        new RobotContainer();
+        robotContainer = new RobotContainer();
     }
 
     /** This function is called periodically during all modes. */
@@ -126,13 +131,17 @@ public class Robot extends LoggedRobot {
 
     /** This function is called periodically when disabled. */
     @Override
-    public void disabledPeriodic() {}
+    public void disabledPeriodic() {
+        robotContainer.getAutoHandler().prepare();
+    }
 
     /**
      * This autonomous runs the autonomous command selected by your {@link RobotContainer} class.
      */
     @Override
-    public void autonomousInit() {}
+    public void autonomousInit() {
+        robotContainer.getAutoHandler().startAuto();
+    }
 
     /** This function is called periodically during autonomous. */
     @Override
@@ -140,7 +149,9 @@ public class Robot extends LoggedRobot {
 
     /** This function is called once when teleop is enabled. */
     @Override
-    public void teleopInit() {}
+    public void teleopInit() {
+        robotContainer.getAutoHandler().cancelAuto();
+    }
 
     /** This function is called periodically during operator control. */
     @Override

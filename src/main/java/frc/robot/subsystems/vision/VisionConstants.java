@@ -357,6 +357,7 @@ public class VisionConstants {
                 var frontRightCamera = new AprilTagCamera(FRONT_RIGHT, new VisionIO() {}, fieldLayout);
                 new VisionSubsystem(frontLeftCamera, leftCamera, rightCamera, frontRightCamera);
             }
+            default -> throw new IllegalArgumentException("Unexpected value: " + Constants.CURRENT_MODE);
         }
     }
 }
