@@ -72,15 +72,16 @@ public abstract class Actuator<T extends MotorIO> {
      * and reverse torque current limits)
      */
     public final Trigger isStalled = new Trigger(() -> {
-                if (stallAmps.isEmpty()) {
+                if (stallAmps.isEmpty() && inputs.effectiveCurrentLimit <= 0) {
                     return false;
                 }
+                double thresholdAmps = stallAmps.orElse(inputs.effectiveCurrentLimit * 0.9);
 
                 if (inputs.controlType == ControlType.COAST || inputs.controlType == ControlType.BRAKE) {
                     return false;
                 }
 
-                return (Math.abs(inputs.torqueCurrent.in(Amps)) > stallAmps.getAsDouble()
+                return (Math.abs(inputs.torqueCurrent.in(Amps)) > thresholdAmps
                         && Math.abs(inputs.velocity.in(RadiansPerSecond)) < stallRads);
             })
             .debounce(Seconds.of(0.25));
@@ -212,12 +213,6 @@ public abstract class Actuator<T extends MotorIO> {
         }
         io.updateInputs(inputs);
         Logger.processInputs(name, inputs);
-
-        if (stallAmps.isEmpty() && inputs.effectiveCurrentLimit != -1.0) {
-            // Consider the motor at a stall-level of applied
-            // output when it has reached at least 90% of its limit
-            stallAmps = OptionalDouble.of(inputs.effectiveCurrentLimit * 0.9);
-        }
 
         // If a radius has been configured, also log linear equivalents of position/velocity.
         if (radiusMeters != null) {
