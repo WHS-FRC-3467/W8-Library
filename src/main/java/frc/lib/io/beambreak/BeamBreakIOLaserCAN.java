@@ -16,15 +16,18 @@ package frc.lib.io.beambreak;
 
 import static org.wpilib.units.Units.Millimeters;
 
-import au.grapplerobotics.ConfigurationFailedException;
 import au.grapplerobotics.LaserCan;
 import au.grapplerobotics.interfaces.LaserCanInterface;
 import au.grapplerobotics.interfaces.LaserCanInterface.Measurement;
 import au.grapplerobotics.interfaces.LaserCanInterface.RangingMode;
 import au.grapplerobotics.interfaces.LaserCanInterface.RegionOfInterest;
 import au.grapplerobotics.interfaces.LaserCanInterface.TimingBudget;
+
 import frc.lib.util.Device;
+import frc.lib.util.LaserCANUtil;
+
 import lombok.Getter;
+
 import org.wpilib.units.measure.Distance;
 import org.wpilib.util.Alert;
 
@@ -32,8 +35,7 @@ import org.wpilib.util.Alert;
 public class BeamBreakIOLaserCAN implements BeamBreakIO {
     private final LaserCan laserCAN;
 
-    @Getter
-    private final String name;
+    @Getter private final String name;
 
     private final Distance triggerDistance;
     private final Alert disconnectedAlert;
@@ -58,16 +60,24 @@ public class BeamBreakIOLaserCAN implements BeamBreakIO {
         this.name = name;
         this.triggerDistance = triggerDistance;
         disconnectedAlert =
-                new Alert("LaserCAN_" + name + "_disconnect", "LaserCAN: " + name + ", Disconnected", Alert.Level.HIGH);
+                new Alert(
+                        "LaserCAN_" + name + "_disconnect",
+                        "LaserCAN: " + name + ", Disconnected",
+                        Alert.Level.HIGH);
 
-        laserCAN = new LaserCan(can.id());
-        try {
-            laserCAN.setRangingMode(rangingMode);
-            laserCAN.setRegionOfInterest(regionOfInterest);
-            laserCAN.setTimingBudget(timingBudget);
-        } catch (ConfigurationFailedException e) {
-            System.out.println("Configuration failed! " + e);
-        }
+        laserCAN =
+                new LaserCan(
+                        can.canPort()
+                                .orElseThrow(() ->
+                                        new IllegalArgumentException(
+                                                "LaserCAN "
+                                                        + name
+                                                        + " must be on a native SystemCore CAN bus,"
+                                                        + " got "
+                                                        + can.bus())),
+                        can.id());
+
+        LaserCANUtil.config(laserCAN, rangingMode, regionOfInterest, timingBudget);
     }
 
     @Override
@@ -87,7 +97,7 @@ public class BeamBreakIOLaserCAN implements BeamBreakIO {
             inputs.isBroken = false;
             return;
         }
-
-        inputs.isBroken = Millimeters.of(measure.distance_mm).gte(triggerDistance);
+        inputs.isConnected = true;
+        inputs.isBroken = Millimeters.of(measure.distance_mm).lte(triggerDistance);
     }
 }

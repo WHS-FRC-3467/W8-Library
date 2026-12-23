@@ -16,6 +16,7 @@
 package frc.lib.io.beambreak;
 
 import frc.lib.util.Device;
+
 import org.wpilib.hardware.discrete.DigitalInput;
 
 /** A beam break implementation that uses any DIO input */
@@ -31,5 +32,6 @@ public class BeamBreakIODIO implements BeamBreakIO {
     @Override
     public void updateInputs(BeamBreakInputs inputs) {
         inputs.isBroken = dio.get();
+        inputs.isConnected = true;
     }
 }
