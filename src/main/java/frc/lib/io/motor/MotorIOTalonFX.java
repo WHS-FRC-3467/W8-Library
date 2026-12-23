@@ -391,14 +391,8 @@ public class MotorIOTalonFX implements MotorIO {
     /** Returns the lowest of the stator and torque current limits */
     protected double getEffectiveCurrentLimit() {
         double minTorqueCurrentLimit = Math.min(
-                Math.abs(currentConfig
-                        .TorqueCurrent
-                        .getPeakForwardTorqueCurrentMeasure()
-                        .in(Amps)),
-                Math.abs(currentConfig
-                        .TorqueCurrent
-                        .getPeakReverseTorqueCurrentMeasure()
-                        .in(Amps)));
+                Math.abs(currentConfig.TorqueCurrent.PeakForwardTorqueCurrent),
+                Math.abs(currentConfig.TorqueCurrent.PeakReverseTorqueCurrent));
 
         if (!currentConfig.CurrentLimits.StatorCurrentLimitEnable) {
             return minTorqueCurrentLimit;
