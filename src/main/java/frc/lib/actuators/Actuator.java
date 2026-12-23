@@ -62,17 +62,27 @@ public abstract class Actuator<T extends MotorIO> {
     protected final T io;
     private final List<TunablePidConfig> tunablePidConfigs = new ArrayList<>();
 
-    private double stallAmps = 6.0;
+    private OptionalDouble stallAmps = OptionalDouble.empty();
     private double stallRads = RotationsPerSecond.of(1.0).baseUnitMagnitude();
 
     /**
      * Activates when motor is controlled to be driven, the speed is below the threshold and the
-     * current is below a threshold
+     * current is above a threshold. The speed threshold defaults to 1 RPS, and the current threshold
+     * defaults to 90% of the lowest applied current limit (the lowest of the stator, forward,
+     * and reverse torque current limits)
      */
-    public final Trigger isStalled = new Trigger(() -> inputs.controlType != ControlType.COAST
-                    && inputs.controlType != ControlType.BRAKE
-                    && (Math.abs(inputs.torqueCurrent.in(Amps)) > stallAmps
-                            && Math.abs(inputs.velocity.in(RadiansPerSecond)) < stallRads))
+    public final Trigger isStalled = new Trigger(() -> {
+                if (stallAmps.isEmpty()) {
+                    return false;
+                }
+
+                if (inputs.controlType == ControlType.COAST || inputs.controlType == ControlType.BRAKE) {
+                    return false;
+                }
+
+                return (Math.abs(inputs.torqueCurrent.in(Amps)) > stallAmps.getAsDouble()
+                        && Math.abs(inputs.velocity.in(RadiansPerSecond)) < stallRads);
+            })
             .debounce(Seconds.of(0.25));
 
     /**
@@ -87,15 +97,14 @@ public abstract class Actuator<T extends MotorIO> {
     }
 
     /**
-     * Configures this mechanism with stall threshold. Please note that without these the stall
-     * detection uses unreliable defaults
+     * Configures this mechanism with stall threshold.
      *
-     * @param stallCurrent The miniumum current before stalling
+     * @param stallCurrent The maximum current before stalling
      * @param stallVelocity The minimum velocity before stalling
      * @return This mechanism, for chaining
      */
     public Actuator<T> withStallThreshold(Current stallCurrent, AngularVelocity stallVelocity) {
-        this.stallAmps = stallCurrent.in(Amps);
+        this.stallAmps = OptionalDouble.of(stallCurrent.in(Amps));
         this.stallRads = stallVelocity.in(RadiansPerSecond);
         return this;
     }
@@ -203,6 +212,12 @@ public abstract class Actuator<T extends MotorIO> {
         }
         io.updateInputs(inputs);
         Logger.processInputs(name, inputs);
+
+        if (stallAmps.isEmpty() && inputs.effectiveCurrentLimit != -1.0) {
+            // Consider the motor at a stall-level of applied
+            // output when it has reached at least 90% of its limit
+            stallAmps = OptionalDouble.of(inputs.effectiveCurrentLimit * 0.9);
+        }
 
         // If a radius has been configured, also log linear equivalents of position/velocity.
         if (radiusMeters != null) {

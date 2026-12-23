@@ -354,6 +354,7 @@ public class MotorIOTalonFX implements MotorIO {
         inputs.sensorToMechanismRatio = sensorToMechanismRatio;
         inputs.rotorToMechanismRatio = rotorToMechanismRatio;
         inputs.motorTorqueConstant = motorTorqueConstant.isPresent() ? motorTorqueConstant.getAsDouble() : -1.0;
+        inputs.effectiveCurrentLimit = getEffectiveCurrentLimit();
 
         // Interpret control-loop status signals conditionally based on current mode
         Double closedLoopErrorValue = closedLoopError.getValue();
@@ -385,6 +386,25 @@ public class MotorIOTalonFX implements MotorIO {
         }
 
         inputs.controlType = getCurrentControlType();
+    }
+
+    /** Returns the lowest of the stator and torque current limits */
+    protected double getEffectiveCurrentLimit() {
+        double minTorqueCurrentLimit = Math.min(
+                Math.abs(currentConfig
+                        .TorqueCurrent
+                        .getPeakForwardTorqueCurrentMeasure()
+                        .in(Amps)),
+                Math.abs(currentConfig
+                        .TorqueCurrent
+                        .getPeakReverseTorqueCurrentMeasure()
+                        .in(Amps)));
+
+        if (!currentConfig.CurrentLimits.StatorCurrentLimitEnable) {
+            return minTorqueCurrentLimit;
+        }
+
+        return Math.min(currentConfig.CurrentLimits.StatorCurrentLimit, minTorqueCurrentLimit);
     }
 
     /** Sets the motor to coast mode. */
