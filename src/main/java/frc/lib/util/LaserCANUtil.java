@@ -18,14 +18,35 @@ import au.grapplerobotics.LaserCan;
 import au.grapplerobotics.interfaces.LaserCanInterface.RangingMode;
 import au.grapplerobotics.interfaces.LaserCanInterface.RegionOfInterest;
 import au.grapplerobotics.interfaces.LaserCanInterface.TimingBudget;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 public class LaserCANUtil {
     public static void config(
-            LaserCan laserCAN, RangingMode rangingMode, RegionOfInterest regionOfInterest, TimingBudget timingBudget) {
+            Logger logger,
+            LaserCan laserCAN,
+            RangingMode rangingMode,
+            RegionOfInterest regionOfInterest,
+            TimingBudget timingBudget) {
         var updateThread = new CANUpdateThread();
-        updateThread.grappleCheckErrorAndRetry(() -> laserCAN.setRangingMode(rangingMode));
-        updateThread.grappleCheckErrorAndRetry(() -> laserCAN.setRegionOfInterest(regionOfInterest));
-        updateThread.grappleCheckErrorAndRetry(() -> laserCAN.setTimingBudget(timingBudget));
+        updateThread
+                .grappleCheckErrorAndRetry(() -> laserCAN.setRangingMode(rangingMode))
+                .exceptionally(e -> {
+                    logger.log(Level.SEVERE, e.getMessage());
+                    return null;
+                });
+        updateThread
+                .grappleCheckErrorAndRetry(() -> laserCAN.setTimingBudget(timingBudget))
+                .exceptionally(e -> {
+                    logger.log(Level.SEVERE, e.getMessage());
+                    return null;
+                });
+        updateThread
+                .grappleCheckErrorAndRetry(() -> laserCAN.setRegionOfInterest(regionOfInterest))
+                .exceptionally(e -> {
+                    logger.log(Level.SEVERE, e.getMessage());
+                    return null;
+                });
         updateThread.close();
     }
 }

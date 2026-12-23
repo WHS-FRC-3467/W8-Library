@@ -31,8 +31,6 @@ import java.util.function.Supplier;
  * robot loop during device initialization.
  */
 public class CANUpdateThread implements AutoCloseable {
-    private static final java.util.logging.Logger LOGGER =
-            java.util.logging.Logger.getLogger(CANUpdateThread.class.getName());
     private static final int MAX_RETRIES = 5;
 
     private final BlockingQueue<Runnable> queue = new LinkedBlockingQueue<>();

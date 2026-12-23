@@ -22,20 +22,20 @@ import au.grapplerobotics.interfaces.LaserCanInterface.Measurement;
 import au.grapplerobotics.interfaces.LaserCanInterface.RangingMode;
 import au.grapplerobotics.interfaces.LaserCanInterface.RegionOfInterest;
 import au.grapplerobotics.interfaces.LaserCanInterface.TimingBudget;
-
 import frc.lib.util.Device;
 import frc.lib.util.LaserCANUtil;
-
 import lombok.Getter;
-
 import org.wpilib.units.measure.Distance;
 import org.wpilib.util.Alert;
 
 /** A beam break sensor implementation that uses a LaserCAN */
 public class BeamBreakIOLaserCAN implements BeamBreakIO {
+    private static final java.util.logging.Logger LOGGER =
+            java.util.logging.Logger.getLogger(BeamBreakIOLaserCAN.class.getName());
     private final LaserCan laserCAN;
 
-    @Getter private final String name;
+    @Getter
+    private final String name;
 
     private final Distance triggerDistance;
     private final Alert disconnectedAlert;
@@ -60,24 +60,15 @@ public class BeamBreakIOLaserCAN implements BeamBreakIO {
         this.name = name;
         this.triggerDistance = triggerDistance;
         disconnectedAlert =
-                new Alert(
-                        "LaserCAN_" + name + "_disconnect",
-                        "LaserCAN: " + name + ", Disconnected",
-                        Alert.Level.HIGH);
+                new Alert("LaserCAN_" + name + "_disconnect", "LaserCAN: " + name + ", Disconnected", Alert.Level.HIGH);
 
-        laserCAN =
-                new LaserCan(
-                        can.canPort()
-                                .orElseThrow(() ->
-                                        new IllegalArgumentException(
-                                                "LaserCAN "
-                                                        + name
-                                                        + " must be on a native SystemCore CAN bus,"
-                                                        + " got "
-                                                        + can.bus())),
-                        can.id());
+        laserCAN = new LaserCan(
+                can.canPort()
+                        .orElseThrow(() -> new IllegalArgumentException(
+                                "LaserCAN " + name + " must be on a native SystemCore CAN bus," + " got " + can.bus())),
+                can.id());
 
-        LaserCANUtil.config(laserCAN, rangingMode, regionOfInterest, timingBudget);
+        LaserCANUtil.config(LOGGER, laserCAN, rangingMode, regionOfInterest, timingBudget);
     }
 
     @Override

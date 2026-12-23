@@ -29,6 +29,8 @@ import org.wpilib.util.Alert;
 
 /** A distance sensor implementation that uses a LaserCAN */
 public class DistanceSensorIOLaserCAN implements DistanceSensorIO {
+    private static final java.util.logging.Logger LOGGER =
+            java.util.logging.Logger.getLogger(DistanceSensorIOLaserCAN.class.getName());
     private final LaserCan laserCAN;
 
     @Getter
@@ -61,7 +63,7 @@ public class DistanceSensorIOLaserCAN implements DistanceSensorIO {
                         .orElseThrow(() -> new IllegalArgumentException(
                                 "LaserCAN " + name + " must be on a native SystemCore CAN bus," + " got " + can.bus())),
                 can.id());
-        LaserCANUtil.config(laserCAN, rangingMode, regionOfInterest, timingBudget);
+        LaserCANUtil.config(LOGGER, laserCAN, rangingMode, regionOfInterest, timingBudget);
     }
 
     @Override
