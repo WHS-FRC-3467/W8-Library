@@ -22,16 +22,17 @@ import au.grapplerobotics.interfaces.LaserCanInterface.Measurement;
 import au.grapplerobotics.interfaces.LaserCanInterface.RangingMode;
 import au.grapplerobotics.interfaces.LaserCanInterface.RegionOfInterest;
 import au.grapplerobotics.interfaces.LaserCanInterface.TimingBudget;
+import frc.lib.util.CANUpdateThread;
 import frc.lib.util.Device;
-import frc.lib.util.LaserCANUtil;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 import lombok.Getter;
 import org.wpilib.units.measure.Distance;
 import org.wpilib.util.Alert;
 
 /** A beam break sensor implementation that uses a LaserCAN */
 public class BeamBreakIOLaserCAN implements BeamBreakIO {
-    private static final java.util.logging.Logger LOGGER =
-            java.util.logging.Logger.getLogger(BeamBreakIOLaserCAN.class.getName());
+    private static final Logger LOGGER = Logger.getLogger(BeamBreakIOLaserCAN.class.getName());
     private final LaserCan laserCAN;
 
     @Getter
@@ -39,6 +40,35 @@ public class BeamBreakIOLaserCAN implements BeamBreakIO {
 
     private final Distance triggerDistance;
     private final Alert disconnectedAlert;
+
+    /**
+     * Updates the laser CAN config with the update thread, logging failure to dashboard
+     * @param rangingMode
+     * @param regionOfInterest
+     * @param timingBudget
+     */
+    public void config(RangingMode rangingMode, RegionOfInterest regionOfInterest, TimingBudget timingBudget) {
+        var updateThread = new CANUpdateThread();
+        updateThread
+                .grappleCheckErrorAndRetry(() -> laserCAN.setRangingMode(rangingMode))
+                .exceptionally(e -> {
+                    LOGGER.log(Level.SEVERE, e.getMessage());
+                    return null;
+                });
+        updateThread
+                .grappleCheckErrorAndRetry(() -> laserCAN.setTimingBudget(timingBudget))
+                .exceptionally(e -> {
+                    LOGGER.log(Level.SEVERE, e.getMessage());
+                    return null;
+                });
+        updateThread
+                .grappleCheckErrorAndRetry(() -> laserCAN.setRegionOfInterest(regionOfInterest))
+                .exceptionally(e -> {
+                    LOGGER.log(Level.SEVERE, e.getMessage());
+                    return null;
+                });
+        updateThread.close();
+    }
 
     /**
      * Constructs a new {@link BeamBreakIOLaserCAN} with specified parameters and configuration.
@@ -68,7 +98,7 @@ public class BeamBreakIOLaserCAN implements BeamBreakIO {
                                 "LaserCAN " + name + " must be on a native SystemCore CAN bus," + " got " + can.bus())),
                 can.id());
 
-        LaserCANUtil.config(LOGGER, laserCAN, rangingMode, regionOfInterest, timingBudget);
+        config(rangingMode, regionOfInterest, timingBudget);
     }
 
     @Override
@@ -77,13 +107,11 @@ public class BeamBreakIOLaserCAN implements BeamBreakIO {
 
         if (measure == null) {
             disconnectedAlert.set(true);
-
             inputs.isBroken = false;
             return;
         }
 
         disconnectedAlert.set(false);
-
         if (measure.status != LaserCanInterface.LASERCAN_STATUS_VALID_MEASUREMENT) {
             inputs.isBroken = false;
             return;
