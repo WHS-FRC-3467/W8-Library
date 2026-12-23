@@ -15,14 +15,18 @@
 
 package frc.lib.actuators;
 
+import static org.wpilib.units.Units.Amps;
 import static org.wpilib.units.Units.Meters;
 import static org.wpilib.units.Units.MetersPerSecond;
 import static org.wpilib.units.Units.MetersPerSecondPerSecond;
 import static org.wpilib.units.Units.Radians;
 import static org.wpilib.units.Units.RadiansPerSecond;
 import static org.wpilib.units.Units.RadiansPerSecondPerSecond;
+import static org.wpilib.units.Units.RotationsPerSecond;
+import static org.wpilib.units.Units.Seconds;
 
 import frc.lib.io.motor.MotorIO;
+import frc.lib.io.motor.MotorIO.ControlType;
 import frc.lib.io.motor.MotorIO.PIDSlot;
 import frc.lib.io.motor.MotorIOInputsAutoLogged;
 import frc.lib.util.LoggedTunableNumber;
@@ -33,6 +37,7 @@ import java.util.Objects;
 import java.util.OptionalDouble;
 import lombok.Getter;
 import org.littletonrobotics.junction.Logger;
+import org.wpilib.command3.Trigger;
 import org.wpilib.units.measure.Angle;
 import org.wpilib.units.measure.AngularAcceleration;
 import org.wpilib.units.measure.AngularVelocity;
@@ -57,6 +62,30 @@ public abstract class Actuator<T extends MotorIO> {
     protected final T io;
     private final List<TunablePidConfig> tunablePidConfigs = new ArrayList<>();
 
+    private OptionalDouble stallAmps = OptionalDouble.empty();
+    private double stallRads = RotationsPerSecond.of(1.0).baseUnitMagnitude();
+
+    /**
+     * Activates when motor is controlled to be driven, the speed is below the threshold and the
+     * current is above a threshold. The speed threshold defaults to 1 RPS, and the current threshold
+     * defaults to 90% of the lowest applied current limit (the lowest of the stator, forward,
+     * and reverse torque current limits)
+     */
+    public final Trigger isStalled = new Trigger(() -> {
+                if (stallAmps.isEmpty() && inputs.effectiveCurrentLimit <= 0) {
+                    return false;
+                }
+                double thresholdAmps = stallAmps.orElse(inputs.effectiveCurrentLimit * 0.9);
+
+                if (inputs.controlType == ControlType.COAST || inputs.controlType == ControlType.BRAKE) {
+                    return false;
+                }
+
+                return (Math.abs(inputs.torqueCurrent.in(Amps)) > thresholdAmps
+                        && Math.abs(inputs.velocity.in(RadiansPerSecond)) < stallRads);
+            })
+            .debounce(Seconds.of(0.25));
+
     /**
      * Effective radius used for linear-to-angular conversion (meters). {@code null} means linear
      * control is not configured for this mechanism.
@@ -66,6 +95,19 @@ public abstract class Actuator<T extends MotorIO> {
     protected Actuator(String name, T io) {
         this.name = name;
         this.io = io;
+    }
+
+    /**
+     * Configures this mechanism with stall threshold.
+     *
+     * @param stallCurrent The maximum current before stalling
+     * @param stallVelocity The minimum velocity before stalling
+     * @return This mechanism, for chaining
+     */
+    public Actuator<T> withStallThreshold(Current stallCurrent, AngularVelocity stallVelocity) {
+        this.stallAmps = OptionalDouble.of(stallCurrent.in(Amps));
+        this.stallRads = stallVelocity.in(RadiansPerSecond);
+        return this;
     }
 
     /**
