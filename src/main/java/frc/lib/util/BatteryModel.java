@@ -16,15 +16,21 @@ package frc.lib.util;
 
 import lombok.AccessLevel;
 import lombok.NoArgsConstructor;
+
+import static org.wpilib.units.Units.Seconds;
+
 import org.wpilib.simulation.RoboRioSim;
 import org.wpilib.system.RobotController;
+
+import frc.robot.Constants;
 
 /** A utility class simulating a battery. */
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class BatteryModel {
     /*
      * Battery nominal voltage to simulate in Volts.
-     * This is the voltage of a fully charged battery with no load.
+     * This is the starting voltage of a fully charged battery with no load.
+     * 
      * Set this field manually as desired to simulate various electrical performances.
      */
     private static final double BATTERY_NOMINAL_VOLTAGE_VOLTS = 12.0;
@@ -32,6 +38,7 @@ public final class BatteryModel {
     /*
      * Battery internal resistance to simulate in Ohms.
      * This is the internal resistance of the battery between the driving battery terminal and the load.
+     * 
      * Set this field manually as desired to simulate various electrical performances.
      */
     private static final double BATTERY_INTERNAL_RESISTANCE_OHMS = 0.011;
@@ -39,6 +46,7 @@ public final class BatteryModel {
     /*
      * Regeneration efficiency (unitless).
      * This is the efficiency of bus regeneration.
+     * 
      * Set this field manually as desired to simulate various electrical performances.
      */
     private static final double BUS_REGENERATION_EFFICIENCY = 0.81;
@@ -47,22 +55,96 @@ public final class BatteryModel {
      * The battery voltage's time constant (s).
      * This is the time constant of the LPF applied to the sagged battery voltage,
      * providing a reduced-order approximation of battery/bus transient response
-     * and preventing unrealistically abrupt voltage changes in simulation.
+     * and preventing unrealistically abrupt voltage changes in simulation. 
+     * Higher values will represent more abrupt voltage changes from battery sag.
+     * 
      * Set this field manually as desired to simulate various electrical performances.
      */
     private static final double BATTERY_VOLTAGE_TIME_CONSTANT_SECONDS = 0.10;
 
+    /*
+     * Enables dynamic voltage decay as a function of the battery's state of charge (SOC). This phenomenon 
+     * represents a permanent mutation of the battery's terminal voltage over the course of a match.
+     * Note that battery voltage decay is different from battery sag, which is an effect that temporarily 
+     * increases or decreases open-circuit battery voltage as a function of instantaneous load, but is 
+     * nullified when the load is relieved, thereby restoring the starting voltage.
+     * 
+     * Set this field manually as desired to simulate various electrical performances.
+     */
+    private static final boolean ENABLE_SOC_MODELING = true;
+
+    /*
+     * The coulombic capacity of the battery (Amp-hours)
+     * This is how much charge the battery holds and is a function of the battery and
+     * charging procedure.
+     * 
+     * Set this field manually as desired to simulate various electrical performances.
+     */
+    private final static double BATTERY_CAPACITY_AH = 18.0;
+
+    /*
+     * The initial state of charge of the battery.
+     * This represents the fraction of the battery capacity that is realized at t = 0.
+     * 
+     * Set this field manually as desired to simulate various electrical performances.
+     */
+    private final static double INITIAL_SOC = 1.0;
+
     /**
-     * The accumulated signed supply-current load on the simulated battery. This field is set
-     * programmatically by the {@link #addCurrentLoad(double)} method.
+     * The open-circuit voltage of the battery at SOC = 0 (Volts).
+     * This represents the open-circuit voltage of a "fully-decayed" battery, with no available 
+     * operational charge remaining. Use of the battery beyond this point may induce permanent 
+     * damage.
+     * 
+     * Set this field manually as desired to simulate various electrical performances.
+     */
+    private final static double ZERO_SOC_VOLTAGE = 10.5;
+
+    /**
+     * The critical SOC of the battery (unitless).
+     * This represents the SOC below which the battery begins to become unhealthy, culminating
+     * in SOC = 0. Below this critical value, the internal resistance of the battery increases
+     * drastically.
+     * 
+     * Set this field manually as desired to simulate various electrical performances.
+     */
+    private final static double CRITICAL_SOC = 0.3;
+
+    /**
+     * Factor (> 1) of internal resistance increase at SOC = 0 (unitless).
+     * This represents the increase in internal resistance the battery experiences SOC < SOC_CRIT.
+     * In actuality, this value is a function of the full range of SOC, relatively small until 
+     * SOC ~ 0.3, then relatively large SOC < 0.3. For simplicity, this is reduced-order model 
+     * applies the resistance increase as a step function at SOC = 0.
+     * 
+     * Set this field manually as desired to simulate various electrical performances.
+     */
+    private final static double CRITICAL_SOC_RESISTANCE_FACTOR = 1.5;
+
+    /*
+     * The electrochemical polarization voltage drop (i.e. overpotential) time constant (seconds).
+     * This is the time constant associated with electrochemical polarization, as quantified by
+     * a 1-RC Thevenin parallel RC model of overpotential. Larger values of this parameter result
+     * in longer time to max theoretical overpotential (I * Rp) and longer time to recover back
+     * to baseline.
+     * 
+     * Set this field manually as desired to simulate various electrical performances.
+     */
+    private static final double POLARIZATION_TIME_CONSTANT = 15;
+
+    /**
+     * The accumulated signed supply-current load on the simulated battery. 
+     * 
+     * This field is set programmatically by the {@link #addCurrentLoad(double)} method.
      */
     private static double simCurrentSumAmps = 0.0;
 
     // Controller loop time
-    private static final double LOOP_TIME_SECONDS = 0.02;
+    private static final double LOOP_TIME_SECONDS = Constants.LOOP_PERIOD.in(Seconds);
 
     // Maximum regenerative overvoltage above nominal battery voltage
     private static final double BATTERY_NOMINAL_VOLTAGE_OVERHEAD_VOLTS = 0.5;
+
 
     /**
      * Adds a mechanism's signed battery/supply current to the accumulator.
@@ -126,4 +208,6 @@ public final class BatteryModel {
     private static void zeroCurrents() {
         simCurrentSumAmps = 0.0;
     }
+
+    // TO-DO: simplified time-stepping model from derivation in notes & docs
 }
