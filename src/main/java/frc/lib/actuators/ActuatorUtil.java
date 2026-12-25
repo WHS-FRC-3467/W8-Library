@@ -32,7 +32,8 @@ public class ActuatorUtil {
     /** A configuration record representing the information necessary to create a TalonFXFollower object. */
     public record FollowerConfig(Device.CAN port, boolean opposesMain) {}
     /** A configuration record representing the information necessary to create an absolute CANcoder object. */
-    public record EncoderConfig(Device.CAN id, CANcoderConfiguration config, double encoderToMechanismRatio) {}
+    public record EncoderConfig(
+            Device.CAN id, CANcoderConfiguration config, double encoderToMechanismRatio, double updateFrequencyHz) {}
 
     /**
      * Return an array of TalonFX followers for use in mechanism generation. Providing no follower configuration
@@ -70,8 +71,8 @@ public class ActuatorUtil {
         if (config == null) {
             return Optional.empty();
         }
-        return Optional.of(
-                new AbsoluteEncoderIOCANCoder(config.id(), config.config(), config.encoderToMechanismRatio()));
+        return Optional.of(new AbsoluteEncoderIOCANCoder(
+                config.id(), config.config(), config.encoderToMechanismRatio(), config.updateFrequencyHz()));
     }
 
     /**
@@ -86,7 +87,7 @@ public class ActuatorUtil {
         if (config == null) {
             return Optional.empty();
         }
-        return Optional.of(
-                new AbsoluteEncoderIOCANCoderSim(config.id(), config.config(), config.encoderToMechanismRatio()));
+        return Optional.of(new AbsoluteEncoderIOCANCoderSim(
+                config.id(), config.config(), config.encoderToMechanismRatio(), config.updateFrequencyHz()));
     }
 }

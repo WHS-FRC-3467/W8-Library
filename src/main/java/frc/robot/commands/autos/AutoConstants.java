@@ -22,7 +22,7 @@ import static org.wpilib.units.Units.RotationsPerSecond;
 import static org.wpilib.units.Units.RotationsPerSecondPerSecond;
 
 import frc.lib.util.DriveToPoseBase.DriveToPoseConfig;
-import frc.robot.subsystems.drive.DriveConstants;
+import frc.robot.generated.TunerConstants;
 import org.wpilib.math.geometry.Pose2d;
 import org.wpilib.math.geometry.Rotation2d;
 import org.wpilib.units.measure.Angle;
@@ -35,7 +35,7 @@ import org.wpilib.units.measure.LinearVelocity;
 public class AutoConstants {
     public static final Distance DEFAULT_LINEAR_TOLERANCE = Meters.of(0.2);
     public static final Angle DEFAULT_ANGULAR_TOLERANCE = Degrees.of(90.0);
-    public static final LinearVelocity DEFAULT_MAX_LINEAR_VELOCITY = DriveConstants.kSpeedAt12Volts;
+    public static final LinearVelocity DEFAULT_MAX_LINEAR_VELOCITY = TunerConstants.kSpeedAt12Volts;
     public static final AngularVelocity DEFAULT_MAX_ANGULAR_VELOCITY = RotationsPerSecond.of(3.0);
     public static final LinearAcceleration DEFAULT_MAX_LINEAR_ACCELERATION = MetersPerSecondPerSecond.of(10.0);
     public static final AngularAcceleration DEFAULT_MAX_ANGULAR_ACCELERATION = RotationsPerSecondPerSecond.of(20.0);

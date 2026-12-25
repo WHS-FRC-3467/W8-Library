@@ -31,6 +31,7 @@ import frc.lib.util.PID;
 import frc.robot.Constants;
 import frc.robot.Ports;
 import frc.robot.Robot;
+import java.util.Optional;
 import lombok.AccessLevel;
 import lombok.NoArgsConstructor;
 import org.wpilib.framework.RobotBase;
@@ -142,7 +143,7 @@ public class HoodConstants {
                 mechanism = new RotaryActuatorReal(
                         NAME,
                         new MotorIOTalonFX(NAME, MOTOR_MODEL, getFXConfig(), LEADER_PORT, FOLLOWERS),
-                        CONSTANTS,
+                        Optional.of(CONSTANTS),
                         ActuatorUtil.getRealEncoder(ENCODER_CONFIG),
                         ENCODER_NAME);
             case SIM ->
@@ -154,13 +155,13 @@ public class HoodConstants {
                         NUM_MOTORS,
                         MOI,
                         false,
-                        CONSTANTS,
+                        Optional.of(CONSTANTS),
                         ActuatorUtil.getSimulatedEncoder(ENCODER_CONFIG),
                         ENCODER_NAME);
             case REPLAY ->
                 mechanism = new RotaryActuator<>(
                         NAME,
-                        CONSTANTS,
+                        Optional.of(CONSTANTS),
                         new MotorIO() {},
                         ActuatorUtil.getSimulatedEncoder(ENCODER_CONFIG),
                         ENCODER_NAME) {};

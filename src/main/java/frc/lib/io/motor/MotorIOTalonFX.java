@@ -248,7 +248,39 @@ public class MotorIOTalonFX implements MotorIO {
                     return null;
                 });
 
-        motor.optimizeBusUtilization(0, 1.0);
+        // Queued after the update frequencies above so the signals it keeps are already set
+        updateThread
+                .ctreCheckErrorAndRetry(() -> motor.optimizeBusUtilization(0, 1.0))
+                .exceptionally(ex -> {
+                    LOGGER.log(java.util.logging.Level.SEVERE, ex.toString(), ex);
+                    return null;
+                });
+    }
+
+    /**
+     * Returns the main motor's position signal (in mechanism units) so that a high-frequency
+     * odometry thread can sample it. The caller owns that signal: do not refresh it from the robot
+     * loop.
+     *
+     * @return the position status signal
+     */
+    public StatusSignal<Angle> getOdometryPositionSignal() {
+        return motor.getPosition();
+    }
+
+    /**
+     * Raises (or lowers) the CAN update frequency of the position signal. Queued behind the
+     * constructor's own frequency configuration so that this call is the one that sticks.
+     *
+     * @param frequencyHz the new update frequency
+     */
+    public void setPositionUpdateFrequency(double frequencyHz) {
+        updateThread
+                .ctreCheckErrorAndRetry(() -> motor.getPosition().setUpdateFrequency(frequencyHz))
+                .exceptionally(ex -> {
+                    LOGGER.log(java.util.logging.Level.SEVERE, ex.toString(), ex);
+                    return null;
+                });
     }
 
     /**
@@ -540,7 +572,10 @@ public class MotorIOTalonFX implements MotorIO {
      */
     @Override
     public void setEncoderPosition(Angle position) {
-        motor.setPosition(position);
+        updateThread.ctreCheckErrorAndRetry(() -> motor.setPosition(position)).exceptionally(ex -> {
+            LOGGER.log(java.util.logging.Level.SEVERE, ex.toString(), ex);
+            return null;
+        });
     }
 
     @Override
