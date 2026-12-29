@@ -219,16 +219,16 @@ public class MotorIOTalonFX implements MotorIO {
                 config.Feedback.SensorToMechanismRatio,
                 motorModel.isPresent() ? OptionalDouble.of(motorModel.get().Kt) : OptionalDouble.empty());
 
-        position = motor.getPosition();
-        velocity = motor.getVelocity();
-        supplyVoltage = motor.getSupplyVoltage();
-        appliedVoltage = motor.getMotorVoltage();
-        supplyCurrent = motor.getSupplyCurrent();
-        torqueCurrent = motor.getTorqueCurrent();
-        temperature = motor.getDeviceTemp();
-        closedLoopError = motor.getClosedLoopError();
-        closedLoopReference = motor.getClosedLoopReference();
-        closedLoopReferenceSlope = motor.getClosedLoopReferenceSlope();
+        position = motor.getPosition(false);
+        velocity = motor.getVelocity(false);
+        supplyVoltage = motor.getSupplyVoltage(false);
+        appliedVoltage = motor.getMotorVoltage(false);
+        supplyCurrent = motor.getSupplyCurrent(false);
+        torqueCurrent = motor.getTorqueCurrent(false);
+        temperature = motor.getDeviceTemp(false);
+        closedLoopError = motor.getClosedLoopError(false);
+        closedLoopReference = motor.getClosedLoopReference(false);
+        closedLoopReferenceSlope = motor.getClosedLoopReferenceSlope(false);
 
         updateThread
                 .ctreCheckErrorAndRetry(() -> BaseStatusSignal.setUpdateFrequencyForAll(
@@ -248,7 +248,39 @@ public class MotorIOTalonFX implements MotorIO {
                     return null;
                 });
 
-        motor.optimizeBusUtilization(0, 1.0);
+        // Queued after the update frequencies above so the signals it keeps are already set
+        updateThread
+                .ctreCheckErrorAndRetry(() -> motor.optimizeBusUtilization(0, 1.0))
+                .exceptionally(ex -> {
+                    LOGGER.log(java.util.logging.Level.SEVERE, ex.toString(), ex);
+                    return null;
+                });
+    }
+
+    /**
+     * Returns the main motor's position signal (in mechanism units) so that a high-frequency
+     * odometry thread can sample it. The caller owns that signal: do not refresh it from the robot
+     * loop.
+     *
+     * @return the position status signal
+     */
+    public StatusSignal<Angle> getOdometryPositionSignal() {
+        return motor.getPosition();
+    }
+
+    /**
+     * Raises (or lowers) the CAN update frequency of the position signal. Queued behind the
+     * constructor's own frequency configuration so that this call is the one that sticks.
+     *
+     * @param frequencyHz the new update frequency
+     */
+    public void setPositionUpdateFrequency(double frequencyHz) {
+        updateThread
+                .ctreCheckErrorAndRetry(() -> motor.getPosition().setUpdateFrequency(frequencyHz))
+                .exceptionally(ex -> {
+                    LOGGER.log(java.util.logging.Level.SEVERE, ex.toString(), ex);
+                    return null;
+                });
     }
 
     /**
@@ -354,6 +386,7 @@ public class MotorIOTalonFX implements MotorIO {
         inputs.sensorToMechanismRatio = sensorToMechanismRatio;
         inputs.rotorToMechanismRatio = rotorToMechanismRatio;
         inputs.motorTorqueConstant = motorTorqueConstant.isPresent() ? motorTorqueConstant.getAsDouble() : -1.0;
+        inputs.effectiveCurrentLimit = getEffectiveCurrentLimit();
 
         // Interpret control-loop status signals conditionally based on current mode
         Double closedLoopErrorValue = closedLoopError.getValue();
@@ -385,6 +418,19 @@ public class MotorIOTalonFX implements MotorIO {
         }
 
         inputs.controlType = getCurrentControlType();
+    }
+
+    /** Returns the lowest of the stator and torque current limits */
+    protected double getEffectiveCurrentLimit() {
+        double minTorqueCurrentLimit = Math.min(
+                Math.abs(currentConfig.TorqueCurrent.PeakForwardTorqueCurrent),
+                Math.abs(currentConfig.TorqueCurrent.PeakReverseTorqueCurrent));
+
+        if (!currentConfig.CurrentLimits.StatorCurrentLimitEnable) {
+            return minTorqueCurrentLimit;
+        }
+
+        return Math.min(currentConfig.CurrentLimits.StatorCurrentLimit, minTorqueCurrentLimit);
     }
 
     /** Sets the motor to coast mode. */
@@ -526,7 +572,10 @@ public class MotorIOTalonFX implements MotorIO {
      */
     @Override
     public void setEncoderPosition(Angle position) {
-        motor.setPosition(position);
+        updateThread.ctreCheckErrorAndRetry(() -> motor.setPosition(position)).exceptionally(ex -> {
+            LOGGER.log(java.util.logging.Level.SEVERE, ex.toString(), ex);
+            return null;
+        });
     }
 
     @Override

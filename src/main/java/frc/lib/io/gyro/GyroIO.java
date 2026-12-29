@@ -13,7 +13,7 @@
  * not, see <https://www.gnu.org/licenses/>.
  */
 
-package frc.robot.subsystems.drive;
+package frc.lib.io.gyro;
 
 import static org.wpilib.units.Units.MetersPerSecondPerSecond;
 
