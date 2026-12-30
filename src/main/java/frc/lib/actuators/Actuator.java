@@ -15,14 +15,18 @@
 
 package frc.lib.actuators;
 
+import static org.wpilib.units.Units.Amps;
 import static org.wpilib.units.Units.Meters;
 import static org.wpilib.units.Units.MetersPerSecond;
 import static org.wpilib.units.Units.MetersPerSecondPerSecond;
 import static org.wpilib.units.Units.Radians;
 import static org.wpilib.units.Units.RadiansPerSecond;
 import static org.wpilib.units.Units.RadiansPerSecondPerSecond;
+import static org.wpilib.units.Units.RotationsPerSecond;
+import static org.wpilib.units.Units.Seconds;
 
 import frc.lib.io.motor.MotorIO;
+import frc.lib.io.motor.MotorIO.ControlType;
 import frc.lib.io.motor.MotorIO.PIDSlot;
 import frc.lib.io.motor.MotorIOInputsAutoLogged;
 import frc.lib.util.LoggedTunableNumber;
@@ -31,8 +35,10 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.OptionalDouble;
+import java.util.function.Consumer;
 import lombok.Getter;
 import org.littletonrobotics.junction.Logger;
+import org.wpilib.command3.Trigger;
 import org.wpilib.units.measure.Angle;
 import org.wpilib.units.measure.AngularAcceleration;
 import org.wpilib.units.measure.AngularVelocity;
@@ -47,15 +53,39 @@ import org.wpilib.units.measure.Voltage;
  * motor control, PID tuning, logging, and visualization. Mechanisms include flywheels, linear
  * actuators, and rotary arms.
  *
- * @param <T> the type of MotorIO implementation used by this mechanism
+ * @param <ConfigType> the type which holds the MotorIO implementation's config
  */
-public abstract class Actuator<T extends MotorIO> {
+public abstract class Actuator<ConfigType> {
     @Getter
     protected final String name;
 
     protected final MotorIOInputsAutoLogged inputs = new MotorIOInputsAutoLogged();
-    protected final T io;
+    protected final MotorIO<ConfigType> io;
     private final List<TunablePidConfig> tunablePidConfigs = new ArrayList<>();
+
+    private OptionalDouble stallAmps = OptionalDouble.empty();
+    private double stallRads = RotationsPerSecond.of(1.0).baseUnitMagnitude();
+
+    /**
+     * Activates when motor is controlled to be driven, the speed is below the threshold and the
+     * current is above a threshold. The speed threshold defaults to 1 RPS, and the current threshold
+     * defaults to 90% of the lowest applied current limit (the lowest of the stator, forward,
+     * and reverse torque current limits)
+     */
+    public final Trigger isStalled = new Trigger(() -> {
+                if (stallAmps.isEmpty() && inputs.effectiveCurrentLimit <= 0) {
+                    return false;
+                }
+                double thresholdAmps = stallAmps.orElse(inputs.effectiveCurrentLimit * 0.9);
+
+                if (inputs.controlType == ControlType.COAST || inputs.controlType == ControlType.BRAKE) {
+                    return false;
+                }
+
+                return (Math.abs(inputs.torqueCurrent.in(Amps)) > thresholdAmps
+                        && Math.abs(inputs.velocity.in(RadiansPerSecond)) < stallRads);
+            })
+            .debounce(Seconds.of(0.25));
 
     /**
      * Effective radius used for linear-to-angular conversion (meters). {@code null} means linear
@@ -63,9 +93,22 @@ public abstract class Actuator<T extends MotorIO> {
      */
     private Double radiusMeters = null;
 
-    protected Actuator(String name, T io) {
+    protected Actuator(String name, MotorIO<ConfigType> io) {
         this.name = name;
         this.io = io;
+    }
+
+    /**
+     * Configures this mechanism with stall threshold.
+     *
+     * @param stallCurrent The maximum current before stalling
+     * @param stallVelocity The minimum velocity before stalling
+     * @return This mechanism, for chaining
+     */
+    public Actuator<ConfigType> withStallThreshold(Current stallCurrent, AngularVelocity stallVelocity) {
+        this.stallAmps = OptionalDouble.of(stallCurrent.in(Amps));
+        this.stallRads = stallVelocity.in(RadiansPerSecond);
+        return this;
     }
 
     /**
@@ -77,7 +120,7 @@ public abstract class Actuator<T extends MotorIO> {
      * @return This mechanism, for chaining
      * @throws IllegalArgumentException if radius is zero or negative
      */
-    public Actuator<T> withRadius(Distance radius) {
+    public Actuator<ConfigType> withRadius(Distance radius) {
         double r = radius.in(Meters);
         if (r <= 0.0) {
             throw new IllegalArgumentException("radius must be greater than 0 meters");
@@ -135,18 +178,51 @@ public abstract class Actuator<T extends MotorIO> {
      * @param defaultPid The default PID values
      */
     public void enableTunablePID(PIDSlot slot, PID defaultPid) {
-        LoggedTunableNumber kp = new LoggedTunableNumber(name + "/PID/" + slot + "/kP", defaultPid.P());
-        LoggedTunableNumber ki = new LoggedTunableNumber(name + "/PID/" + slot + "/kI", defaultPid.I());
-        LoggedTunableNumber kd = new LoggedTunableNumber(name + "/PID/" + slot + "/kD", defaultPid.D());
-        LoggedTunableNumber ka = new LoggedTunableNumber(name + "/PID/" + slot + "/kA", defaultPid.A());
-        LoggedTunableNumber kv = new LoggedTunableNumber(name + "/PID/" + slot + "/kV", defaultPid.V());
-        LoggedTunableNumber kg = new LoggedTunableNumber(name + "/PID/" + slot + "/kG", defaultPid.G());
-        LoggedTunableNumber ks = new LoggedTunableNumber(name + "/PID/" + slot + "/kS", defaultPid.S());
-        int id = Objects.hash(this, slot);
-        tunablePidConfigs.add(new TunablePidConfig(slot, kp, ki, kd, ka, kv, kg, ks, id));
+        enableTunablePID(slot, new SharedTunablePid(name + "/PID/" + slot, defaultPid));
     }
 
-    /** Call this method periodically */
+    /**
+     * A set of PID gains tunable from the dashboard that any number of actuators can share. Editing
+     * a gain applies to every actuator that was given this group, which is what you want for
+     * identical mechanisms such as swerve modules.
+     */
+    public static final class SharedTunablePid {
+        private final LoggedTunableNumber kp;
+        private final LoggedTunableNumber ki;
+        private final LoggedTunableNumber kd;
+        private final LoggedTunableNumber ka;
+        private final LoggedTunableNumber kv;
+        private final LoggedTunableNumber kg;
+        private final LoggedTunableNumber ks;
+
+        /**
+         * @param keyPrefix dashboard/log prefix; gains appear as {@code keyPrefix + "/kP"} etc.
+         * @param defaultPid the default gains
+         */
+        public SharedTunablePid(String keyPrefix, PID defaultPid) {
+            kp = new LoggedTunableNumber(keyPrefix + "/kP", defaultPid.P());
+            ki = new LoggedTunableNumber(keyPrefix + "/kI", defaultPid.I());
+            kd = new LoggedTunableNumber(keyPrefix + "/kD", defaultPid.D());
+            ka = new LoggedTunableNumber(keyPrefix + "/kA", defaultPid.A());
+            kv = new LoggedTunableNumber(keyPrefix + "/kV", defaultPid.V());
+            kg = new LoggedTunableNumber(keyPrefix + "/kG", defaultPid.G());
+            ks = new LoggedTunableNumber(keyPrefix + "/kS", defaultPid.S());
+        }
+    }
+
+    /**
+     * Enables tunable PID for a slot using gains shared with other actuators. Each actuator tracks
+     * changes on its own, so one dashboard edit reaches every actuator using the group.
+     *
+     * @param slot The slot to update
+     * @param shared The shared gains
+     */
+    public void enableTunablePID(PIDSlot slot, SharedTunablePid shared) {
+        int id = Objects.hash(this, slot);
+        tunablePidConfigs.add(new TunablePidConfig(
+                slot, shared.kp, shared.ki, shared.kd, shared.ka, shared.kv, shared.kg, shared.ks, id));
+    }
+
     public void periodic() {
         for (TunablePidConfig config : tunablePidConfigs) {
             LoggedTunableNumber.ifChanged(
@@ -380,6 +456,11 @@ public abstract class Actuator<T extends MotorIO> {
         return inputs.appliedVoltage;
     }
 
+    /** Returns whether the motor controller is currently reporting to the robot. */
+    public boolean isConnected() {
+        return inputs.connected;
+    }
+
     /**
      * Gets the mechanism position.
      *
@@ -578,6 +659,25 @@ public abstract class Actuator<T extends MotorIO> {
     public LinearVelocity getLinearVelocityError() {
         requireRadius();
         return MetersPerSecond.of(inputs.velocityError.in(RadiansPerSecond) * radiusMeters);
+    }
+
+    /**
+     * Modifies the motor configuration and applies it asynchronously.
+     *
+     * <ul>
+     *     <li> The apply is asynchronous, so the new config is not live when
+     *              this returns, and failures are only logged.
+     *     <li> Each call queues a full config apply for the leader and every
+     *              follower on a single thread. It shouldn't be called every
+     *              loop, or the queue backs up and delays later updates such as
+     *              Motion Magic changes.
+     *     <li> The consumer shouldn't keep a reference to the config object.
+     * </ul>
+     *
+     * @param modifier a consumer intended to modify the config in-place
+     */
+    public void reconfigure(Consumer<ConfigType> modifier) {
+        io.reconfigure(modifier);
     }
 
     /** Closes the mechanism and releases resources. */

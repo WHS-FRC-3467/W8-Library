@@ -19,7 +19,7 @@ import java.io.ByteArrayOutputStream;
 import java.util.HexFormat;
 import java.util.Optional;
 import java.util.function.Supplier;
-import org.littletonrobotics.junction.networktables.LoggedNetworkString;
+import org.wpilib.tunable.Tunables;
 
 /**
  * Pretends to be a Pepper C1 RFID reader on a serial port. It answers the same binary commands the
@@ -45,7 +45,7 @@ public class SerialIOPepperC1Sim implements SerialIO {
      * @param name A human readable name for this reader, used as the dashboard key prefix
      */
     public SerialIOPepperC1Sim(String name) {
-        this(new LoggedNetworkString(name + "/SimUID", "")::get);
+        this(Tunables.addValue(name + "/SimUID", "")::get);
     }
 
     /**

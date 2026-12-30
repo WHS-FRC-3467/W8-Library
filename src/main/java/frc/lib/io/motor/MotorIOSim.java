@@ -19,7 +19,15 @@ import org.wpilib.units.measure.Angle;
 import org.wpilib.units.measure.AngularAcceleration;
 import org.wpilib.units.measure.AngularVelocity;
 
-public interface MotorIOSim extends MotorIO {
+public interface MotorIOSim<ConfigType> extends MotorIO<ConfigType> {
+    /**
+     * Getter for the currently configured rotor-to-mechanism ratio. It reflects a {@link
+     * #reconfigure} call as soon as that call returns.
+     *
+     * @return The ratio of rotor rotations to mechanism rotations
+     */
+    public double getRotorToMechanismRatio();
+
     /**
      * Setter for the position of the mechanism associated with this motor group, typically taken
      * from a WPILib mechanism simulation

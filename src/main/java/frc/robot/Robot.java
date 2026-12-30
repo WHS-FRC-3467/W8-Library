@@ -15,13 +15,15 @@
 
 package frc.robot;
 
+import static org.wpilib.units.Units.Seconds;
+
 import com.ctre.phoenix6.swerve.SwerveModuleConstants;
 import com.ctre.phoenix6.swerve.SwerveModuleConstants.DriveMotorArrangement;
 import com.ctre.phoenix6.swerve.SwerveModuleConstants.SteerMotorArrangement;
 import frc.lib.util.BatteryModel;
 import frc.lib.util.PowerProfiler;
 import frc.robot.Constants.Mode;
-import frc.robot.subsystems.drive.DriveConstants;
+import frc.robot.generated.TunerConstants;
 import org.littletonrobotics.junction.LogFileUtil;
 import org.littletonrobotics.junction.LoggedRobot;
 import org.littletonrobotics.junction.Logger;
@@ -38,8 +40,11 @@ import org.wpilib.command3.Scheduler;
  */
 public class Robot extends LoggedRobot {
     private final PowerProfiler powerProfiler = PowerProfiler.getInstance();
+    private final RobotContainer robotContainer;
 
     public Robot() {
+        super(Constants.LOOP_PERIOD.in(Seconds));
+
         // Record metadata
         Logger.recordMetadata("ProjectName", BuildConstants.MAVEN_NAME);
         Logger.recordMetadata("BuildDate", BuildConstants.BUILD_DATE);
@@ -79,18 +84,19 @@ public class Robot extends LoggedRobot {
 
         // Check for valid swerve config
         var modules = new SwerveModuleConstants[] {
-            DriveConstants.FrontLeft, DriveConstants.FrontRight, DriveConstants.BackLeft, DriveConstants.BackRight
+            TunerConstants.FrontLeft, TunerConstants.FrontRight, TunerConstants.BackLeft, TunerConstants.BackRight
         };
         for (var constants : modules) {
-            if (constants.DriveMotorType != DriveMotorArrangement.TalonFX_Integrated
-                    || constants.SteerMotorType != SteerMotorArrangement.TalonFX_Integrated) {
+            if (constants.DriveMotorType != DriveMotorArrangement.TalonFX_Integrated_KrakenX60
+                    || (constants.SteerMotorType != SteerMotorArrangement.TalonFX_Integrated_KrakenX60
+                            && constants.SteerMotorType != SteerMotorArrangement.TalonFX_Integrated_KrakenX44)) {
                 throw new RuntimeException("You are using an unsupported swerve configuration");
             }
         }
 
         // Instantiate our RobotContainer. This will perform all our button bindings,
         // and put our autonomous chooser on the dashboard.
-        new RobotContainer();
+        robotContainer = new RobotContainer();
     }
 
     /** This function is called periodically during all modes. */
@@ -122,17 +128,21 @@ public class Robot extends LoggedRobot {
 
     /** This function is called once when the robot is disabled. */
     @Override
-    public void disabledInit() {}
+    public void disabledStart() {}
 
     /** This function is called periodically when disabled. */
     @Override
-    public void disabledPeriodic() {}
+    public void disabledPeriodic() {
+        robotContainer.getAutoHandler().prepare();
+    }
 
     /**
      * This autonomous runs the autonomous command selected by your {@link RobotContainer} class.
      */
     @Override
-    public void autonomousInit() {}
+    public void autonomousStart() {
+        robotContainer.getAutoHandler().startAuto();
+    }
 
     /** This function is called periodically during autonomous. */
     @Override
@@ -140,7 +150,9 @@ public class Robot extends LoggedRobot {
 
     /** This function is called once when teleop is enabled. */
     @Override
-    public void teleopInit() {}
+    public void teleopStart() {
+        robotContainer.getAutoHandler().cancelAuto();
+    }
 
     /** This function is called periodically during operator control. */
     @Override
@@ -148,7 +160,7 @@ public class Robot extends LoggedRobot {
 
     /** This function is called once when test mode is enabled. */
     @Override
-    public void utilityInit() {}
+    public void utilityStart() {}
 
     /** This function is called periodically during test mode. */
     @Override
@@ -156,7 +168,7 @@ public class Robot extends LoggedRobot {
 
     /** This function is called once when the robot is first started up. */
     @Override
-    public void simulationInit() {}
+    public void simulationStart() {}
 
     /** This function is called periodically whilst in simulation. */
     @Override

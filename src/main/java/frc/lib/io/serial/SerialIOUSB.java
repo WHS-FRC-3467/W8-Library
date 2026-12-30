@@ -31,29 +31,28 @@ import org.wpilib.units.measure.Time;
  * <p>If the device is unplugged, the port is reopened about once a second instead of every loop, so
  * a missing device costs the robot loop almost nothing.
  *
- * <h2>Systemcore: still to check on real hardware</h2>
+ * <h2>Finding the device path</h2>
  *
- * <p>The code is ported to WPILib 2027, but none of this has run on a Systemcore yet:
+ * <p>Linux names USB serial adapters in the order they appear, usually {@code /dev/ttyUSB0} (or
+ * {@code /dev/ttyACM0}). With the device plugged into the Systemcore, list them over SSH with
+ * {@code ls /dev/ttyUSB* /dev/ttyACM*}. If the robot has more than one USB serial device, those
+ * numbers can swap between boots. Use the matching name from {@code ls /dev/serial/by-id/} instead,
+ * because it always points at the same device.
  *
- * <ol>
- *   <li><b>Does it work at all?</b> Not confirmed that WPILib's {@code SerialPort} reaches a
- *       USB-to-serial adapter on Systemcore. Test it first. If it doesn't, replace the {@code
- *       SerialPort} calls here with jSerialComm (a Maven dependency) opening the Linux device
- *       directly. Find its name over SSH with {@code ls /dev/tty*} (likely {@code /dev/ttyUSB0} or
- *       {@code /dev/ttyACM0}).
- *   <li><b>Hotplug:</b> WPILib doesn't reconnect USB serial devices on Systemcore yet (allwpilib
- *       issue #8635). The reopen-once-a-second logic here is our workaround; keep it.
- *   <li><b>Permissions:</b> robot code runs as the {@code systemcore} Linux user, which may not be
- *       allowed to open serial devices. If opening fails with a permission error, that user needs
- *       to be in the {@code dialout} group (or a udev rule). Unverified.
- * </ol>
+ * <h2>Still to check on a real Systemcore</h2>
+ *
+ * <ul>
+ *   <li>Whether robot code is allowed to open the device. If opening fails with a permission error,
+ *       the user that runs robot code needs to be in the {@code dialout} group.
+ *   <li>Whether unplugging the device and plugging it back in reconnects.
+ * </ul>
  */
 public class SerialIOUSB implements SerialIO {
     private static final Time REOPEN_PERIOD = Seconds.of(1.0);
 
     private final String name;
     private final int baudRate;
-    private final SerialPort.Port portId;
+    private final String path;
     private final double loopPeriodSeconds;
 
     private SerialPort port;
@@ -64,7 +63,7 @@ public class SerialIOUSB implements SerialIO {
      * Constructs a {@link SerialIOUSB}. The port is opened on the first {@link #updateInputs} call.
      *
      * @param name A human readable name for this device, used in error messages
-     * @param usb The USB serial port the device is plugged into
+     * @param usb The USB serial device to open
      * @param baudRate The device's baud rate, in bits per second (e.g. 115200)
      * @param loopPeriod The robot loop period, used as the read/write timeout so a stuck adapter
      *     can't stall the loop
@@ -72,7 +71,7 @@ public class SerialIOUSB implements SerialIO {
     public SerialIOUSB(String name, Device.USB usb, int baudRate, Time loopPeriod) {
         this.name = name;
         this.baudRate = baudRate;
-        this.portId = usb.id() == 1 ? SerialPort.Port.USB_1 : SerialPort.Port.USB_2;
+        this.path = usb.path();
         this.loopPeriodSeconds = loopPeriod.in(Seconds);
     }
 
@@ -127,7 +126,7 @@ public class SerialIOUSB implements SerialIO {
         lastOpenAttemptSeconds = now;
 
         try {
-            port = new SerialPort(baudRate, portId);
+            port = new SerialPort(baudRate, path);
             port.setTimeout(loopPeriodSeconds);
             port.reset(); // throw away anything left in the buffer from before we opened it
         } catch (RuntimeException e) {
@@ -140,7 +139,7 @@ public class SerialIOUSB implements SerialIO {
         // Only report once so an unplugged device doesn't flood the console.
         if (!reportedFailure) {
             reportedFailure = true;
-            DriverStationErrors.reportWarning(name + ": serial port " + portId + " failed: " + e.getMessage(), false);
+            DriverStationErrors.reportWarning(name + ": serial port " + path + " failed: " + e.getMessage(), false);
         }
     }
 }

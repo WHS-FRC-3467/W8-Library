@@ -11,12 +11,14 @@ import java.util.Optional;
 /**
  * A real implementation of the generic RotaryActuator base class that interacts with a physical
  * motor through a MotorIO interface.
+ *
+ * @param <ConfigType> the type which holds the MotorIO implementation's config
  */
-public class RotaryActuatorReal extends RotaryActuator<MotorIO, AbsoluteEncoderIO> {
+public class RotaryActuatorReal<ConfigType> extends RotaryActuator<ConfigType> {
     public RotaryActuatorReal(
             String name,
-            MotorIO io,
-            RotaryMechCharacteristics characteristics,
+            MotorIO<ConfigType> io,
+            Optional<RotaryMechCharacteristics> characteristics,
             Optional<AbsoluteEncoderIO> absoluteEncoder,
             String encoderName) {
         super(name, characteristics, io, absoluteEncoder, encoderName);
