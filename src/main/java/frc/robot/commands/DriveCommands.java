@@ -38,7 +38,7 @@ import org.wpilib.math.geometry.Transform2d;
 import org.wpilib.math.geometry.Translation2d;
 import org.wpilib.math.kinematics.ChassisVelocities;
 import org.wpilib.math.trajectory.TrapezoidProfile;
-import org.wpilib.math.util.Units;
+import org.wpilib.math.util.UnitConversions;
 import org.wpilib.system.Timer;
 
 /**
@@ -167,7 +167,7 @@ public class DriveCommands {
                 0.0,
                 ANGLE_KD.get(),
                 new TrapezoidProfile.Constraints(ANGLE_MAX_VELOCITY, ANGLE_MAX_ACCELERATION));
-        angleController.setTolerance(Units.degreesToRadians(ANGLE_TOLERANCE_DEGREES.get()));
+        angleController.setTolerance(UnitConversions.degreesToRadians(ANGLE_TOLERANCE_DEGREES.get()));
         angleController.enableContinuousInput(-Math.PI, Math.PI);
 
         // Construct command
@@ -178,7 +178,7 @@ public class DriveCommands {
                             robotState.getEstimatedPose().getRotation().getRadians());
                     angleController.setP(ANGLE_KP.get());
                     angleController.setD(ANGLE_KD.get());
-                    angleController.setTolerance(Units.degreesToRadians(ANGLE_TOLERANCE_DEGREES.get()));
+                    angleController.setTolerance(UnitConversions.degreesToRadians(ANGLE_TOLERANCE_DEGREES.get()));
                     while (true) {
                         // Get linear velocity
                         Translation2d linearVelocity =
@@ -351,7 +351,7 @@ public class DriveCommands {
                             + "Wheel Radius: "
                             + formatter.format(wheelRadius)
                             + " meters ("
-                            + formatter.format(Units.metersToInches(wheelRadius))
+                            + formatter.format(UnitConversions.metersToInches(wheelRadius))
                             + " inches)";
                     DriverStationErrors.reportWarning(results, false);
                 })

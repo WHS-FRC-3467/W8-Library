@@ -158,7 +158,7 @@ public class FlywheelActuatorSim<ConfigType> extends FlywheelActuator<ConfigType
          * model the gearbox; gearing is manually applied.
          */
         return new FlywheelSim(
-                Models.flywheelFromPhysicalConstants(
+                Models.angularVelocityFromPhysicalConstants(
                         motorGroup, momentOfInertia.in(KilogramSquareMeters), rotorToMechanismRatio),
                 motorGroup);
     }

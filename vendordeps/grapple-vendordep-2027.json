@@ -2,7 +2,7 @@
     "fileName": "grapple-vendordep-2027.json",
     "name": "grapple",
     "version": "27.0.0",
-    "wpilibYear": "2027_alpha7",
+    "wpilibVersion": "2027.1-1",
     "uuid": "67c91352-d903-4407-946c-5f458ac1b482",
     "mavenUrls": [
         "https://storage.googleapis.com/grapple-frc-maven"
