@@ -20,7 +20,7 @@ import frc.lib.io.motor.MotorIOTalonFX;
 import frc.lib.swerve.PhoenixOdometryThread;
 import java.util.Queue;
 import org.wpilib.math.geometry.Rotation2d;
-import org.wpilib.math.util.Units;
+import org.wpilib.math.util.UnitConversions;
 import org.wpilib.units.measure.Angle;
 
 /**
@@ -54,7 +54,7 @@ public class ModuleOdometryIOTalonFX implements ModuleOdometryIO {
         inputs.timestamps =
                 timestampQueue.stream().mapToDouble((Double value) -> value).toArray();
         inputs.drivePositionsRad = drivePositionQueue.stream()
-                .mapToDouble((Double value) -> Units.rotationsToRadians(value))
+                .mapToDouble((Double value) -> UnitConversions.rotationsToRadians(value))
                 .toArray();
         inputs.turnPositions = turnPositionQueue.stream()
                 .map((Double value) -> Rotation2d.fromRotations(value))

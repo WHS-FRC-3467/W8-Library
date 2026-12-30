@@ -16,7 +16,7 @@ package frc.lib.util;
 
 import lombok.AccessLevel;
 import lombok.NoArgsConstructor;
-import org.wpilib.simulation.RoboRioSim;
+import org.wpilib.simulation.SystemcoreSim;
 import org.wpilib.system.RobotController;
 
 /** A utility class simulating a battery. */
@@ -81,7 +81,7 @@ public final class BatteryModel {
     /**
      * Set the simulated battery's loaded supply voltage by utilizing the total current load
      * accumulated through {@link #addCurrentLoad} calls from each simulated actuator's and drive
-     * module's periodic. Uses {@link RoboRioSim#setVInVoltage(double)} to set the simulated battery
+     * module's periodic. Uses {@link SystemcoreSim#setVInVoltage(double)} to set the simulated battery
      * voltage, which can then be retrieved with the {@link
      * org.wpilib.system.RobotController#getBatteryVoltage()} method. This function assumes a
      * nominal voltage of {@link #BATTERY_NOMINAL_VOLTAGE_VOLTS} and a resistance {@link
@@ -97,7 +97,7 @@ public final class BatteryModel {
         double previousVoltageVolts = RobotController.getBatteryVoltage();
         double filteredVoltageVolts =
                 previousVoltageVolts + alpha * (targetLoadedBatteryVoltageVolts - previousVoltageVolts);
-        RoboRioSim.setVInVoltage(filteredVoltageVolts);
+        SystemcoreSim.setVInVoltage(filteredVoltageVolts);
         zeroCurrents();
     }
 

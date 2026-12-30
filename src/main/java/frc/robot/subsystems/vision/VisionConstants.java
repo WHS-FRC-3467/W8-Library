@@ -40,7 +40,7 @@ import org.wpilib.math.linalg.Vector;
 import org.wpilib.math.numbers.N3;
 import org.wpilib.math.numbers.N8;
 import org.wpilib.math.util.Nat;
-import org.wpilib.math.util.Units;
+import org.wpilib.math.util.UnitConversions;
 import org.wpilib.units.measure.Angle;
 import org.wpilib.units.measure.Time;
 
@@ -72,25 +72,31 @@ public class VisionConstants {
     public static final String FRONT_RIGHT_NAME = "front_right";
 
     public static final Transform3d FRONT_LEFT_TRANSFORM = new Transform3d(
-            Units.inchesToMeters(13.23),
-            Units.inchesToMeters(5.25),
-            Units.inchesToMeters(13.142),
-            new Rotation3d(Units.degreesToRadians(0.0), Units.degreesToRadians(-25.0), Units.degreesToRadians(0.0)));
+            UnitConversions.inchesToMeters(13.23),
+            UnitConversions.inchesToMeters(5.25),
+            UnitConversions.inchesToMeters(13.142),
+            new Rotation3d(
+                    UnitConversions.degreesToRadians(0.0),
+                    UnitConversions.degreesToRadians(-25.0),
+                    UnitConversions.degreesToRadians(0.0)));
     public static final Transform3d LEFT_TRANSFORM = new Transform3d(
-            Units.inchesToMeters(12.175),
-            Units.inchesToMeters(13.766),
-            Units.inchesToMeters(16.429),
-            new Rotation3d(0.0, Units.degreesToRadians(-20.0), Units.degreesToRadians(90.0)));
+            UnitConversions.inchesToMeters(12.175),
+            UnitConversions.inchesToMeters(13.766),
+            UnitConversions.inchesToMeters(16.429),
+            new Rotation3d(0.0, UnitConversions.degreesToRadians(-20.0), UnitConversions.degreesToRadians(90.0)));
     public static final Transform3d RIGHT_TRANSFORM = new Transform3d(
-            Units.inchesToMeters(12.175),
-            Units.inchesToMeters(-13.766),
-            Units.inchesToMeters(16.429),
-            new Rotation3d(0.0, Units.degreesToRadians(-20.0), Units.degreesToRadians(-90.00)));
+            UnitConversions.inchesToMeters(12.175),
+            UnitConversions.inchesToMeters(-13.766),
+            UnitConversions.inchesToMeters(16.429),
+            new Rotation3d(0.0, UnitConversions.degreesToRadians(-20.0), UnitConversions.degreesToRadians(-90.00)));
     public static final Transform3d FRONT_RIGHT_TRANSFORM = new Transform3d(
-            Units.inchesToMeters(13.23),
-            Units.inchesToMeters(-5.25),
-            Units.inchesToMeters(13.142),
-            new Rotation3d(Units.degreesToRadians(0.0), Units.degreesToRadians(-25.0), Units.degreesToRadians(0.0)));
+            UnitConversions.inchesToMeters(13.23),
+            UnitConversions.inchesToMeters(-5.25),
+            UnitConversions.inchesToMeters(13.142),
+            new Rotation3d(
+                    UnitConversions.degreesToRadians(0.0),
+                    UnitConversions.degreesToRadians(-25.0),
+                    UnitConversions.degreesToRadians(0.0)));
 
     // Intrinsics
     // ThriftyCam Default Calibrations

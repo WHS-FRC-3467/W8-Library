@@ -47,7 +47,7 @@ import lombok.NoArgsConstructor;
 import org.wpilib.framework.RobotBase;
 import org.wpilib.math.geometry.Rotation3d;
 import org.wpilib.math.system.DCMotor;
-import org.wpilib.math.util.Units;
+import org.wpilib.math.util.UnitConversions;
 import org.wpilib.units.measure.Distance;
 import org.wpilib.units.measure.LinearAcceleration;
 import org.wpilib.units.measure.LinearVelocity;
@@ -120,16 +120,16 @@ public class IntakeLinearConstants {
 
         config.SoftwareLimitSwitch.ForwardSoftLimitEnable = true;
         config.SoftwareLimitSwitch.ForwardSoftLimitThreshold =
-                Units.radiansToRotations(MAX_DISTANCE.in(Meters) / DRUM_RADIUS.in(Meters));
+                UnitConversions.radiansToRotations(MAX_DISTANCE.in(Meters) / DRUM_RADIUS.in(Meters));
 
         config.SoftwareLimitSwitch.ReverseSoftLimitEnable = true;
         config.SoftwareLimitSwitch.ReverseSoftLimitThreshold =
-                Units.radiansToRotations(MIN_DISTANCE.in(Meters) / DRUM_RADIUS.in(Meters));
+                UnitConversions.radiansToRotations(MIN_DISTANCE.in(Meters) / DRUM_RADIUS.in(Meters));
 
         config.MotionMagic.MotionMagicCruiseVelocity =
-                Units.radiansToRotations(CRUISE_VELOCITY.in(MetersPerSecond) / DRUM_RADIUS.in(Meters));
-        config.MotionMagic.MotionMagicAcceleration =
-                Units.radiansToRotations(MAX_ACCELERATION.in(MetersPerSecondPerSecond) / DRUM_RADIUS.in(Meters));
+                UnitConversions.radiansToRotations(CRUISE_VELOCITY.in(MetersPerSecond) / DRUM_RADIUS.in(Meters));
+        config.MotionMagic.MotionMagicAcceleration = UnitConversions.radiansToRotations(
+                MAX_ACCELERATION.in(MetersPerSecondPerSecond) / DRUM_RADIUS.in(Meters));
 
         config.Feedback.RotorToSensorRatio = 1.0;
 

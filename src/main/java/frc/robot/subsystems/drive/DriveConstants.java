@@ -89,7 +89,7 @@ public class DriveConstants {
                 PhoenixOdometryThread thread = new PhoenixOdometryThread(
                         TunerConstants.kCANBus.isNetworkFD(), ODOMETRY_FREQUENCY, new ReentrantLock());
                 Device.CAN pigeon =
-                        new Device.CAN(TunerConstants.DrivetrainConstants.Pigeon2Id, TunerConstants.kCANBus.getName());
+                        new Device.CAN(TunerConstants.DrivetrainConstants.PigeonId, TunerConstants.kCANBus.getName());
                 yield new Drive(
                         new GyroIOPigeon2(
                                 pigeon,

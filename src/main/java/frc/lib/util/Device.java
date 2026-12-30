@@ -91,4 +91,12 @@ public sealed interface Device {
      * @param id the PWM port ID on the SystemCore
      */
     public final record PWM(int id) implements Device {}
+
+    /**
+     * USB serial device (a USB-to-serial adapter such as the Pepper C1 RFID reader).
+     *
+     * @param path the Linux device path on the SystemCore, e.g. {@code /dev/ttyUSB0}. See {@code
+     *     SerialIOUSB} for how to find it.
+     */
+    public final record USB(String path) implements Device {}
 }

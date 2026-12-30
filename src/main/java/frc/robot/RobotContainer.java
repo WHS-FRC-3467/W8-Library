@@ -21,6 +21,8 @@ import frc.robot.commands.DriveCommands;
 import frc.robot.commands.DriveToPose;
 import frc.robot.commands.autos.AutoConstants;
 import frc.robot.commands.autos.AutoUtil;
+import frc.robot.subsystems.battery.Battery;
+import frc.robot.subsystems.battery.BatteryConstants;
 import frc.robot.subsystems.drive.Drive;
 import frc.robot.subsystems.drive.DriveConstants;
 import frc.robot.subsystems.indexer.Indexer;
@@ -56,6 +58,7 @@ public class RobotContainer {
     private final IntakeSuperstructure intake;
     private final ShooterSuperstructure shooter;
     private final Tower tower;
+    private final Battery battery;
 
     // Controller
     private final CommandXboxController controller = new CommandXboxController(0);
@@ -70,6 +73,7 @@ public class RobotContainer {
         intake = IntakeSuperstructureConstants.get();
         shooter = ShooterSuperstructureConstants.get();
         tower = TowerConstants.get();
+        battery = BatteryConstants.get();
         // VisionConstants.create();
 
         // Configure the button bindings
