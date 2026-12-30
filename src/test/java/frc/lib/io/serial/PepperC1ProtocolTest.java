@@ -108,6 +108,18 @@ class PepperC1ProtocolTest {
                 "74541265",
                 PepperC1Protocol.parseTagUid(hex("0003012074541265")).get(),
                 "UID reply should parse to uppercase hex");
-        assertTrue(PepperC1Protocol.parseTagUid(hex("0103")).isEmpty(), "An error reply should not parse as a UID");
+        assertTrue(PepperC1Protocol.parseTagUid(hex("FF030201")).isEmpty(), "An error reply should not parse as a UID");
+        // Section 10.3.1: ACK, MFU_READ_PAGE, 2 pages
+        assertArrayEquals(
+                hex("31353A33353A3033"),
+                PepperC1Protocol.parsePages(hex("004031353A33353A3033")).get(),
+                "Page reply should be the bytes after the command ID");
+    }
+
+    @Test
+    void testErrorReplyFromManual() {
+        // Section 10.1.2: error, DUMMY_COMMAND, layer 2, error 1
+        assertTrue(PepperC1Protocol.isErrorFor(hex("FF010201"), 0x01), "This is an error about command 1");
+        assertTrue(!PepperC1Protocol.isErrorFor(hex("FF010201"), 0x02), "It is not about command 2");
     }
 }

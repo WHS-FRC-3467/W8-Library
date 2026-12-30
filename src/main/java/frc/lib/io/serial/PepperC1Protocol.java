@@ -49,11 +49,33 @@ public final class PepperC1Protocol {
     /** First body byte of a successful reply. */
     public static final int ACK = 0x00;
 
+    /** First body byte of an error reply. The second is the command that failed. */
+    public static final int ERROR = 0xFF;
+
     /** Command: count the tags in range and remember their UIDs inside the reader. */
     public static final int GET_TAG_COUNT = 0x02;
 
     /** Command: read the UID of one tag found by {@link #GET_TAG_COUNT}. */
     public static final int GET_TAG_UID = 0x03;
+
+    /** Command: select one tag when {@link #GET_TAG_COUNT} found more than one. */
+    public static final int ACTIVATE_TAG = 0x04;
+
+    /** Command: finish with the tag and turn the reader's radio field off. */
+    public static final int HALT = 0x05;
+
+    /**
+     * Command: start (1) or stop (0) the reader's built-in polling. The reader can't answer tag
+     * commands while it is polling by itself, so polling must be stopped first (manual section
+     * 10.1.8). This lasts until the reader loses power.
+     */
+    public static final int SET_POLLING = 0x06;
+
+    /** Command: read memory pages from an NTAG or MIFARE Ultralight tag. */
+    public static final int READ_PAGES = 0x40;
+
+    /** Bytes in one NTAG memory page. */
+    public static final int PAGE_BYTES = 4;
 
     private static final HexFormat HEX = HexFormat.of().withUpperCase();
 
@@ -128,6 +150,17 @@ public final class PepperC1Protocol {
     }
 
     /**
+     * Whether a reply body says the given command failed.
+     *
+     * @param body a decoded reply body
+     * @param command the command we sent
+     * @return true if the body starts with ERROR followed by that command ID
+     */
+    public static boolean isErrorFor(byte[] body, int command) {
+        return body.length >= 2 && (body[0] & 0xFF) == ERROR && (body[1] & 0xFF) == command;
+    }
+
+    /**
      * Parses a reply to {@link #GET_TAG_COUNT}.
      *
      * @param body a decoded reply body
@@ -153,6 +186,19 @@ public final class PepperC1Protocol {
             return Optional.empty();
         }
         return Optional.of(HEX.formatHex(body, 4, body.length));
+    }
+
+    /**
+     * Parses a reply to {@link #READ_PAGES}.
+     *
+     * @param body a decoded reply body
+     * @return the tag memory that was read, or empty if this is not a page reply
+     */
+    public static Optional<byte[]> parsePages(byte[] body) {
+        if (!isAckFor(body, READ_PAGES)) {
+            return Optional.empty();
+        }
+        return Optional.of(Arrays.copyOfRange(body, 2, body.length));
     }
 
     /**

@@ -316,6 +316,16 @@ public class PowerProfiler {
     }
 
     /**
+     * Energy drawn from the battery since boot by everything registered with this profiler. Devices
+     * that aren't registered are not counted.
+     *
+     * @return the energy in watt hours
+     */
+    public double getTotalEnergyWattHours() {
+        return energyToWattHours(totalEnergyJoules);
+    }
+
+    /**
      * Record a mechanism/generic update and tally new resulting subsystem/mechanism battery totals
      */
     private void reportElectricalUsage(
