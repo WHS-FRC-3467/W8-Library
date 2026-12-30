@@ -45,6 +45,14 @@ public class RotaryActuatorSim<ConfigType> extends RotaryActuator<ConfigType> {
     private final boolean useGravity;
     private final Optional<RotaryMechCharacteristics> characteristics;
     private SingleJointedArmSim sim;
+    // Coulomb friction as a motor voltage
+    private final double frictionVolts;
+
+    // Angular acceleration per input volt: the B term of the sim's plant
+    private double accelerationPerVolt;
+    // Gravity's angular acceleration at horizontal, which SingleJointedArmSim scales by cos(angle);
+    // zero when the sim does not simulate gravity
+    private final double gravityAccelerationAtHorizontal;
 
     private Time lastTime = RobotController.getMeasureTime();
     private AngularVelocity lastVelocity = RadiansPerSecond.zero();
@@ -90,6 +98,61 @@ public class RotaryActuatorSim<ConfigType> extends RotaryActuator<ConfigType> {
             Optional<RotaryMechCharacteristics> characteristics,
             Optional<AbsoluteEncoderIOSim> absoluteEncoder,
             String encoderName) {
+        this(
+                name,
+                io,
+                motorGroup,
+                rotorToMechanismRatio,
+                numMotors,
+                momentOfInertia,
+                useGravity,
+                characteristics,
+                absoluteEncoder,
+                encoderName,
+                0.0);
+    }
+
+    /**
+     * Constructs a simulated rotary mechanism with friction.
+     *
+     * @param name Name of the rotary mechanism
+     * @param io MotorIOSim implementation (e.g. TalonFX) for the rotor
+     * @param motorGroup The bare (unreduced) DCMotor model representing the entire motor group,
+     *     including the leaders + all followers. For example, DCMotor.getKrakenX60Foc(numMotors)
+     *     for numMotors -- this is the same numMotors provided as a separate parameter in this
+     *     call. Gear reduction is applied separately, internal to this object, using the
+     *     provided ratio.
+     * @param rotorToMechanismRatio The ratio of the rotor to mechanism movement. This value should
+     *     match what is provided in MotorIO implementation's config object. An error will be thrown
+     *     if the MotorIO implementation reports a different ratio than what is provided here.
+     * @param numMotors The number of motors (leader + all followers) utilized in this mechanism.
+     *     This is the same value provided separately to the motor parameter. Additionally, this
+     *     parameter should match what is provided in the MotorIO implementation's config object.
+     *     An error will be thrown if the MotorIO implementation reports a different number than what
+     *     is provided here.
+     * @param momentOfInertia The moment of inertia of the rotor in kg*m^2
+     * @param useGravity Whether to simulate gravity effects (applies when orientation is vertical).
+     *     Ignored when the mechanism is unbounded
+     * @param characteristics RotaryMechCharacteristics object containing arm length, min/max
+     *     angles, starting angle, and axis. Empty for an unbounded mechanism, which is simulated
+     *     with no angle limits, no gravity and a starting angle of zero
+     * @param absoluteEncoder Optional AbsoluteEncoderIOSim implementation for absolute encoder
+     *     feedback
+     * @param encoderName Name of the absolute encoder (used for logging)
+     * @param frictionVolts Coulomb friction in the mechanism, as a motor voltage
+     */
+    public RotaryActuatorSim(
+            String name,
+            MotorIOSim<ConfigType> io,
+            DCMotor motorGroup,
+            double rotorToMechanismRatio,
+            int numMotors,
+            MomentOfInertia momentOfInertia,
+            Boolean useGravity,
+            Optional<RotaryMechCharacteristics> characteristics,
+            Optional<AbsoluteEncoderIOSim> absoluteEncoder,
+            String encoderName,
+            double frictionVolts) {
         super(name, characteristics, io, absoluteEncoder, encoderName);
 
         if (!Double.isFinite(rotorToMechanismRatio) || rotorToMechanismRatio <= 0.0) {
@@ -109,6 +172,14 @@ public class RotaryActuatorSim<ConfigType> extends RotaryActuator<ConfigType> {
 
         this.rotorToMechanismRatio = rotorToMechanismRatio;
         this.numMotors = numMotors;
+        this.frictionVolts = MotorSimCalcs.requireValidFrictionVolts(frictionVolts);
+
+        gravityAccelerationAtHorizontal = characteristics
+                .filter(c -> useGravity)
+                .map(c -> -1.5
+                        * MotorSimCalcs.GRAVITY_METERS_PER_SECOND_SQUARED
+                        / c.armLength().in(Meters))
+                .orElse(0.0);
 
         this.motorGroup = motorGroup;
         this.momentOfInertia = momentOfInertia;
@@ -117,7 +188,12 @@ public class RotaryActuatorSim<ConfigType> extends RotaryActuator<ConfigType> {
         sim = createSim();
     }
 
+    /** Builds the physics sim, and the acceleration per volt that must match it, for the current ratio. */
     private SingleJointedArmSim createSim() {
+        // The same B term Models.singleJointedArmFromPhysicalConstants builds the sim's plant with
+        accelerationPerVolt =
+                rotorToMechanismRatio * motorGroup.Kt / (motorGroup.R * momentOfInertia.in(KilogramSquareMeters));
+
         /*
          * Both the sim requires an unreduced DCMotor object with the proper number of motors to properly
          * model the gearbox; gearing is manually applied.
@@ -170,8 +246,19 @@ public class RotaryActuatorSim<ConfigType> extends RotaryActuator<ConfigType> {
         Time currentTime = RobotController.getMeasureTime();
         double deltaTime = currentTime.minus(lastTime).in(Seconds);
 
-        sim.setInputVoltage(inputs.appliedVoltage.in(Volts));
+        double batteryVolts = RobotController.getBatteryVoltage();
+        double appliedVolts = Math.clamp(inputs.appliedVoltage.in(Volts), -batteryVolts, batteryVolts);
+        double loadVolts = gravityAccelerationAtHorizontal * Math.cos(sim.getAngle()) / accelerationPerVolt;
+        double velocityBefore = sim.getVelocity();
+
+        // Uses SingleJointedArmSim#setInput rather than SingleJointedArmSim#setInputVoltage as setInputVoltage clamps
+        // to the current battery voltage, which friction may overpower as it is an external force.
+        sim.setInput(MotorSimCalcs.frictionInputVolts(appliedVolts, loadVolts, velocityBefore, frictionVolts));
         sim.update(deltaTime);
+        if (MotorSimCalcs.frictionStops(velocityBefore, sim.getVelocity(), appliedVolts, loadVolts, frictionVolts)) {
+            sim.setState(sim.getAngle(), 0.0);
+        }
+
         /*
          * Calculate the motor group's supply current for BatteryModel loading.
          * PowerProfiler independently reports CTRE's simulated supply current,
