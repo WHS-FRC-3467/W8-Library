@@ -215,6 +215,10 @@ public class MotorIOTalonFX implements MotorIO<TalonFXConfiguration> {
         closedLoopReference = motor.getClosedLoopReference(false);
         closedLoopReferenceSlope = motor.getClosedLoopReferenceSlope(false);
 
+        // Queued before the signal setup below, which can take seconds: until its config lands the motor
+        // has no gains, gear ratio or configured current limits
+        applyCurrentConfig();
+
         updateThread
                 .ctreCheckErrorAndRetry(() -> BaseStatusSignal.setUpdateFrequencyForAll(
                         100.0,
@@ -240,8 +244,6 @@ public class MotorIOTalonFX implements MotorIO<TalonFXConfiguration> {
                     LOGGER.log(java.util.logging.Level.SEVERE, ex.toString(), ex);
                     return null;
                 });
-
-        applyCurrentConfig();
     }
 
     /**
