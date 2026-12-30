@@ -146,16 +146,16 @@ public class IntakeLinearConstants {
      *
      * @return A configured LinearActuator instance
      */
-    public static LinearActuator<?> getMechanism() {
-        LinearActuator<?> mechanism;
+    public static LinearActuator<TalonFXConfiguration> getMechanism() {
+        LinearActuator<TalonFXConfiguration> mechanism;
         switch (Constants.CURRENT_MODE) {
             case REAL ->
-                mechanism = new LinearActuatorReal(
+                mechanism = new LinearActuatorReal<>(
                         NAME,
                         new MotorIOTalonFX(NAME, MOTOR_MODEL, getFXConfig(), LEADER_PORT, FOLLOWERS),
                         CHARACTERISTICS);
             case SIM ->
-                mechanism = new LinearActuatorSim(
+                mechanism = new LinearActuatorSim<>(
                         NAME,
                         new MotorIOTalonFXSim(NAME, MOTOR_TYPE, MOTOR_MODEL, getFXConfig(), LEADER_PORT, FOLLOWERS),
                         MOTOR_GROUP,
@@ -164,7 +164,7 @@ public class IntakeLinearConstants {
                         CARRIAGE_MASS,
                         false,
                         CHARACTERISTICS);
-            case REPLAY -> mechanism = new LinearActuator<>(NAME, CHARACTERISTICS, new MotorIO() {}) {};
+            case REPLAY -> mechanism = new LinearActuator<>(NAME, CHARACTERISTICS, new MotorIO<>() {}) {};
             default -> throw new IllegalStateException("Unrecognized Robot Mode");
         }
         mechanism.enableTunablePID(PIDSlot.SLOT_0, SLOT0_PID);

@@ -16,6 +16,7 @@ package frc.robot.subsystems.indexer;
 
 import static org.wpilib.units.Units.Amps;
 
+import com.ctre.phoenix6.configs.TalonFXConfiguration;
 import frc.lib.actuators.flywheel.FlywheelActuator;
 import frc.lib.util.LoggedTunableNumber;
 import frc.lib.util.PowerProfiler;
@@ -30,7 +31,7 @@ import org.wpilib.units.measure.AngularVelocity;
  * flywheel actuator and runs forward and reverse with torque-current control.
  */
 public class Indexer implements Mechanism {
-    private final FlywheelActuator<?> io;
+    private final FlywheelActuator<TalonFXConfiguration> io;
     private boolean brownedOut = false;
 
     private static final LoggedTunableNumber SHOOT_TORQUE_CURRENT =
@@ -44,7 +45,7 @@ public class Indexer implements Mechanism {
      *
      * @param io The flywheel actuator for controlling the indexer motors
      */
-    public Indexer(FlywheelActuator<?> io) {
+    public Indexer(FlywheelActuator<TalonFXConfiguration> io) {
         this.io = io;
 
         Scheduler.getDefault().addPeriodic(this::periodic);

@@ -18,8 +18,20 @@ package frc.robot;
 import frc.lib.util.GamePieceVisualizer;
 import frc.lib.util.PowerProfiler;
 import frc.robot.commands.DriveCommands;
+import frc.robot.commands.DriveToPose;
+import frc.robot.commands.autos.AutoConstants;
+import frc.robot.commands.autos.AutoUtil;
 import frc.robot.subsystems.drive.Drive;
 import frc.robot.subsystems.drive.DriveConstants;
+import frc.robot.subsystems.indexer.Indexer;
+import frc.robot.subsystems.indexer.IndexerConstants;
+import frc.robot.subsystems.intake.IntakeSuperstructure;
+import frc.robot.subsystems.intake.IntakeSuperstructureConstants;
+import frc.robot.subsystems.shooter.ShooterSuperstructure;
+import frc.robot.subsystems.shooter.ShooterSuperstructureConstants;
+import frc.robot.subsystems.tower.Tower;
+import frc.robot.subsystems.tower.TowerConstants;
+import lombok.Getter;
 import org.wpilib.command3.button.CommandXboxController;
 import org.wpilib.driverstation.GenericHID;
 import org.wpilib.driverstation.XboxController;
@@ -40,19 +52,35 @@ public class RobotContainer {
 
     // Subsystems
     public final Drive drive;
+    private final Indexer indexer;
+    private final IntakeSuperstructure intake;
+    private final ShooterSuperstructure shooter;
+    private final Tower tower;
 
     // Controller
     private final CommandXboxController controller = new CommandXboxController(0);
 
+    @Getter
+    private final AutoHandler autoHandler;
+
     /** The container for the robot. Contains subsystems, IO devices, and commands. */
     public RobotContainer() {
         drive = DriveConstants.get();
+        indexer = IndexerConstants.get();
+        intake = IntakeSuperstructureConstants.get();
+        shooter = ShooterSuperstructureConstants.get();
+        tower = TowerConstants.get();
         // VisionConstants.create();
 
         // Configure the button bindings
         configureButtonBindings();
+
         // Register mechanisms and generic power channels with the power profiler for logging
         registerMechanismsAndGenerics();
+
+        AutoUtil.AutoCtx ctx = new AutoUtil.AutoCtx(
+                drive, indexer, intake, shooter, tower, new DriveToPose(AutoConstants.DEFAULT_DRIVE_TO_POSE_CONFIG));
+        autoHandler = new AutoHandler(ctx);
 
         GamePieceVisualizer algae =
                 new GamePieceVisualizer("Algae", new Pose3d(new Translation3d(3, 3, 1), new Rotation3d(0, 0, 0)));
