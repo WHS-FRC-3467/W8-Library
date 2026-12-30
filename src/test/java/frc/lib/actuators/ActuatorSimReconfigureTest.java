@@ -116,8 +116,8 @@ class ActuatorSimReconfigureTest {
                 1,
                 KilogramSquareMeters.of(0.1),
                 false,
-                new RotaryMechCharacteristics(
-                        Meters.of(0.5), Radians.of(-1.0), Radians.of(1.0), Radians.zero(), RotaryAxis.PITCH),
+                Optional.of(new RotaryMechCharacteristics(
+                        Meters.of(0.5), Radians.of(-1.0), Radians.of(1.0), Radians.zero(), RotaryAxis.PITCH)),
                 Optional.empty(),
                 "encoder");
     }

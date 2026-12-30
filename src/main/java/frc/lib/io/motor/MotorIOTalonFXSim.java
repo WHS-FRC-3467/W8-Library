@@ -134,6 +134,7 @@ public class MotorIOTalonFXSim extends MotorIOTalonFX implements MotorIOSim<Talo
         inputs.motorTorqueConstant = super.getMotorTorqueConstant().isPresent()
                 ? super.getMotorTorqueConstant().getAsDouble()
                 : -1.0;
+        inputs.effectiveCurrentLimit = getEffectiveCurrentLimit();
 
         // Interpret control-loop status signals conditionally based on current mode
         Double closedLoopErrorValue = super.closedLoopError.getValue();

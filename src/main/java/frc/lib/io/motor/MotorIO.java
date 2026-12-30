@@ -137,6 +137,9 @@ public interface MotorIO<ConfigType> extends AutoCloseable {
 
         /** The motor's torque constant Kt ((N*m)/A). Returns -1.0 when a Kt is not set. */
         public double motorTorqueConstant = -1.0;
+
+        /** The motor's effective current limit. Returns -1.0 when a limit is not set */
+        public double effectiveCurrentLimit = -1.0;
     }
 
     /**

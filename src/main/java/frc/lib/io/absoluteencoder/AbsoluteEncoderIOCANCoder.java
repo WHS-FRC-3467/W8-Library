@@ -46,15 +46,21 @@ public class AbsoluteEncoderIOCANCoder implements AbsoluteEncoderIO {
     private final double encoderToMechanismRatio;
 
     /**
-     * Constructs a CANcoder interface with the specified configuration.
+     * Constructs a CANcoder interface with the specified configuration and signal update rate. Use a
+     * low rate when the encoder is only monitored (e.g. a fused swerve steer CANcoder, whose
+     * position the motor reads itself).
      *
      * @param id CAN device identifier (ID and bus name)
      * @param configuration CANcoder configuration including magnet offset and sensor direction
      * @param encoderToMechanismRatio Ratio of sensor rotations to mechanism rotations. 1.0 means
      *     the encoder is mounted directly onto the output shaft of the mechanism.
+     * @param updateFrequencyHz Update frequency of the absolute position signal, in Hz
      */
     public AbsoluteEncoderIOCANCoder(
-            Device.CAN id, CANcoderConfiguration configuration, double encoderToMechanismRatio) {
+            Device.CAN id,
+            CANcoderConfiguration configuration,
+            double encoderToMechanismRatio,
+            double updateFrequencyHz) {
         CANCoder = new CANcoder(id.id(), new CANBus(id.bus()));
 
         updateThread
@@ -68,10 +74,12 @@ public class AbsoluteEncoderIOCANCoder implements AbsoluteEncoderIO {
 
         angle = CANCoder.getAbsolutePosition();
 
-        updateThread.ctreCheckErrorAndRetry(() -> angle.setUpdateFrequency(200)).exceptionally(ex -> {
-            LOGGER.log(Level.SEVERE, ex.toString(), ex);
-            return null;
-        });
+        updateThread
+                .ctreCheckErrorAndRetry(() -> angle.setUpdateFrequency(updateFrequencyHz))
+                .exceptionally(ex -> {
+                    LOGGER.log(Level.SEVERE, ex.toString(), ex);
+                    return null;
+                });
     }
 
     @Override
