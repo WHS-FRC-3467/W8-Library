@@ -96,6 +96,12 @@ public class PoseEstimator {
     private final Deque<VelocityStep> velocityHistory = new ArrayDeque<>();
     private double lastOdometryTimestampSeconds = Double.NaN;
 
+    /**
+     * Time of the first odometry sample after the last pose reset, or infinity until it arrives.
+     * Vision frames captured before it show where the robot was before the reset.
+     */
+    private double visionLockedUntilSeconds = Double.NEGATIVE_INFINITY;
+
     /** Base odometry variances */
     private final double[] odometryVariances;
 
@@ -171,6 +177,7 @@ public class PoseEstimator {
 
         estimatedPose = estimatedPose.plus(twist.exp());
         recordVelocityStep(twist, observation.timestamp().in(Seconds));
+        unlockVisionAfterReset(observation.timestamp().in(Seconds));
     }
 
     /**
@@ -193,6 +200,13 @@ public class PoseEstimator {
 
         estimatedPose = estimatedPose.plus(twist.exp());
         recordVelocityStep(twist, observation.timestamp().in(Seconds));
+        unlockVisionAfterReset(observation.timestamp().in(Seconds));
+    }
+
+    private void unlockVisionAfterReset(double timestampSeconds) {
+        if (visionLockedUntilSeconds == Double.POSITIVE_INFINITY) {
+            visionLockedUntilSeconds = timestampSeconds;
+        }
     }
 
     private void recordVelocityStep(Twist2d twist, double timestampSeconds) {
@@ -332,6 +346,13 @@ public class PoseEstimator {
      */
     public void addVisionObservation(VisionPoseObservation observation) {
 
+        // A frame captured before the last reset would drag the estimate back to the old pose
+        if (observation.timestampSeconds < visionLockedUntilSeconds) {
+            logVisionObservation(
+                    observation, null, false, VisionObservationReason.RESET_LOCKED, Double.NaN, Double.NaN);
+            return;
+        }
+
         // Attempt to get heading. Fails if the odometer has not recorded
         // a measurement near this timestamp
         Transform2d poseDeltaThenToNow =
@@ -450,6 +471,7 @@ public class PoseEstimator {
         estimatedPose = pose;
         velocityHistory.clear();
         lastOdometryTimestampSeconds = Double.NaN;
+        visionLockedUntilSeconds = Double.POSITIVE_INFINITY;
 
         odometryStdDevMultiplierLinear = 1.0;
         odometryStdDevMultiplierAngular = 1.0;
