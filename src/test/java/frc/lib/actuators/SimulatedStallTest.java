@@ -30,7 +30,7 @@ class SimulatedStallTest {
     private static int nextId = 30;
 
     private MotorIOTalonFXSim io;
-    private Actuator<MotorIOTalonFXSim> actuator;
+    private Actuator<TalonFXConfiguration> actuator;
 
     @BeforeEach
     void setUp() {

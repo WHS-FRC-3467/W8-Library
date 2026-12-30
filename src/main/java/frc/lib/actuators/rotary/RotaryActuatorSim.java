@@ -18,6 +18,7 @@ import frc.lib.io.absoluteencoder.AbsoluteEncoderIOSim;
 import frc.lib.io.motor.MotorIOSim;
 import frc.lib.util.BatteryModel;
 import java.util.Optional;
+import java.util.function.Consumer;
 import org.wpilib.math.system.DCMotor;
 import org.wpilib.simulation.SingleJointedArmSim;
 import org.wpilib.system.RobotController;
@@ -30,13 +31,24 @@ import org.wpilib.units.measure.Time;
 /**
  * A simulated implementation of the RotaryActuator base class that uses SingleJointedArmSim to
  * simulate the behavior of a rotary mechanism.
+ *
+ * @param <ConfigType> the type which holds the MotorIO implementation's config
  */
-public class RotaryActuatorSim extends RotaryActuator<MotorIOSim, AbsoluteEncoderIOSim> {
-    private final SingleJointedArmSim sim;
+public class RotaryActuatorSim<ConfigType> extends RotaryActuator<ConfigType> {
+    // Must be the same object as {@code super.io}
+    private final MotorIOSim<ConfigType> simMotorIO;
+    // Must be the same object as {@code super.absoluteEncoder}
+    private final Optional<AbsoluteEncoderIOSim> simEncoderIO;
+
+    private final DCMotor motorGroup;
+    private final MomentOfInertia momentOfInertia;
+    private final boolean useGravity;
+    private final Optional<RotaryMechCharacteristics> characteristics;
+    private SingleJointedArmSim sim;
 
     private Time lastTime = RobotController.getMeasureTime();
     private AngularVelocity lastVelocity = RadiansPerSecond.zero();
-    private final double rotorToMechanismRatio;
+    private double rotorToMechanismRatio;
     private final int numMotors;
 
     /**
@@ -69,7 +81,7 @@ public class RotaryActuatorSim extends RotaryActuator<MotorIOSim, AbsoluteEncode
      */
     public RotaryActuatorSim(
             String name,
-            MotorIOSim io,
+            MotorIOSim<ConfigType> io,
             DCMotor motorGroup,
             double rotorToMechanismRatio,
             int numMotors,
@@ -92,14 +104,25 @@ public class RotaryActuatorSim extends RotaryActuator<MotorIOSim, AbsoluteEncode
         if (momentOfInertia.lte(KilogramSquareMeters.zero()))
             throw new IllegalArgumentException("momentOfInertia must be greater than zero!");
 
+        this.simMotorIO = io;
+        this.simEncoderIO = absoluteEncoder;
+
         this.rotorToMechanismRatio = rotorToMechanismRatio;
         this.numMotors = numMotors;
 
+        this.motorGroup = motorGroup;
+        this.momentOfInertia = momentOfInertia;
+        this.useGravity = useGravity;
+        this.characteristics = characteristics;
+        sim = createSim();
+    }
+
+    private SingleJointedArmSim createSim() {
         /*
          * Both the sim requires an unreduced DCMotor object with the proper number of motors to properly
          * model the gearbox; gearing is manually applied.
          */
-        sim = characteristics
+        return characteristics
                 .map(c -> new SingleJointedArmSim(
                         motorGroup,
                         rotorToMechanismRatio,
@@ -119,6 +142,27 @@ public class RotaryActuatorSim extends RotaryActuator<MotorIOSim, AbsoluteEncode
                         Double.POSITIVE_INFINITY,
                         false,
                         0.0));
+    }
+
+    /**
+     * {@inheritDoc}
+     *
+     * <p>If this changes the rotor-to-mechanism ratio, the physics simulation is rebuilt with the new
+     * ratio, keeping the mechanism's angle and velocity.
+     */
+    @Override
+    public void reconfigure(Consumer<ConfigType> modifier) {
+        double previousRatio = simMotorIO.getRotorToMechanismRatio();
+        super.reconfigure(modifier);
+        double newRatio = simMotorIO.getRotorToMechanismRatio();
+
+        if (newRatio != previousRatio) {
+            double angle = sim.getAngle();
+            double velocity = sim.getVelocity();
+            rotorToMechanismRatio = newRatio;
+            sim = createSim();
+            sim.setState(angle, velocity);
+        }
     }
 
     @Override
@@ -153,11 +197,11 @@ public class RotaryActuatorSim extends RotaryActuator<MotorIOSim, AbsoluteEncode
         lastTime = currentTime;
         lastVelocity = currentVelocity;
 
-        io.setMechanismPosition(Radians.of(sim.getAngle()));
-        io.setMechanismVelocity(currentVelocity);
-        io.setMechanismAcceleration(currentAcceleration);
+        simMotorIO.setMechanismPosition(Radians.of(sim.getAngle()));
+        simMotorIO.setMechanismVelocity(currentVelocity);
+        simMotorIO.setMechanismAcceleration(currentAcceleration);
 
-        absoluteEncoder.ifPresent(encoderSim -> {
+        simEncoderIO.ifPresent(encoderSim -> {
             encoderSim.setMechanismAngle(Radians.of(sim.getAngle()));
         });
 

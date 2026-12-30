@@ -53,7 +53,7 @@ public class Module implements AutoCloseable {
     private final SwerveModuleConstants<TalonFXConfiguration, TalonFXConfiguration, CANcoderConfiguration> constants;
 
     private final FlywheelActuator<?> driveActuator;
-    private final RotaryActuator<?, ?> steerActuator;
+    private final RotaryActuator<?> steerActuator;
 
     private final ModuleOdometryIO odometryIO;
     private final ModuleOdometryIOInputsAutoLogged odometryInputs = new ModuleOdometryIOInputsAutoLogged();
@@ -77,7 +77,7 @@ public class Module implements AutoCloseable {
             String name,
             SwerveModuleConstants<TalonFXConfiguration, TalonFXConfiguration, CANcoderConfiguration> constants,
             FlywheelActuator<?> driveActuator,
-            RotaryActuator<?, ?> steerActuator,
+            RotaryActuator<?> steerActuator,
             ModuleOdometryIO odometryIO) {
         this.name = name;
         this.constants = constants;

@@ -108,10 +108,10 @@ public final class ModuleFactory {
                 steerName, STEER_MOTOR, steerConfig(constants, true), new Device.CAN(constants.SteerMotorId, canBus));
         driveIO.setEncoderPosition(Rotations.zero());
 
-        FlywheelActuator<?> drive = new FlywheelActuatorReal(driveName, driveIO);
+        FlywheelActuator<?> drive = new FlywheelActuatorReal<>(driveName, driveIO);
         // The steer motor reads the CANcoder itself (fused feedback); the actuator only monitors it.
         // The IO also applies the magnet offset and direction.
-        RotaryActuator<?, ?> steer = new RotaryActuatorReal(
+        RotaryActuator<?> steer = new RotaryActuatorReal<>(
                 steerName,
                 steerIO,
                 Optional.empty(),
@@ -153,7 +153,7 @@ public final class ModuleFactory {
                 steerConfig(constants, false),
                 new Device.CAN(constants.SteerMotorId, canBus));
 
-        FlywheelActuator<?> drive = new FlywheelActuatorSim(
+        FlywheelActuator<?> drive = new FlywheelActuatorSim<>(
                 driveName,
                 driveIO,
                 DRIVE_MOTOR,
@@ -161,7 +161,7 @@ public final class ModuleFactory {
                 1,
                 simDriveInertia,
                 RotationsPerSecond.of(1.0));
-        RotaryActuator<?, ?> steer = new RotaryActuatorSim(
+        RotaryActuator<?> steer = new RotaryActuatorSim<>(
                 steerName,
                 steerIO,
                 STEER_MOTOR,
@@ -186,9 +186,9 @@ public final class ModuleFactory {
     public Module replay(
             String name,
             SwerveModuleConstants<TalonFXConfiguration, TalonFXConfiguration, CANcoderConfiguration> constants) {
-        FlywheelActuator<?> drive = new FlywheelActuator<>(driveName(name), new MotorIO() {}) {};
-        RotaryActuator<?, ?> steer =
-                new RotaryActuator<>(steerName(name), Optional.empty(), new MotorIO() {}, Optional.empty(), "") {};
+        FlywheelActuator<?> drive = new FlywheelActuator<>(driveName(name), new MotorIO<>() {}) {};
+        RotaryActuator<?> steer =
+                new RotaryActuator<>(steerName(name), Optional.empty(), new MotorIO<>() {}, Optional.empty(), "") {};
         return build(name, constants, drive, steer, new ModuleOdometryIO() {});
     }
 
@@ -196,7 +196,7 @@ public final class ModuleFactory {
             String name,
             SwerveModuleConstants<TalonFXConfiguration, TalonFXConfiguration, CANcoderConfiguration> constants,
             FlywheelActuator<?> drive,
-            RotaryActuator<?, ?> steer,
+            RotaryActuator<?> steer,
             ModuleOdometryIO odometry) {
         drive.withRadius(Meters.of(constants.WheelRadius));
         drive.enableTunablePID(PIDSlot.SLOT_0, drivePid);

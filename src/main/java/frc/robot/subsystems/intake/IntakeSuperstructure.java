@@ -16,6 +16,7 @@ package frc.robot.subsystems.intake;
 
 import static org.wpilib.units.Units.*;
 
+import com.ctre.phoenix6.configs.TalonFXConfiguration;
 import frc.lib.actuators.flywheel.FlywheelActuator;
 import frc.lib.actuators.linear.LinearActuator;
 import frc.lib.io.motor.MotorIO.PIDSlot;
@@ -31,8 +32,8 @@ import org.wpilib.units.measure.*;
 
 public class IntakeSuperstructure implements Mechanism, AutoCloseable {
 
-    private final LinearActuator<?> intakeLinearIO;
-    private final FlywheelActuator<?> intakeRollerIO;
+    private final LinearActuator<TalonFXConfiguration> intakeLinearIO;
+    private final FlywheelActuator<TalonFXConfiguration> intakeRollerIO;
 
     private final Trigger isExtended;
     private final Trigger isRetracted;
@@ -43,7 +44,9 @@ public class IntakeSuperstructure implements Mechanism, AutoCloseable {
     private static final LoggedTunableNumber MIN_SAFE_ROLLER_DISTANCE =
             new LoggedTunableNumber(IntakeLinearConstants.NAME + "/MinSafeRollerDistanceInches", 5.0);
 
-    public IntakeSuperstructure(LinearActuator<?> intakeLinearIO, FlywheelActuator<?> intakeRollerIO) {
+    public IntakeSuperstructure(
+            LinearActuator<TalonFXConfiguration> intakeLinearIO,
+            FlywheelActuator<TalonFXConfiguration> intakeRollerIO) {
 
         this.intakeLinearIO = intakeLinearIO;
         this.intakeRollerIO = intakeRollerIO;
