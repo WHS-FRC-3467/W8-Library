@@ -46,6 +46,7 @@ public class Battery implements Mechanism {
 
     private final Alert reusedAlert = new Alert(NAME + "_reused", "", Level.MEDIUM);
     private boolean bootRecorded = false;
+    private boolean closed = false;
 
     /**
      * Constructs the Battery subsystem.
@@ -64,6 +65,9 @@ public class Battery implements Mechanism {
 
     /** Talks to the RFID reader and logs the result. Runs every loop via the scheduler. */
     public void periodic() {
+        if (closed) {
+            return; // the scheduler has no way to remove a periodic, so it keeps calling this
+        }
         reader.periodic();
         history.updateInputs(historyInputs);
         Logger.processInputs(NAME + "/History", historyInputs);
@@ -90,6 +94,7 @@ public class Battery implements Mechanism {
 
     /** Releases the serial port and alerts, so tests can make another Battery. */
     void close() {
+        closed = true;
         reader.close();
         reusedAlert.close();
     }
