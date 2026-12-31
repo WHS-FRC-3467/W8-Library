@@ -17,8 +17,10 @@ package frc.lib.io.vision;
 
 import frc.lib.io.vision.VisionIO.CameraResult;
 import frc.lib.sensors.AprilTagCamera.CameraProperties;
+import frc.lib.util.AlertUtil;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.List;
 import java.util.Optional;
 import org.photonvision.PhotonCamera;
 import org.photonvision.common.dataflow.structures.Packet;
@@ -26,6 +28,8 @@ import org.photonvision.targeting.PhotonPipelineResult;
 import org.photonvision.targeting.PhotonTrackedTarget;
 import org.wpilib.fields.Field;
 import org.wpilib.math.geometry.Pose3d;
+import org.wpilib.networktables.Topic;
+import org.wpilib.util.Alert;
 
 /**
  * Real hardware implementation of VisionIO using PhotonVision.
@@ -40,6 +44,10 @@ import org.wpilib.math.geometry.Pose3d;
 public class VisionIOPhotonVision implements VisionIO {
     protected final PhotonCamera photonCamera;
 
+    private final Topic resultTopic;
+    private final Alert versionMismatchAlert;
+    private boolean versionMismatched = false;
+
     /**
      * Constructs a PhotonVision camera interface.
      *
@@ -47,11 +55,16 @@ public class VisionIOPhotonVision implements VisionIO {
      */
     public VisionIOPhotonVision(CameraProperties cameraProperties) {
         this.photonCamera = new PhotonCamera(cameraProperties.name());
+        this.resultTopic = photonCamera.getCameraTable().getTopic("rawBytes");
+        String alertText = "Camera " + cameraProperties.name()
+                + " is ignored: its PhotonVision version does not match PhotonLib. Update the coprocessor.";
+        this.versionMismatchAlert = AlertUtil.create(alertText, alertText, Alert.Level.HIGH);
     }
 
     /**
      * Reads all unread results from PhotonVision, packs them as raw bytes with the magic prefix,
-     * and stores them in {@code inputs} for AdvantageKit logging and replay.
+     * and stores them in {@code inputs} for AdvantageKit logging and replay. A camera whose
+     * PhotonVision version does not match PhotonLib reports no results.
      */
     @Override
     public void updateInputs(VisionIOInputs inputs) {
@@ -65,7 +78,7 @@ public class VisionIOPhotonVision implements VisionIO {
             return;
         }
 
-        var unreadResults = photonCamera.getAllUnreadResults();
+        var unreadResults = readCompatibleResults();
         int n = unreadResults.size();
         inputs.rawResults = new byte[n][];
         inputs.captureTimestampsUs = new long[n];
@@ -105,6 +118,39 @@ public class VisionIOPhotonVision implements VisionIO {
     // -------------------------------------------------------------------------
     // Internal helpers
     // -------------------------------------------------------------------------
+
+    /**
+     * Reads unread results, or none if the coprocessor uses a different message format.
+     *
+     * <p>PhotonLib throws on a mismatch, which would crash the robot program. It also only checks
+     * every 5 seconds and misreads frames in between, so the format is checked here on every call.
+     */
+    private List<PhotonPipelineResult> readCompatibleResults() {
+        boolean wasMismatched = versionMismatched;
+        versionMismatched = isMessageFormatMismatched();
+
+        List<PhotonPipelineResult> results = List.of();
+        if (!versionMismatched) {
+            try {
+                results = photonCamera.getAllUnreadResults();
+            } catch (UnsupportedOperationException e) {
+                // The coprocessor connected between our check and PhotonLib's
+                versionMismatched = true;
+            }
+        }
+        versionMismatchAlert.set(versionMismatched);
+
+        // Frames queued during a mismatch are still in the old format, so drop them
+        return wasMismatched ? List.of() : results;
+    }
+
+    private boolean isMessageFormatMismatched() {
+        // NetworkTables returns the property as JSON: a quoted string, or null if it is not set
+        String remoteUuid = resultTopic.getProperty("message_uuid").replace("\"", "");
+        return !remoteUuid.isEmpty()
+                && !remoteUuid.equals("null")
+                && !remoteUuid.equals(PhotonPipelineResult.photonStruct.getInterfaceUUID());
+    }
 
     private static PhotonPipelineResult unpackPhotonResult(byte[] raw) {
         try {

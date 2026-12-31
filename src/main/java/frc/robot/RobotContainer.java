@@ -31,6 +31,7 @@ import frc.robot.subsystems.shooter.ShooterSuperstructure;
 import frc.robot.subsystems.shooter.ShooterSuperstructureConstants;
 import frc.robot.subsystems.tower.Tower;
 import frc.robot.subsystems.tower.TowerConstants;
+import frc.robot.subsystems.vision.VisionConstants;
 import lombok.Getter;
 import org.wpilib.command3.button.CommandXboxController;
 import org.wpilib.driverstation.GenericHID;
@@ -70,7 +71,7 @@ public class RobotContainer {
         intake = IntakeSuperstructureConstants.get();
         shooter = ShooterSuperstructureConstants.get();
         tower = TowerConstants.get();
-        // VisionConstants.create();
+        VisionConstants.create();
 
         // Configure the button bindings
         configureButtonBindings();
