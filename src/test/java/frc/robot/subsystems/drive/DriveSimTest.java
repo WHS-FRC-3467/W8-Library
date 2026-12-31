@@ -27,6 +27,7 @@ import static org.wpilib.units.Units.RadiansPerSecondPerSecond;
 
 import frc.lib.util.DriveToPoseBase.DriveToPoseConfig;
 import frc.robot.GlobalPoseEstimator;
+import frc.robot.commands.DriveCommands;
 import frc.robot.commands.DriveToPose;
 import frc.robot.commands.autos.AutoConstants;
 import frc.robot.commands.autos.AutoUtil;
@@ -36,6 +37,7 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.wpilib.command3.Command;
 import org.wpilib.command3.Scheduler;
+import org.wpilib.hardware.hal.AllianceStationID;
 import org.wpilib.hardware.hal.HAL;
 import org.wpilib.math.geometry.Pose2d;
 import org.wpilib.math.geometry.Rotation2d;
@@ -160,5 +162,32 @@ class DriveSimTest {
                 estimator.getEstimatedPose().getTranslation().getDistance(last.getTranslation()),
                 1.1,
                 "auto did not end near its last pose");
+    }
+
+    /** Holds the stick forward for a second and returns how far the robot moved along the field's X axis. */
+    private static double driveForwardAs(AllianceStationID station) throws InterruptedException {
+        GlobalPoseEstimator estimator = GlobalPoseEstimator.getInstance();
+        DriverStationSim.setAllianceStationId(station);
+        DriverStationSim.notifyNewData();
+        drive(new ChassisVelocities(), 25);
+        estimator.resetPose(Pose2d.ZERO);
+
+        Command command = DriveCommands.joystickDrive(drive, () -> 0.5, () -> 0.0, () -> 0.0);
+        scheduler.schedule(command);
+        for (int i = 0; i < 50; i++) {
+            scheduler.run();
+            Thread.sleep(LOOP_PERIOD_MS);
+        }
+        scheduler.cancel(command);
+        return estimator.getEstimatedPose().getX();
+    }
+
+    @Test
+    void pushingForwardDrivesAwayFromTheDriver() throws InterruptedException {
+        // The field's +X axis points from the red wall to the blue wall
+        assertTrue(driveForwardAs(AllianceStationID.RED_1) > 0.2, "red should drive toward blue");
+        assertTrue(driveForwardAs(AllianceStationID.BLUE_1) < -0.2, "blue should drive toward red");
+        DriverStationSim.setAllianceStationId(AllianceStationID.RED_1);
+        DriverStationSim.notifyNewData();
     }
 }

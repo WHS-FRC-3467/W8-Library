@@ -22,27 +22,27 @@ public class FieldUtil {
     /**
      * Applies alliance-specific transformation to X coordinate.
      *
-     * @param x The X coordinate in blue alliance frame
+     * @param x The X coordinate in red alliance frame
      * @return The X coordinate in the current alliance frame
      */
     public static double applyX(double x) {
-        return shouldFlip() ? FieldConstants.FIELD_LENGTH - x : x;
+        return shouldFlip() ? -x : x;
     }
 
     /**
      * Applies alliance-specific transformation to Y coordinate.
      *
-     * @param y The Y coordinate in blue alliance frame
+     * @param y The Y coordinate in red alliance frame
      * @return The Y coordinate in the current alliance frame
      */
     public static double applyY(double y) {
-        return shouldFlip() ? FieldConstants.FIELD_WIDTH - y : y;
+        return shouldFlip() ? -y : y;
     }
 
     /**
      * Applies alliance-specific transformation to a translation.
      *
-     * @param translation The translation in blue alliance frame
+     * @param translation The translation in red alliance frame
      * @return The translation in the current alliance frame
      */
     public static Translation2d apply(Translation2d translation) {
@@ -52,7 +52,7 @@ public class FieldUtil {
     /**
      * Applies alliance-specific transformation to a rotation.
      *
-     * @param rotation The rotation in blue alliance frame
+     * @param rotation The rotation in red alliance frame
      * @return The rotation in the current alliance frame
      */
     public static Rotation2d apply(Rotation2d rotation) {
@@ -62,7 +62,7 @@ public class FieldUtil {
     /**
      * Applies alliance-specific transformation to a 2D pose.
      *
-     * @param pose The pose in blue alliance frame
+     * @param pose The pose in red alliance frame
      * @return The pose in the current alliance frame
      */
     public static Pose2d apply(Pose2d pose) {
@@ -72,7 +72,7 @@ public class FieldUtil {
     /**
      * Applies alliance-specific transformation to an array of 2D poses.
      *
-     * @param poses The poses in blue alliance frame
+     * @param poses The poses in red alliance frame
      * @return The poses in the current alliance frame
      */
     public static Pose2d[] apply(Pose2d[] poses) {
@@ -87,7 +87,7 @@ public class FieldUtil {
     /**
      * Applies alliance-specific transformation to a 3D translation.
      *
-     * @param translation The 3D translation in blue alliance frame
+     * @param translation The 3D translation in red alliance frame
      * @return The 3D translation in the current alliance frame
      */
     public static Translation3d apply(Translation3d translation) {
@@ -97,7 +97,7 @@ public class FieldUtil {
     /**
      * Applies alliance-specific transformation to a 3D rotation.
      *
-     * @param rotation The 3D rotation in blue alliance frame
+     * @param rotation The 3D rotation in red alliance frame
      * @return The 3D rotation in the current alliance frame
      */
     public static Rotation3d apply(Rotation3d rotation) {
@@ -107,7 +107,7 @@ public class FieldUtil {
     /**
      * Applies alliance-specific transformation to a 3D pose.
      *
-     * @param pose The 3D pose in blue alliance frame
+     * @param pose The 3D pose in red alliance frame
      * @return The 3D pose in the current alliance frame
      */
     public static Pose3d apply(Pose3d pose) {
@@ -117,17 +117,25 @@ public class FieldUtil {
     /**
      * Determines if field coordinates should be flipped based on alliance color.
      *
-     * @return True if on red alliance, false if on blue alliance
+     * <p>Since WPILib 2027, +X points toward the blue alliance wall. That is straight ahead for a red
+     * driver, so red is the unflipped alliance and blue is rotated 180 degrees about the field center.
+     *
+     * @return True if on blue alliance, false if on red alliance or if the alliance is unknown
      */
     public static boolean shouldFlip() {
-        return MatchState.getAlliance().isPresent() && MatchState.getAlliance().get() == Alliance.RED;
+        return MatchState.getAlliance().isPresent() && MatchState.getAlliance().get() == Alliance.BLUE;
     }
 
+    /**
+     * Checks if a position is within the field boundaries. The field's origin is its center.
+     *
+     * @param translation The position to check
+     * @param margin The distance to inset from the boundaries
+     * @return True if the position is on the field, at least the margin away from every edge
+     */
     public static boolean isPoseInField(Translation2d translation, Distance margin) {
-        return translation.getX() >= margin.in(Meters)
-                && translation.getX() <= FieldConstants.FIELD_LENGTH - margin.in(Meters)
-                && translation.getY() >= margin.in(Meters)
-                && translation.getY() <= FieldConstants.FIELD_WIDTH - margin.in(Meters);
+        return Math.abs(translation.getX()) <= FieldConstants.FIELD_LENGTH / 2.0 - margin.in(Meters)
+                && Math.abs(translation.getY()) <= FieldConstants.FIELD_WIDTH / 2.0 - margin.in(Meters);
     }
 }
 
