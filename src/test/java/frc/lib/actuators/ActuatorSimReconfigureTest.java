@@ -54,7 +54,8 @@ class ActuatorSimReconfigureTest {
     private static final double NEW_RATIO = 25.0;
 
     /** CAN IDs are globally unique per bus, so use a range no other test uses. */
-    private static int nextId = 20;
+    // Kept clear of the IDs in Ports, since the same ID can only be used once per run
+    private static int nextId = 5;
 
     private Actuator<TalonFXConfiguration> actuator;
 
