@@ -71,7 +71,7 @@ public class AutoHandler {
         this.autoContext = autoContext;
 
         addAutos();
-        autoChooser.onChange(this::onChange);
+        autoChooser.onChange((name, auto) -> onChange(auto));
 
         Tunables.publish("AutoOptions", autoChooser);
     }

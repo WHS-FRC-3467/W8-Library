@@ -12,7 +12,8 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
-import org.littletonrobotics.junction.networktables.LoggedNetworkBoolean;
+import org.wpilib.tunable.TunableBoolean;
+import org.wpilib.tunable.Tunables;
 
 /**
  * A tunable boolean value that can be adjusted from the dashboard during tuning.
@@ -38,7 +39,7 @@ public class LoggedTunableBoolean implements BooleanSupplier {
     private final String key;
     private boolean hasDefault = false;
     private boolean defaultValue;
-    private LoggedNetworkBoolean dashboardBoolean;
+    private TunableBoolean dashboardBoolean;
     private Map<Integer, Boolean> lastHasChangedValues = new HashMap<>();
 
     /**
@@ -71,7 +72,7 @@ public class LoggedTunableBoolean implements BooleanSupplier {
             hasDefault = true;
             this.defaultValue = defaultValue;
             if (Constants.TUNING_MODE) {
-                dashboardBoolean = new LoggedNetworkBoolean(key, defaultValue);
+                dashboardBoolean = Tunables.addBoolean(key, defaultValue);
             }
         }
     }
