@@ -16,7 +16,7 @@ import org.wpilib.simulation.SimHooks;
 
 class StallDetectionTest {
     /** Reports whatever the test sets, in place of a real motor */
-    private static final class FakeMotorIO implements MotorIO {
+    private static final class FakeMotorIO implements MotorIO<Void> {
         double amps = 0.0;
         double radsPerSec = 0.0;
         double currentLimit = 40.0; // Default stall threshold is therefore 36 A
@@ -32,7 +32,7 @@ class StallDetectionTest {
     }
 
     private FakeMotorIO io;
-    private Actuator<FakeMotorIO> actuator;
+    private Actuator<Void> actuator;
 
     @BeforeEach
     void setUp() {

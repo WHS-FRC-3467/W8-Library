@@ -26,11 +26,13 @@ import static org.wpilib.units.Units.Volts;
 import frc.lib.actuators.MotorSimCalcs;
 import frc.lib.io.motor.MotorIOSim;
 import frc.lib.util.BatteryModel;
+import java.util.function.Consumer;
 import org.wpilib.math.system.DCMotor;
 import org.wpilib.math.system.Models;
 import org.wpilib.simulation.FlywheelSim;
 import org.wpilib.system.RobotController;
 import org.wpilib.units.measure.Angle;
+import org.wpilib.units.measure.AngularAcceleration;
 import org.wpilib.units.measure.AngularVelocity;
 import org.wpilib.units.measure.MomentOfInertia;
 import org.wpilib.units.measure.Time;
@@ -39,12 +41,21 @@ import org.wpilib.util.Color;
 /**
  * A simulated implementation of the FlywheelActuator abstract class that uses FlywheelSim to
  * simulate the behavior of a flywheel mechanism.
+ *
+ * @param <ConfigType> the type which holds the MotorIO implementation's config
  */
-public class FlywheelActuatorSim extends FlywheelActuator<MotorIOSim> {
-    private final FlywheelSim sim;
+public class FlywheelActuatorSim<ConfigType> extends FlywheelActuator<ConfigType> {
+    // Must be the same object as {@code super.io}
+    private final MotorIOSim<ConfigType> simIO;
+
+    private final DCMotor motorGroup;
+    private final MomentOfInertia momentOfInertia;
+    private FlywheelSim sim;
+    // Coulomb friction as a motor voltage
+    private final double frictionVolts;
     private final FlywheelActuatorVisualizer visualizer;
     private final AngularVelocity tolerance;
-    private final double rotorToMechanismRatio;
+    private double rotorToMechanismRatio;
     private final int numMotors;
 
     private Time lastTime = RobotController.getMeasureTime();
@@ -74,12 +85,46 @@ public class FlywheelActuatorSim extends FlywheelActuator<MotorIOSim> {
      */
     public FlywheelActuatorSim(
             String name,
-            MotorIOSim io,
+            MotorIOSim<ConfigType> io,
             DCMotor motorGroup,
             double rotorToMechanismRatio,
             int numMotors,
             MomentOfInertia momentOfInertia,
             AngularVelocity tolerance) {
+        this(name, io, motorGroup, rotorToMechanismRatio, numMotors, momentOfInertia, tolerance, 0.0);
+    }
+
+    /**
+     * Constructs a simulated flywheel mechanism with friction.
+     *
+     * @param name Name of the flywheel mechanism
+     * @param io MotorIOSim implementation (e.g. TalonFX) for the flywheel
+     * @param motorGroup The bare (unreduced) DCMotor model representing the entire motor group,
+     *     including the leaders + all followers. For example, DCMotor.getKrakenX60Foc(numMotors)
+     *     for numMotors -- this is the same numMotors provided as a separate parameter in this
+     *     call. The gear reduction is applied separately, internal to this object, using the
+     *     provided ratio.
+     * @param rotorToMechanismRatio The ratio of the rotor to mechanism movement. This value should
+     *     match what is provided in the MotorIO implementation's config object. An error will be thrown
+     *     if the MotorIO implementation reports a different ratio than what is provided here.
+     * @param numMotors The number of motors (leader + all followers) utilized in this mechanism.
+     *     This is the same value provided separately to the motor parameter. Additionally, this
+     *     parameter should match what is provided in the MotorIO implementation's config object.
+     *     An error will be thrown if the MotorIO implementation reports a different number than what
+     *     is provided here.
+     * @param momentOfInertia The moment of inertia of the flywheel in kg*m^2
+     * @param tolerance The acceptable angular velocity error tolerance for the flywheel in rad/s
+     * @param frictionVolts Coulomb friction in the mechanism, as a motor voltage
+     */
+    public FlywheelActuatorSim(
+            String name,
+            MotorIOSim<ConfigType> io,
+            DCMotor motorGroup,
+            double rotorToMechanismRatio,
+            int numMotors,
+            MomentOfInertia momentOfInertia,
+            AngularVelocity tolerance,
+            double frictionVolts) {
         super(name, io);
 
         if (!Double.isFinite(rotorToMechanismRatio) || rotorToMechanismRatio <= 0.0) {
@@ -94,20 +139,48 @@ public class FlywheelActuatorSim extends FlywheelActuator<MotorIOSim> {
         if (momentOfInertia.lte(KilogramSquareMeters.zero()))
             throw new IllegalArgumentException("momentOfInertia must be greater than zero!");
 
+        this.simIO = io;
         this.rotorToMechanismRatio = rotorToMechanismRatio;
         this.numMotors = numMotors;
         this.tolerance = tolerance;
+        this.frictionVolts = MotorSimCalcs.requireValidFrictionVolts(frictionVolts);
 
+        this.motorGroup = motorGroup;
+        this.momentOfInertia = momentOfInertia;
+        sim = createSim();
+
+        visualizer = new FlywheelActuatorVisualizer(name);
+    }
+
+    private FlywheelSim createSim() {
         /*
          * Both the sim API and plant require an unreduced DCMotor object with the proper number of motors to properly
          * model the gearbox; gearing is manually applied.
          */
-        sim = new FlywheelSim(
+        return new FlywheelSim(
                 Models.flywheelFromPhysicalConstants(
                         motorGroup, momentOfInertia.in(KilogramSquareMeters), rotorToMechanismRatio),
                 motorGroup);
+    }
 
-        visualizer = new FlywheelActuatorVisualizer(name);
+    /**
+     * {@inheritDoc}
+     *
+     * <p>If this changes the rotor-to-mechanism ratio, the physics simulation is rebuilt with the new
+     * ratio, keeping the mechanism's velocity.
+     */
+    @Override
+    public void reconfigure(Consumer<ConfigType> modifier) {
+        double previousRatio = simIO.getRotorToMechanismRatio();
+        super.reconfigure(modifier);
+        double newRatio = simIO.getRotorToMechanismRatio();
+
+        if (newRatio != previousRatio) {
+            double velocity = sim.getAngularVelocity();
+            rotorToMechanismRatio = newRatio;
+            sim = createSim();
+            sim.setAngularVelocity(velocity);
+        }
     }
 
     @Override
@@ -115,8 +188,18 @@ public class FlywheelActuatorSim extends FlywheelActuator<MotorIOSim> {
         Time currentTime = RobotController.getMeasureTime();
         double deltaTime = currentTime.minus(lastTime).in(Seconds);
 
-        sim.setInputVoltage(inputs.appliedVoltage.in(Volts));
+        double batteryVolts = RobotController.getBatteryVoltage();
+        double appliedVolts = Math.clamp(inputs.appliedVoltage.in(Volts), -batteryVolts, batteryVolts);
+        double velocityBefore = sim.getAngularVelocity();
+
+        // Uses FlywheelSim#setInput rather than FlywheelSim#setInputVoltage as setInputVoltage clamps to the current
+        // battery voltage, which friction may overpower as it is an external force.
+        sim.setInput(MotorSimCalcs.frictionInputVolts(appliedVolts, 0.0, velocityBefore, frictionVolts));
         sim.update(deltaTime);
+        if (MotorSimCalcs.frictionStops(velocityBefore, sim.getAngularVelocity(), appliedVolts, 0.0, frictionVolts)) {
+            sim.setAngularVelocity(0.0);
+        }
+
         /*
          * Calculate the motor group's supply current for BatteryModel loading.
          * PowerProfiler independently reports CTRE's simulated supply current,
@@ -135,13 +218,22 @@ public class FlywheelActuatorSim extends FlywheelActuator<MotorIOSim> {
         Angle positionChange =
                 lastVelocity.plus(currentVelocity).times(Seconds.of(deltaTime)).times(0.5);
 
+        // Finite difference rather than FlywheelSim#getAngularAcceleration, which evaluates A·x + B·u with the
+        // friction-adjusted input and would report a spurious acceleration on the step friction stops the wheel.
+        AngularAcceleration currentAcceleration;
+        if (deltaTime > 0) {
+            currentAcceleration = currentVelocity.minus(lastVelocity).div(Seconds.of(deltaTime));
+        } else {
+            currentAcceleration = RadiansPerSecondPerSecond.zero();
+        }
+
         lastTime = currentTime;
         simPosition = simPosition.plus(positionChange);
         lastVelocity = currentVelocity;
 
-        io.setMechanismPosition(simPosition);
-        io.setMechanismVelocity(currentVelocity);
-        io.setMechanismAcceleration(RadiansPerSecondPerSecond.of(sim.getAngularAcceleration()));
+        simIO.setMechanismPosition(simPosition);
+        simIO.setMechanismVelocity(currentVelocity);
+        simIO.setMechanismAcceleration(currentAcceleration);
 
         /*
          * Enforce consistency between the gear ratio and number of motors used to construct this mechanism's state-space model and that
