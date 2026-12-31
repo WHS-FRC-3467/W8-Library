@@ -120,6 +120,8 @@ public class MotorIOTalonFXSim extends MotorIOTalonFX implements MotorIOSim<Talo
                         super.closedLoopReferenceSlope)
                 .isOK();
 
+        updateFaults(inputs);
+
         inputs.position = super.position.getValue();
         inputs.velocity = super.velocity.getValue();
         inputs.supplyVoltage = supplyVoltage;

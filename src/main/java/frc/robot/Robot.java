@@ -17,6 +17,7 @@ package frc.robot;
 
 import static org.wpilib.units.Units.Seconds;
 
+import com.ctre.phoenix6.SignalLogger;
 import com.ctre.phoenix6.swerve.SwerveModuleConstants;
 import com.ctre.phoenix6.swerve.SwerveModuleConstants.DriveMotorArrangement;
 import com.ctre.phoenix6.swerve.SwerveModuleConstants.SteerMotorArrangement;
@@ -31,6 +32,7 @@ import org.littletonrobotics.junction.networktables.NT4Publisher;
 import org.littletonrobotics.junction.wpilog.WPILOGReader;
 import org.littletonrobotics.junction.wpilog.WPILOGWriter;
 import org.wpilib.command3.Scheduler;
+import org.wpilib.hardware.power.PowerDistribution;
 
 /**
  * The VM is configured to automatically run this class, and to call the functions corresponding to
@@ -39,6 +41,9 @@ import org.wpilib.command3.Scheduler;
  * project.
  */
 public class Robot extends LoggedRobot {
+    /** Where vendor logs are staged on the robot before AdvantageKit copies them into its own log. */
+    private static final String VENDOR_LOG_DIRECTORY = "/home/systemcore/logs/";
+
     private final PowerProfiler powerProfiler = PowerProfiler.getInstance();
     private final RobotContainer robotContainer;
 
@@ -79,8 +84,23 @@ public class Robot extends LoggedRobot {
             }
         }
 
+        // Log the current of every PDH channel. This must be set up in every mode so that it replays.
+        Logger.enablePowerDistributionLogging(new PowerDistribution(
+                Ports.pdh.canPort().orElseThrow(), Ports.pdh.id(), PowerDistribution.ModuleType.REV));
+
+        // Copy Phoenix's own log into ours, so each match has a single log file
+        if (Constants.CURRENT_MODE == Mode.REAL) {
+            Logger.setVendorLogDirectory(VENDOR_LOG_DIRECTORY);
+        }
+
         // Start AdvantageKit logger
         Logger.start();
+
+        // Vendor loggers must start after AdvantageKit's, and write to the directory it watches
+        if (Constants.CURRENT_MODE == Mode.REAL) {
+            SignalLogger.setPath(VENDOR_LOG_DIRECTORY);
+            SignalLogger.start();
+        }
 
         // Check for valid swerve config
         var modules = new SwerveModuleConstants[] {

@@ -22,6 +22,7 @@ import static org.wpilib.units.Units.Meters;
 import static org.wpilib.units.Units.MetersPerSecond;
 import static org.wpilib.units.Units.MetersPerSecondPerSecond;
 import static org.wpilib.units.Units.Radians;
+import static org.wpilib.units.Units.Seconds;
 
 import com.ctre.phoenix6.configs.Slot0Configs;
 import com.ctre.phoenix6.configs.TalonFXConfiguration;
@@ -52,6 +53,7 @@ import org.wpilib.units.measure.Distance;
 import org.wpilib.units.measure.LinearAcceleration;
 import org.wpilib.units.measure.LinearVelocity;
 import org.wpilib.units.measure.Mass;
+import org.wpilib.units.measure.Time;
 
 /** Constants and factory methods for the intake linear. */
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
@@ -78,6 +80,9 @@ public class IntakeLinearConstants {
             new LinearMechCharacteristics(MIN_DISTANCE, MAX_DISTANCE, STARTING_DISTANCE, DRUM_RADIUS, ORIENTATION);
 
     public static final Distance TOLERANCE = Inches.of(2);
+
+    /** How long to wait for a move before giving up. A full extension takes about 0.3 s. */
+    public static final Time MOVE_TIMEOUT = Seconds.of(2.0);
 
     public static final double GEARING = (42.0 / 12.0);
 

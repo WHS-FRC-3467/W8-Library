@@ -30,7 +30,7 @@ import org.wpilib.units.measure.Angle;
 /**
  * Provides an interface for asynchronously reading high-frequency measurements to a set of queues.
  *
- * <p>This version is intended for Phoenix 6 devices on both the RIO and CANivore buses. When using
+ * <p>This version is intended for Phoenix 6 devices on both the SystemCore and CANivore buses. When using
  * a CANivore, the thread uses the "waitForAll" blocking method to enable more consistent sampling.
  * This also allows Phoenix Pro users to benefit from lower latency between devices using CANivore
  * time synchronization.
@@ -128,6 +128,29 @@ public class PhoenixOdometryThread extends Thread {
         return queue;
     }
 
+    /**
+     * Returns when a set of signals was measured: the average of their own timestamps. Phoenix and
+     * WPILib share a timebase, so these can be used directly.
+     *
+     * <p>Signals that failed to update are left out, so that a disconnected device's old timestamp
+     * can't drag the sample into the past.
+     *
+     * @param signals the signals in the sample
+     * @param nowSeconds the current time, used if no signal has a usable timestamp
+     * @return the time of the sample in seconds
+     */
+    static double sampleTimestamp(BaseStatusSignal[] signals, double nowSeconds) {
+        double sum = 0.0;
+        int count = 0;
+        for (BaseStatusSignal signal : signals) {
+            if (signal.getStatus().isOK() && signal.getTimestamp().isValid()) {
+                sum += signal.getTimestamp().getTime();
+                count++;
+            }
+        }
+        return count > 0 ? sum / count : nowSeconds;
+    }
+
     @Override
     @SuppressWarnings("CatchAndPrintStackTrace")
     public void run() {
@@ -138,9 +161,8 @@ public class PhoenixOdometryThread extends Thread {
                 if (isCANFD && phoenixSignals.length > 0) {
                     BaseStatusSignal.waitForAll(2.0 / frequencyHz, phoenixSignals);
                 } else {
-                    // "waitForAll" does not support blocking on multiple signals with a bus
-                    // that is not CAN FD, regardless of Pro licensing. No reasoning for this
-                    // behavior is provided by the documentation.
+                    // Signals on a bus without CANivore time sync don't arrive together, so
+                    // "waitForAll" could block for much longer than one sample. Poll instead.
                     Thread.sleep((long) (1000.0 / frequencyHz));
                     if (phoenixSignals.length > 0) BaseStatusSignal.refreshAll(phoenixSignals);
                 }
@@ -153,17 +175,7 @@ public class PhoenixOdometryThread extends Thread {
             // Save new data to queues
             odometryLock.lock();
             try {
-                // Sample timestamp is current FPGA time minus average CAN latency
-                // Default timestamps from Phoenix are NOT compatible with
-                // FPGA timestamps, this solution is imperfect but close
-                double timestamp = RobotController.getMonotonicTime() / 1e9;
-                double totalLatency = 0.0;
-                for (BaseStatusSignal signal : phoenixSignals) {
-                    totalLatency += signal.getTimestamp().getLatency();
-                }
-                if (phoenixSignals.length > 0) {
-                    timestamp -= totalLatency / phoenixSignals.length;
-                }
+                double timestamp = sampleTimestamp(phoenixSignals, RobotController.getMonotonicTime() / 1e9);
 
                 // Add new samples to queues
                 for (int i = 0; i < phoenixSignals.length; i++) {

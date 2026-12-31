@@ -27,11 +27,14 @@ import com.ctre.phoenix6.StatusSignal;
 import com.ctre.phoenix6.configs.MotionMagicConfigs;
 import com.ctre.phoenix6.configs.TalonFXConfiguration;
 import com.ctre.phoenix6.controls.*;
+import com.ctre.phoenix6.controls.params.FDCurrentLimitsParams;
 import com.ctre.phoenix6.hardware.TalonFX;
 import com.ctre.phoenix6.signals.MotorAlignmentValue;
 import frc.lib.util.CANUpdateThread;
 import frc.lib.util.Device;
 import frc.lib.util.PID;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
 import java.util.OptionalDouble;
 import java.util.function.Consumer;
@@ -58,6 +61,10 @@ public class MotorIOTalonFX implements MotorIO<TalonFXConfiguration> {
 
     public record TalonFXFollower(Device.CAN id, boolean opposesMain) {}
 
+    /** Update rate of signals that are only used to find problems. */
+    private static final double DIAGNOSTIC_FREQUENCY_HZ = 4.0;
+
+    private final CANBus canBus;
     protected final TalonFX motor;
     protected final TalonFX[] followers;
 
@@ -73,21 +80,45 @@ public class MotorIOTalonFX implements MotorIO<TalonFXConfiguration> {
     protected final StatusSignal<Double> closedLoopReference;
     protected final StatusSignal<Double> closedLoopReferenceSlope;
 
+    // Slow diagnostic signals, for the leader and then each follower
+    private final List<StatusSignal<Boolean>> canGoodSignals = new ArrayList<>();
+    private final List<StatusSignal<Boolean>> proLicensedSignals = new ArrayList<>();
+    private final List<StatusSignal<Boolean>> seasonPassSignals = new ArrayList<>();
+    // For each follower
+    private final List<StatusSignal<Boolean>> missingLeaderSignals = new ArrayList<>();
+    private final BaseStatusSignal[] faultSignals;
+
+    /**
+     * Current limits sent along with every control request, overriding the configured ones. This one
+     * object is shared by all of the requests below, so changing it changes all of them.
+     */
+    private final FDCurrentLimitsParams dynamicCurrentLimits = new FDCurrentLimitsParams();
+
     // Preconfigured control objects reused for efficiency
     protected final CoastOut coastControl = new CoastOut();
     protected final StaticBrake brakeControl = new StaticBrake();
-    protected final VoltageOut voltageControl = new VoltageOut(0).withEnableFOC(true);
-    protected final TorqueCurrentFOC currentControl = new TorqueCurrentFOC(0);
-    protected final DutyCycleOut dutyCycleControl = new DutyCycleOut(0).withEnableFOC(true);
-    protected final MotionMagicTorqueCurrentFOC positionControl = new MotionMagicTorqueCurrentFOC(0);
-    protected final PositionTorqueCurrentFOC unprofiledPositionControl = new PositionTorqueCurrentFOC(0);
-    protected final VelocityTorqueCurrentFOC velocityControl = new VelocityTorqueCurrentFOC(0);
-    protected final MotionMagicVelocityTorqueCurrentFOC mmVelocityControl = new MotionMagicVelocityTorqueCurrentFOC(0);
+    protected final VoltageOut voltageControl =
+            new VoltageOut(0).withEnableFOC(true).withFDCurrentLimits(dynamicCurrentLimits);
+    protected final TorqueCurrentFOC currentControl = new TorqueCurrentFOC(0).withFDCurrentLimits(dynamicCurrentLimits);
+    protected final DutyCycleOut dutyCycleControl =
+            new DutyCycleOut(0).withEnableFOC(true).withFDCurrentLimits(dynamicCurrentLimits);
+    protected final MotionMagicTorqueCurrentFOC positionControl =
+            new MotionMagicTorqueCurrentFOC(0).withFDCurrentLimits(dynamicCurrentLimits);
+    protected final PositionTorqueCurrentFOC unprofiledPositionControl =
+            new PositionTorqueCurrentFOC(0).withFDCurrentLimits(dynamicCurrentLimits);
+    protected final VelocityTorqueCurrentFOC velocityControl =
+            new VelocityTorqueCurrentFOC(0).withFDCurrentLimits(dynamicCurrentLimits);
+    protected final MotionMagicVelocityTorqueCurrentFOC mmVelocityControl =
+            new MotionMagicVelocityTorqueCurrentFOC(0).withFDCurrentLimits(dynamicCurrentLimits);
 
     private final CANUpdateThread updateThread = new CANUpdateThread();
     private final Alert[] followerOnWrongBusAlert;
     private final Alert[] disconnectAlerts;
     private final Debouncer[] disconnectDebouncers;
+    private final Alert canProblemAlert;
+    private final Debouncer canProblemDebouncer = new Debouncer(0.5);
+    private final Alert missingLeaderAlert;
+    private final Debouncer missingLeaderDebouncer = new Debouncer(0.5);
 
     private volatile TalonFXConfiguration currentConfig;
     protected volatile Angle goalPosition = Rotations.of(0.0);
@@ -159,7 +190,15 @@ public class MotorIOTalonFX implements MotorIO<TalonFXConfiguration> {
         lastRequestedMmCruiseVelocity = currentConfig.MotionMagic.MotionMagicCruiseVelocity;
         lastRequestedMmAcceleration = currentConfig.MotionMagic.MotionMagicAcceleration;
 
-        motor = new TalonFX(main.id(), new CANBus(main.bus()));
+        canBus = new CANBus(main.bus());
+        motor = new TalonFX(main.id(), canBus);
+
+        canProblemAlert = new Alert(
+                "motor_" + name + "_can_problem",
+                name + " has a CAN problem! Check its wiring and for duplicate CAN IDs.",
+                Level.HIGH);
+        missingLeaderAlert = new Alert(
+                "motor_" + name + "_missing_leader", name + " has a follower that can't find its leader!", Level.HIGH);
 
         // Initialize lists
         disconnectAlerts = new Alert[followerData.length + 1];
@@ -191,10 +230,21 @@ public class MotorIOTalonFX implements MotorIO<TalonFXConfiguration> {
             followers[i] = new TalonFX(id.id(), new CANBus(id.bus()));
 
             TalonFX follower = followers[i];
+            // Followers limit their own current, so they need the dynamic limits too
             follower.setControl(new Follower(
-                    main.id(),
-                    followerData[i].opposesMain() ? MotorAlignmentValue.Opposed : MotorAlignmentValue.Aligned));
+                            main.id(),
+                            followerData[i].opposesMain() ? MotorAlignmentValue.Opposed : MotorAlignmentValue.Aligned)
+                    .withFDCurrentLimits(dynamicCurrentLimits));
         }
+
+        addDiagnosticSignals(motor);
+        for (TalonFX follower : followers) {
+            addDiagnosticSignals(follower);
+            missingLeaderSignals.add(follower.getFault_FollowerMissingLeader(false));
+        }
+        List<BaseStatusSignal> faults = new ArrayList<>(canGoodSignals);
+        faults.addAll(missingLeaderSignals);
+        faultSignals = faults.toArray(BaseStatusSignal[]::new);
 
         // Use the bare, unreduced motor Kt. Motor count and gearing are applied separately
         // by the profiler using getNumberOfMotors() and getRotorToMechanismRatio()
@@ -237,6 +287,18 @@ public class MotorIOTalonFX implements MotorIO<TalonFXConfiguration> {
                     return null;
                 });
 
+        // The leader's other signals are about to be turned off, so ask to keep these
+        updateThread
+                .ctreCheckErrorAndRetry(() -> BaseStatusSignal.setUpdateFrequencyForAll(
+                        DIAGNOSTIC_FREQUENCY_HZ,
+                        canGoodSignals.get(0),
+                        proLicensedSignals.get(0),
+                        seasonPassSignals.get(0)))
+                .exceptionally(ex -> {
+                    LOGGER.log(java.util.logging.Level.SEVERE, ex.toString(), ex);
+                    return null;
+                });
+
         // Queued after the update frequencies above so the signals it keeps are already set
         updateThread
                 .ctreCheckErrorAndRetry(() -> motor.optimizeBusUtilization(0, 1.0))
@@ -244,6 +306,12 @@ public class MotorIOTalonFX implements MotorIO<TalonFXConfiguration> {
                     LOGGER.log(java.util.logging.Level.SEVERE, ex.toString(), ex);
                     return null;
                 });
+    }
+
+    private void addDiagnosticSignals(TalonFX device) {
+        canGoodSignals.add(device.getIsDeviceCANGood(false));
+        proLicensedSignals.add(device.getIsProLicensed(false));
+        seasonPassSignals.add(device.getIsSeasonPassLicensed(false));
     }
 
     /**
@@ -389,6 +457,8 @@ public class MotorIOTalonFX implements MotorIO<TalonFXConfiguration> {
             disconnectAlerts[i + 1].set(disconnectDebouncers[i + 1].calculate(!followers[i].isConnected()));
         }
 
+        updateFaults(inputs);
+
         inputs.position = position.getValue();
         inputs.velocity = velocity.getValue();
         inputs.supplyVoltage = supplyVoltage.getValue();
@@ -433,6 +503,20 @@ public class MotorIOTalonFX implements MotorIO<TalonFXConfiguration> {
         }
 
         inputs.controlType = getCurrentControlType();
+    }
+
+    /** Reads the faults of every motor in the group, and raises alerts for them. */
+    protected void updateFaults(MotorIOInputs inputs) {
+        BaseStatusSignal.refreshAll(false, faultSignals);
+
+        // A signal that isn't OK hasn't been received. That's covered by the disconnect alerts.
+        inputs.canGood =
+                canGoodSignals.stream().noneMatch(signal -> signal.getStatus().isOK() && !signal.getValue());
+        inputs.followerMissingLeader = missingLeaderSignals.stream()
+                .anyMatch(signal -> signal.getStatus().isOK() && signal.getValue());
+
+        canProblemAlert.set(canProblemDebouncer.calculate(!inputs.canGood));
+        missingLeaderAlert.set(missingLeaderDebouncer.calculate(inputs.followerMissingLeader));
     }
 
     /** Returns the lowest of the stator and torque current limits */
@@ -593,9 +677,67 @@ public class MotorIOTalonFX implements MotorIO<TalonFXConfiguration> {
         });
     }
 
+    /**
+     * Checks whether current limits can be sent with control requests. This requires CAN FD, and
+     * Phoenix Pro on every motor in the group.
+     *
+     * <p>Motors silently ignore the limits otherwise, so this must be checked before relying on them.
+     */
+    protected boolean supportsDynamicCurrentLimits() {
+        if (!canBus.isNetworkFD()) {
+            return false;
+        }
+
+        for (int i = 0; i < proLicensedSignals.size(); i++) {
+            if (!isTrue(proLicensedSignals.get(i)) && !isTrue(seasonPassSignals.get(i))) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static boolean isTrue(StatusSignal<Boolean> signal) {
+        signal.refresh(false);
+        return signal.getStatus().isOK() && signal.getValue();
+    }
+
+    /** Sends the leader's and followers' current control requests again, with any changes made to them. */
+    private void resendControlRequests() {
+        // The leader has no request to resend until it's first been told to do something
+        if (!(motor.getAppliedControl() instanceof EmptyControl)) {
+            motor.setControl(motor.getAppliedControl());
+        }
+        for (TalonFX follower : followers) {
+            follower.setControl(follower.getAppliedControl());
+        }
+    }
+
+    /**
+     * {@inheritDoc}
+     *
+     * <p>If {@link #supportsDynamicCurrentLimits() supported}, the limit is sent with the control
+     * request and takes effect right away. Otherwise the motors are reconfigured in the background,
+     * which is slower.
+     */
     @Override
     public void setSupplyCurrentLimit(Current currentLimit) {
         double currentLimitAmps = Math.abs(currentLimit.in(Amps));
+
+        if (supportsDynamicCurrentLimits()) {
+            dynamicCurrentLimits
+                    .withEnableDynamicSupplyCurrentLimit(true)
+                    .withSupplyCurrentLimitEnable(true)
+                    .withSupplyCurrentLimit(currentLimitAmps)
+                    .withSupplyCurrentLowerLimit(currentLimitAmps);
+            resendControlRequests();
+            return;
+        }
+
+        // Stop overriding the config, in case dynamic limits were supported earlier
+        if (dynamicCurrentLimits.EnableDynamicSupplyCurrentLimit) {
+            dynamicCurrentLimits.withEnableDynamicSupplyCurrentLimit(false);
+            resendControlRequests();
+        }
 
         reconfigure(c -> {
             c.CurrentLimits.SupplyCurrentLimitEnable = true;

@@ -16,13 +16,31 @@
 package frc.robot.subsystems.drive;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.wpilib.units.Units.Degrees;
+import static org.wpilib.units.Units.Meters;
+import static org.wpilib.units.Units.MetersPerSecond;
+import static org.wpilib.units.Units.MetersPerSecondPerSecond;
+import static org.wpilib.units.Units.RadiansPerSecond;
+import static org.wpilib.units.Units.RadiansPerSecondPerSecond;
 
+import frc.lib.util.DriveToPoseBase.DriveToPoseConfig;
+import frc.robot.GlobalPoseEstimator;
+import frc.robot.commands.DriveCommands;
+import frc.robot.commands.DriveToPose;
+import frc.robot.commands.autos.AutoConstants;
+import frc.robot.commands.autos.AutoUtil;
+import frc.robot.commands.autos.Example;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.wpilib.command3.Command;
 import org.wpilib.command3.Scheduler;
+import org.wpilib.hardware.hal.AllianceStationID;
 import org.wpilib.hardware.hal.HAL;
+import org.wpilib.math.geometry.Pose2d;
+import org.wpilib.math.geometry.Rotation2d;
 import org.wpilib.math.kinematics.ChassisVelocities;
 import org.wpilib.math.kinematics.SwerveModulePosition;
 import org.wpilib.simulation.DriverStationSim;
@@ -78,5 +96,98 @@ class DriveSimTest {
         for (SwerveModulePosition position : drive.getModulePositions()) {
             assertEquals(60.0, position.angle.getDegrees(), 10.0, "module not pointing diagonally");
         }
+    }
+
+    @Test
+    void driveToPoseReachesTheTargetAndStops() throws InterruptedException {
+        DriveToPoseConfig config = DriveToPoseConfig.builder()
+                .linearTolerance(Meters.of(0.1))
+                .angularTolerance(Degrees.of(5.0))
+                .maxLinearVelocity(MetersPerSecond.of(2.0))
+                .maxAngularVelocity(RadiansPerSecond.of(2.0 * Math.PI))
+                .maxLinearAcceleration(MetersPerSecondPerSecond.of(3.0))
+                .maxAngularAcceleration(RadiansPerSecondPerSecond.of(4.0 * Math.PI))
+                .build();
+        GlobalPoseEstimator estimator = GlobalPoseEstimator.getInstance();
+
+        // Let the drive settle from whatever ran before, then start from a known pose
+        drive(new ChassisVelocities(), 25);
+        estimator.resetPose(new Pose2d(1.0, 1.0, Rotation2d.ZERO));
+        Pose2d target = new Pose2d(2.5, 2.0, new Rotation2d(Math.PI / 2.0));
+
+        // A diagonal move with a quarter turn, so both the linear and the heading controller work
+        Command command = new DriveToPose(drive, config).driveToPose(target);
+        scheduler.schedule(command);
+        for (int i = 0; i < 400 && scheduler.isScheduledOrRunning(command); i++) {
+            scheduler.run();
+            Thread.sleep(LOOP_PERIOD_MS);
+        }
+
+        assertFalse(scheduler.isScheduledOrRunning(command), "command never finished");
+        Pose2d pose = estimator.getEstimatedPose();
+        assertEquals(0.0, pose.getTranslation().getDistance(target.getTranslation()), 0.15, "did not reach the target");
+        assertEquals(90.0, pose.getRotation().getDegrees(), 8.0, "did not turn to the target heading");
+
+        // The command stops the drive when it finishes
+        for (int i = 0; i < 25; i++) {
+            scheduler.run();
+            Thread.sleep(LOOP_PERIOD_MS);
+        }
+        assertEquals(0.0, Math.hypot(drive.getChassisVelocities().vx, drive.getChassisVelocities().vy), 0.1);
+    }
+
+    @Test
+    void exampleAutoDrivesToItsLastPose() throws InterruptedException {
+        GlobalPoseEstimator estimator = GlobalPoseEstimator.getInstance();
+        Example auto = new Example("ExampleLeft", false);
+        // The example auto only uses the drive-to-pose controller from its context
+        AutoUtil.AutoCtx ctx = new AutoUtil.AutoCtx(
+                drive, null, null, null, null, new DriveToPose(drive, AutoConstants.DEFAULT_DRIVE_TO_POSE_CONFIG));
+
+        drive(new ChassisVelocities(), 25);
+        estimator.resetPose(auto.getPoses().first());
+        Pose2d last = auto.getPoses().get(auto.getPoses().size() - 1);
+
+        Command command = auto.create(ctx);
+        scheduler.schedule(command);
+        for (int i = 0; i < 500 && scheduler.isScheduledOrRunning(command); i++) {
+            scheduler.run();
+            Thread.sleep(LOOP_PERIOD_MS);
+        }
+
+        assertFalse(scheduler.isScheduledOrRunning(command), "auto never finished");
+        // The last leg of the example uses a 1 m linear tolerance
+        assertEquals(
+                0.0,
+                estimator.getEstimatedPose().getTranslation().getDistance(last.getTranslation()),
+                1.1,
+                "auto did not end near its last pose");
+    }
+
+    /** Holds the stick forward for a second and returns how far the robot moved along the field's X axis. */
+    private static double driveForwardAs(AllianceStationID station) throws InterruptedException {
+        GlobalPoseEstimator estimator = GlobalPoseEstimator.getInstance();
+        DriverStationSim.setAllianceStationId(station);
+        DriverStationSim.notifyNewData();
+        drive(new ChassisVelocities(), 25);
+        estimator.resetPose(Pose2d.ZERO);
+
+        Command command = DriveCommands.joystickDrive(drive, () -> 0.5, () -> 0.0, () -> 0.0);
+        scheduler.schedule(command);
+        for (int i = 0; i < 50; i++) {
+            scheduler.run();
+            Thread.sleep(LOOP_PERIOD_MS);
+        }
+        scheduler.cancel(command);
+        return estimator.getEstimatedPose().getX();
+    }
+
+    @Test
+    void pushingForwardDrivesAwayFromTheDriver() throws InterruptedException {
+        // The field's +X axis points from the red wall to the blue wall
+        assertTrue(driveForwardAs(AllianceStationID.RED_1) > 0.2, "red should drive toward blue");
+        assertTrue(driveForwardAs(AllianceStationID.BLUE_1) < -0.2, "blue should drive toward red");
+        DriverStationSim.setAllianceStationId(AllianceStationID.RED_1);
+        DriverStationSim.notifyNewData();
     }
 }

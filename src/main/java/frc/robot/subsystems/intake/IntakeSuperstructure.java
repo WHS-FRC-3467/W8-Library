@@ -20,15 +20,18 @@ import com.ctre.phoenix6.configs.TalonFXConfiguration;
 import frc.lib.actuators.flywheel.FlywheelActuator;
 import frc.lib.actuators.linear.LinearActuator;
 import frc.lib.io.motor.MotorIO.PIDSlot;
+import frc.lib.util.AlertUtil;
 import frc.lib.util.LoggedTunableNumber;
 import frc.lib.util.PowerProfiler;
 import org.wpilib.command3.Command;
+import org.wpilib.command3.Coroutine;
 import org.wpilib.command3.Mechanism;
 import org.wpilib.command3.NeedsNameBuilderStage;
 import org.wpilib.command3.Scheduler;
 import org.wpilib.command3.Trigger;
 import org.wpilib.math.filter.Debouncer;
 import org.wpilib.units.measure.*;
+import org.wpilib.util.Alert;
 
 public class IntakeSuperstructure implements Mechanism, AutoCloseable {
 
@@ -38,6 +41,9 @@ public class IntakeSuperstructure implements Mechanism, AutoCloseable {
     private final Trigger isExtended;
     private final Trigger isRetracted;
     private final Trigger isRollerSafe;
+
+    private final Alert moveTimeoutAlert = AlertUtil.create(
+            "intake_move_timeout", "Intake did not reach its position in time, it may be jammed.", Alert.Level.MEDIUM);
 
     private final Debouncer rollerSafeDebouncer = new Debouncer(0.02, Debouncer.DebounceType.RISING);
 
@@ -103,6 +109,19 @@ public class IntakeSuperstructure implements Mechanism, AutoCloseable {
                 c -> intakeLinearIO.runLinearPosition(clampedGoal, PIDSlot.SLOT_0, cruiseVelocity, acceleration));
     }
 
+    /**
+     * Waits for the linear to get somewhere, giving up after {@link
+     * IntakeLinearConstants#MOVE_TIMEOUT} so that a jam can't hang a command (and an auto) forever.
+     *
+     * @return true if the condition was met, or false if it timed out
+     */
+    private boolean waitForMove(Coroutine c, Trigger condition) {
+        boolean timedOut =
+                c.waitUntil(condition, IntakeLinearConstants.MOVE_TIMEOUT).timedOut();
+        moveTimeoutAlert.set(timedOut);
+        return !timedOut;
+    }
+
     private Command runRoller() {
         return this.run(c -> intakeRollerIO.runCurrent(Amps.of(80.0))).named("Run Roller");
     }
@@ -124,9 +143,11 @@ public class IntakeSuperstructure implements Mechanism, AutoCloseable {
                             .named("Extend Intake");
 
                     c.await(extend);
-                    c.waitUntil(isRollerSafe);
+                    if (!waitForMove(c, isRollerSafe)) {
+                        return; // The roller would hit the robot, so leave it off
+                    }
                     c.await(runRoller());
-                    c.waitUntil(isExtended);
+                    waitForMove(c, isExtended);
                 })
                 .named("Extend Intake With Roller");
     }
@@ -142,10 +163,10 @@ public class IntakeSuperstructure implements Mechanism, AutoCloseable {
                     c.await(retract);
                     if (isRollerSafe.getAsBoolean()) {
                         c.await(runRoller());
-                        c.waitUntil(isRollerSafe.negate());
+                        waitForMove(c, isRollerSafe.negate());
                         c.await(stopRoller());
                     }
-                    c.waitUntil(isRetracted);
+                    waitForMove(c, isRetracted);
                 })
                 .named("Retract Intake With Roller");
     }

@@ -140,6 +140,12 @@ public interface MotorIO<ConfigType> extends AutoCloseable {
 
         /** The motor's effective current limit. Returns -1.0 when a limit is not set */
         public double effectiveCurrentLimit = -1.0;
+
+        /** False if any motor in the group reports trouble communicating over CAN. */
+        public boolean canGood = true;
+
+        /** True if any follower can't find its leader, which means it isn't helping. */
+        public boolean followerMissingLeader = false;
     }
 
     /**
@@ -279,7 +285,9 @@ public interface MotorIO<ConfigType> extends AutoCloseable {
     public default void reconfigure(Consumer<ConfigType> modifier) {}
 
     /**
-     * Updates the motor supply current limit.
+     * Updates the motor supply current limit. Implementations use the fastest method the hardware
+     * supports, so this is safe to call in response to a brownout, but should only be called when the
+     * limit changes.
      *
      * @param currentLimit Desired supply current limit.
      */

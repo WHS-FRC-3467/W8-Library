@@ -15,6 +15,7 @@
 
 package frc.robot.commands;
 
+import frc.lib.util.FieldUtil;
 import frc.lib.util.LoggedTunableNumber;
 import frc.robot.GlobalPoseEstimator;
 import frc.robot.subsystems.drive.Drive;
@@ -27,9 +28,7 @@ import java.util.function.Supplier;
 import lombok.Getter;
 import org.littletonrobotics.junction.Logger;
 import org.wpilib.command3.Command;
-import org.wpilib.driverstation.Alliance;
 import org.wpilib.driverstation.DriverStationErrors;
-import org.wpilib.driverstation.MatchState;
 import org.wpilib.math.controller.ProfiledPIDController;
 import org.wpilib.math.filter.SlewRateLimiter;
 import org.wpilib.math.geometry.Pose2d;
@@ -127,8 +126,8 @@ public class DriveCommands {
                                 linearVelocity.getX() * drive.getMaxLinearSpeedMetersPerSec(),
                                 linearVelocity.getY() * drive.getMaxLinearSpeedMetersPerSec(),
                                 omega * drive.getMaxAngularSpeedRadPerSec());
-                        boolean isFlipped = MatchState.getAlliance().isPresent()
-                                && MatchState.getAlliance().get() == Alliance.RED;
+                        // +X points away from the red driver, so only blue needs its inputs flipped
+                        boolean isFlipped = FieldUtil.shouldFlip();
                         drive.runVelocity(speeds.toRobotRelative(
                                 isFlipped
                                         ? robotState
@@ -212,8 +211,8 @@ public class DriveCommands {
                                 linearVelocity.getX() * drive.getMaxLinearSpeedMetersPerSec(),
                                 linearVelocity.getY() * drive.getMaxLinearSpeedMetersPerSec(),
                                 omega);
-                        boolean isFlipped = MatchState.getAlliance().isPresent()
-                                && MatchState.getAlliance().get() == Alliance.RED;
+                        // +X points away from the red driver, so only blue needs its inputs flipped
+                        boolean isFlipped = FieldUtil.shouldFlip();
                         drive.runVelocity(speeds.toRobotRelative(
                                 isFlipped
                                         ? robotState
