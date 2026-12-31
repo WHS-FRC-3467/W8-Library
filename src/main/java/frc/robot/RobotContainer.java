@@ -79,7 +79,12 @@ public class RobotContainer {
         registerMechanismsAndGenerics();
 
         AutoUtil.AutoCtx ctx = new AutoUtil.AutoCtx(
-                drive, indexer, intake, shooter, tower, new DriveToPose(AutoConstants.DEFAULT_DRIVE_TO_POSE_CONFIG));
+                drive,
+                indexer,
+                intake,
+                shooter,
+                tower,
+                new DriveToPose(drive, AutoConstants.DEFAULT_DRIVE_TO_POSE_CONFIG));
         autoHandler = new AutoHandler(ctx);
 
         GamePieceVisualizer algae =
