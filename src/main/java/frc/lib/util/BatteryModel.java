@@ -66,11 +66,12 @@ public final class BatteryModel {
      * Regeneration efficiency (unitless).
      *
      * This is the efficiency of bus regeneration (i.e. the fraction of regenerative supply
-     * current that serves to reduce battery sag).
+     * current that serves to reduce battery sag). Notably this value is often quite low, as
+     * heat generation and other inefficiencies with driving current backwards limit the process.
      *
      * Set this field manually as desired to simulate various electrical performances.
      */
-    private static final double BUS_REGENERATION_EFFICIENCY = 0.10;
+    private static final double BUS_REGENERATION_EFFICIENCY = 0.25;
 
     /**
      * The coulombic capacity of the battery (Amp-hours).
@@ -141,6 +142,16 @@ public final class BatteryModel {
     private static final double POLARIZATION_RESISTANCE_OHMS = 0.004;
 
     /**
+     * The maximum voltage overhead the battery can experience.
+     *
+     * This represents the maximum premimum over {@link #BATTERY_STARTING_VOLTAGE_VOLTS} that the battery can
+     * experience during any given robot loop as a result of regenerative bus currents.
+     *
+     * Set this field manually as desired to simulate various electrical performances.
+     */
+    private static double MAXIMUM_VOLTAGE_OVERHEAD = 1.0;
+
+    /**
      * The total accumulated signed supply-current load on the simulated battery.
      *
      * This field represents the total simulated supply current draw on the battery during this
@@ -165,9 +176,9 @@ public final class BatteryModel {
     /**
      * The current open-circuit voltage of the battery.
      *
-     * <p>This represents the baseline voltage that can be provided by the battery after accounting
-     * for voltage decay due to reduction in SOC. Voltage drops due to load, like Ohmic drop and
-     * overpotential, are applied on top of this baseline value.
+     * <p>This represents the baseline (i.e. no load) voltage that can be provided by the battery after
+     * accounting for voltage decay due to reduction in SOC. Voltage drops due to load, like Ohmic drop
+     * and overpotential, are applied on top of this baseline value.
      *
      * <p>Set programmatically by {@link #calculateNewOpenCircuitVoltage()} and should be
      * initialized to {@link #BATTERY_STARTING_VOLTAGE_VOLTS}.
@@ -207,14 +218,10 @@ public final class BatteryModel {
      * treated as regeneration to the bus and reduces sag. Callers should pass signed supply/battery
      * current, not torque/stator current.
      *
-     * <p> Note that regeneration is discounted by a factor of {@link #BUS_REGENERATION_EFFICIENCY} to
-     * account for heat generation, induction, and other inefficiencies in driving current backwards.
-     *
      * @param currentAmps signed supply current in Amps
      */
     public static void addCurrentLoad(double currentAmps) {
-        double correctedCurrentAmps = currentAmps < 0 ? BUS_REGENERATION_EFFICIENCY * currentAmps : currentAmps;
-        simCurrentSumAmps += correctedCurrentAmps;
+        simCurrentSumAmps += currentAmps;
     }
 
     /**
@@ -231,15 +238,25 @@ public final class BatteryModel {
      * polarization.
      */
     public static void setSimulatedBatteryLoadedVoltage() {
+        // Update the simulation boundaries
         double dt = returnDeltaTime();
-        updateOverpotential(dt);
-        // Calculate available (i.e. terminal) voltage to apply to the simulation
-        double totalVoltageDropVolts = calculateOhmicDrop() + overpotential;
-        RoboRioSim.setVInVoltage(batteryCurrentVoltageVolts - totalVoltageDropVolts);
+        simCurrentSumAmps = simCurrentSumAmps < 0 ? simCurrentSumAmps * BUS_REGENERATION_EFFICIENCY :
+        simCurrentSumAmps;
+
         // Update the battery's state
         calculateNewStateOfCharge(dt);
         calculateNewOpenCircuitVoltage();
         calculateNewInternalResistance();
+        updateOverpotential(dt);
+
+        // Calculate available (i.e. terminal) voltage to apply to the simulation
+        double totalVoltageDropVolts = calculateOhmicDrop() + overpotential;
+        RoboRioSim.setVInVoltage(Math.clamp(
+                batteryCurrentVoltageVolts - totalVoltageDropVolts,
+                0.0,
+                BATTERY_STARTING_VOLTAGE_VOLTS + MAXIMUM_VOLTAGE_OVERHEAD));
+
+        // Reset current accumulator for next loop
         zeroCurrents();
     }
 
@@ -302,6 +319,9 @@ public final class BatteryModel {
                 overpotential * time_decay + simCurrentSumAmps * POLARIZATION_RESISTANCE_OHMS * (1 - time_decay);
     }
 
+    /**
+     * Zero {@link #simCurrentSumAmps} to prepare for the next robot loop.
+     */
     private static void zeroCurrents() {
         simCurrentSumAmps = 0.0;
     }
