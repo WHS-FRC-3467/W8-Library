@@ -86,6 +86,21 @@ public class CANUpdateThread implements AutoCloseable {
                 executor);
     }
 
+    /**
+     * Runs something on this thread after a delay, unless it has been closed by then.
+     *
+     * @param seconds How long to wait, without keeping the thread busy
+     * @param action What to run
+     */
+    public void runLater(double seconds, Runnable action) {
+        CompletableFuture.delayedExecutor(Math.round(seconds * 1000.0), TimeUnit.MILLISECONDS, task -> {
+                    if (!executor.isShutdown()) {
+                        executor.execute(task);
+                    }
+                })
+                .execute(action);
+    }
+
     @Override
     public void close() {
         executor.shutdownNow();

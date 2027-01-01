@@ -26,18 +26,22 @@ import com.ctre.phoenix6.StatusCode;
 import com.ctre.phoenix6.StatusSignal;
 import com.ctre.phoenix6.configs.MotionMagicConfigs;
 import com.ctre.phoenix6.configs.TalonFXConfiguration;
+import com.ctre.phoenix6.configs.TalonFXConfigurator;
 import com.ctre.phoenix6.controls.*;
 import com.ctre.phoenix6.controls.params.FDCurrentLimitsParams;
 import com.ctre.phoenix6.hardware.TalonFX;
 import com.ctre.phoenix6.signals.MotorAlignmentValue;
 import frc.lib.util.CANUpdateThread;
+import frc.lib.util.ConfigSender;
 import frc.lib.util.Device;
 import frc.lib.util.PID;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.OptionalDouble;
+import java.util.concurrent.atomic.AtomicIntegerArray;
 import java.util.function.Consumer;
+import java.util.function.Function;
 import lombok.AccessLevel;
 import lombok.Getter;
 import org.wpilib.math.filter.Debouncer;
@@ -120,7 +124,15 @@ public class MotorIOTalonFX implements MotorIO<TalonFXConfiguration> {
     private final Alert missingLeaderAlert;
     private final Debouncer missingLeaderDebouncer = new Debouncer(0.5);
 
+    private final ConfigSender configSender;
+
+    /** Held while changing or copying the config, because the update thread copies it when it sends it. */
+    private final Object configLock = new Object();
+
     private volatile TalonFXConfiguration currentConfig;
+    private int configVersion = 1; // Goes up with every change that has to be sent
+    private final AtomicIntegerArray sentConfigVersions; // What the leader, and then each follower, has
+
     protected volatile Angle goalPosition = Rotations.of(0.0);
     protected volatile AngularVelocity goalVelocity = RotationsPerSecond.zero();
 
@@ -187,6 +199,7 @@ public class MotorIOTalonFX implements MotorIO<TalonFXConfiguration> {
             Device.CAN main,
             TalonFXFollower... followerData) {
         currentConfig = config.clone();
+        sentConfigVersions = new AtomicIntegerArray(followerData.length + 1);
         lastRequestedMmCruiseVelocity = currentConfig.MotionMagic.MotionMagicCruiseVelocity;
         lastRequestedMmAcceleration = currentConfig.MotionMagic.MotionMagicAcceleration;
 
@@ -197,6 +210,8 @@ public class MotorIOTalonFX implements MotorIO<TalonFXConfiguration> {
                 "motor_" + name + "_can_problem",
                 name + " has a CAN problem! Check its wiring and for duplicate CAN IDs.",
                 Level.HIGH);
+        configSender = new ConfigSender(
+                name, "It may have the wrong gains and limits.", updateThread, this::sendMissingConfigs);
         missingLeaderAlert = new Alert(
                 "motor_" + name + "_missing_leader", name + " has a follower that can't find its leader!", Level.HIGH);
 
@@ -267,7 +282,7 @@ public class MotorIOTalonFX implements MotorIO<TalonFXConfiguration> {
 
         // Queued before the signal setup below, which can take seconds: until its config lands the motor
         // has no gains, gear ratio or configured current limits
-        applyCurrentConfig();
+        configSender.send();
 
         updateThread
                 .ctreCheckErrorAndRetry(() -> BaseStatusSignal.setUpdateFrequencyForAll(
@@ -406,30 +421,44 @@ public class MotorIOTalonFX implements MotorIO<TalonFXConfiguration> {
         return ControlType.COAST;
     }
 
-    private void applyCurrentConfig() {
-        // Clone the current config to avoid data race when applying async
-        TalonFXConfiguration configClone = currentConfig.clone();
+    /**
+     * Sends the current config to every motor in the group that doesn't have it yet. One that doesn't
+     * answer doesn't keep the others from getting theirs. Only for the update thread.
+     *
+     * @return OK if all motors have the current config now, and otherwise what went wrong first
+     */
+    private StatusCode sendMissingConfigs() {
+        int version;
+        TalonFXConfiguration config;
+        synchronized (configLock) {
+            version = configVersion;
+            config = currentConfig.clone();
+        }
 
-        updateThread
-                .ctreCheckErrorAndRetry(() -> {
-                    StatusCode status = motor.getConfigurator().apply(configClone.clone());
-                    if (!status.isOK()) {
-                        return status;
-                    }
+        StatusCode result = StatusCode.OK;
+        for (int i = 0; i <= followers.length; i++) {
+            if (sentConfigVersions.get(i) == version) {
+                continue;
+            }
+            StatusCode status = configure(i == 0 ? motor : followers[i - 1], c -> c.apply(config));
+            if (status.isOK()) {
+                sentConfigVersions.set(i, version);
+            } else if (result.isOK()) {
+                result = status;
+            }
+        }
 
-                    for (TalonFX follower : followers) {
-                        status = follower.getConfigurator().apply(configClone.clone());
-                        if (!status.isOK()) {
-                            return status;
-                        }
-                    }
+        return result;
+    }
 
-                    return StatusCode.OK;
-                })
-                .exceptionally(ex -> {
-                    LOGGER.log(java.util.logging.Level.SEVERE, ex.toString(), ex);
-                    return null;
-                });
+    /** Changes the configuration of one motor. Tests replace this to make it fail. */
+    StatusCode configure(TalonFX device, Function<TalonFXConfigurator, StatusCode> change) {
+        return change.apply(device.getConfigurator());
+    }
+
+    /** Shows an alert while any motor in the group doesn't have its current config. */
+    protected void updateConfigAlert() {
+        configSender.updateAlert();
     }
 
     /**
@@ -458,6 +487,7 @@ public class MotorIOTalonFX implements MotorIO<TalonFXConfiguration> {
         }
 
         updateFaults(inputs);
+        updateConfigAlert();
 
         inputs.position = position.getValue();
         inputs.velocity = velocity.getValue();
@@ -753,18 +783,20 @@ public class MotorIOTalonFX implements MotorIO<TalonFXConfiguration> {
 
         lastRequestedMmCruiseVelocity = cruiseVelocity;
         lastRequestedMmAcceleration = acceleration;
-        currentConfig.MotionMagic.MotionMagicCruiseVelocity = cruiseVelocity;
-        currentConfig.MotionMagic.MotionMagicAcceleration = acceleration;
+        synchronized (configLock) {
+            currentConfig.MotionMagic.MotionMagicCruiseVelocity = cruiseVelocity;
+            currentConfig.MotionMagic.MotionMagicAcceleration = acceleration;
+        }
 
         MotionMagicConfigs mmConfig = new MotionMagicConfigs();
         mmConfig.MotionMagicCruiseVelocity = cruiseVelocity;
         mmConfig.MotionMagicAcceleration = acceleration;
 
         updateThread
-                .ctreCheckErrorAndRetry(() -> motor.getConfigurator().apply(mmConfig, 0.05))
+                .ctreCheckErrorAndRetry(() -> configure(motor, c -> c.apply(mmConfig, 0.05)))
                 .exceptionally(ex -> {
-                    LOGGER.log(
-                            java.util.logging.Level.WARNING, "Failed to apply MotionMagic config asynchronously", ex);
+                    sentConfigVersions.set(0, 0); // Send everything again, which includes this
+                    configSender.keepTrying(ex);
                     return null;
                 });
     }
@@ -810,13 +842,16 @@ public class MotorIOTalonFX implements MotorIO<TalonFXConfiguration> {
 
     @Override
     public void reconfigure(Consumer<TalonFXConfiguration> modifier) {
-        modifier.accept(currentConfig);
+        synchronized (configLock) {
+            modifier.accept(currentConfig);
+            configVersion++;
+        }
 
         lastRequestedMmCruiseVelocity = currentConfig.MotionMagic.MotionMagicCruiseVelocity;
         lastRequestedMmAcceleration = currentConfig.MotionMagic.MotionMagicAcceleration;
         updateMotorRatios(currentConfig.Feedback.RotorToSensorRatio, currentConfig.Feedback.SensorToMechanismRatio);
 
-        applyCurrentConfig();
+        configSender.send();
     }
 
     /**
@@ -849,11 +884,10 @@ public class MotorIOTalonFX implements MotorIO<TalonFXConfiguration> {
 
     @Override
     public void close() {
+        updateThread.close(); // First, so that it doesn't keep trying to configure closed motors
         motor.close();
         for (TalonFX follower : followers) {
             follower.close();
         }
-
-        updateThread.close();
     }
 }

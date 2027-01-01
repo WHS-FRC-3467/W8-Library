@@ -17,10 +17,12 @@ package frc.lib.io.absoluteencoder;
 
 import com.ctre.phoenix6.BaseStatusSignal;
 import com.ctre.phoenix6.CANBus;
+import com.ctre.phoenix6.StatusCode;
 import com.ctre.phoenix6.StatusSignal;
 import com.ctre.phoenix6.configs.CANcoderConfiguration;
 import com.ctre.phoenix6.hardware.CANcoder;
 import frc.lib.util.CANUpdateThread;
+import frc.lib.util.ConfigSender;
 import frc.lib.util.Device;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -42,6 +44,7 @@ public class AbsoluteEncoderIOCANCoder implements AbsoluteEncoderIO {
     private final StatusSignal<Angle> angle;
 
     private final CANUpdateThread updateThread = new CANUpdateThread();
+    private final ConfigSender configSender;
 
     private final double encoderToMechanismRatio;
 
@@ -63,12 +66,13 @@ public class AbsoluteEncoderIOCANCoder implements AbsoluteEncoderIO {
             double updateFrequencyHz) {
         CANCoder = new CANcoder(id.id(), new CANBus(id.bus()));
 
-        updateThread
-                .ctreCheckErrorAndRetry(() -> CANCoder.getConfigurator().apply(configuration))
-                .exceptionally(ex -> {
-                    LOGGER.log(Level.SEVERE, ex.toString(), ex);
-                    return null;
-                });
+        CANcoderConfiguration config = configuration.clone(); // It can be sent much later
+        configSender = new ConfigSender(
+                "CANcoder " + id.id() + " on " + id.bus(),
+                "Its angle may be wrong.",
+                updateThread,
+                () -> sendConfig(config));
+        configSender.send();
 
         this.encoderToMechanismRatio = encoderToMechanismRatio;
 
@@ -82,8 +86,14 @@ public class AbsoluteEncoderIOCANCoder implements AbsoluteEncoderIO {
                 });
     }
 
+    /** Sends the config once. Tests replace this to make it fail. */
+    StatusCode sendConfig(CANcoderConfiguration config) {
+        return CANCoder.getConfigurator().apply(config);
+    }
+
     @Override
     public void updateInputs(AbsoluteEncoderInputs inputs) {
+        configSender.updateAlert();
         inputs.connected = BaseStatusSignal.refreshAll(angle).isOK();
 
         inputs.angle = angle.getValue().div(encoderToMechanismRatio);
@@ -102,6 +112,7 @@ public class AbsoluteEncoderIOCANCoder implements AbsoluteEncoderIO {
 
     @Override
     public void close() {
+        updateThread.close(); // First, so that it doesn't keep trying to configure a closed encoder
         CANCoder.close();
     }
 }

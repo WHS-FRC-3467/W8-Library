@@ -23,6 +23,7 @@ import com.ctre.phoenix6.configs.Pigeon2Configuration;
 import com.ctre.phoenix6.hardware.Pigeon2;
 import frc.lib.swerve.PhoenixOdometryThread;
 import frc.lib.util.CANUpdateThread;
+import frc.lib.util.ConfigSender;
 import frc.lib.util.Device;
 import java.util.Queue;
 import java.util.function.Supplier;
@@ -39,6 +40,7 @@ public class GyroIOPigeon2 implements GyroIO {
     private static final Logger LOGGER = Logger.getLogger(GyroIOPigeon2.class.getName());
 
     private final CANUpdateThread updateThread = new CANUpdateThread();
+    private final ConfigSender configSender;
     private final Pigeon2 pigeon;
     private final StatusSignal<Angle> yaw;
     private final Queue<Double> yawPositionQueue;
@@ -70,7 +72,14 @@ public class GyroIOPigeon2 implements GyroIO {
 
         // Every call below blocks until the Pigeon answers or times out, so they all run in order
         // on the config thread to keep a missing device from stalling robot startup
-        queue(() -> pigeon.getConfigurator().apply(configuration));
+        Pigeon2Configuration config = configuration.clone(); // It can be sent much later
+        configSender = new ConfigSender(
+                "Pigeon " + id.id() + " on " + id.bus(),
+                "Its angles may be wrong.",
+                updateThread,
+                () -> sendConfig(config));
+        configSender.send();
+        // Not tried again later, because that would turn the robot's heading while it drives
         queue(() -> pigeon.getConfigurator().setYaw(0.0));
         queue(() -> BaseStatusSignal.setUpdateFrequencyForAll(thread.getFrequencyHz(), yaw, pitch, roll));
         queue(() ->
@@ -78,6 +87,11 @@ public class GyroIOPigeon2 implements GyroIO {
         queue(() -> pigeon.optimizeBusUtilization());
         yawTimestampQueue = thread.makeTimestampQueue();
         yawPositionQueue = thread.registerSignal(pigeon.getYaw());
+    }
+
+    /** Sends the config once. Tests replace this to make it fail. */
+    StatusCode sendConfig(Pigeon2Configuration config) {
+        return pigeon.getConfigurator().apply(config);
     }
 
     private void queue(Supplier<StatusCode> action) {
@@ -89,6 +103,7 @@ public class GyroIOPigeon2 implements GyroIO {
 
     @Override
     public void updateInputs(GyroIOInputs inputs) {
+        configSender.updateAlert();
         inputs.connected = BaseStatusSignal.refreshAll(yaw, yawVelocity, pitch, roll, accelerationX, accelerationY)
                 .equals(StatusCode.OK);
         inputs.yawPosition = Rotation2d.fromDegrees(yaw.getValueAsDouble());

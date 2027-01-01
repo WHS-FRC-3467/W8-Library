@@ -121,6 +121,7 @@ public class MotorIOTalonFXSim extends MotorIOTalonFX implements MotorIOSim<Talo
                 .isOK();
 
         updateFaults(inputs);
+        updateConfigAlert();
 
         inputs.position = super.position.getValue();
         inputs.velocity = super.velocity.getValue();
