@@ -1,0 +1,55 @@
+<!--
+  Other robots on the field: defenders and partners. OtherRobot.java drives them and OtherRobots.java
+  offers them on the dashboard. To have more or fewer, change "count".
+
+  They are much simpler than our robot: one solid box on four feet, with no moving parts. The feet slide
+  without any friction. Everything the tires do is one force and one torque from the motors below, which
+  OtherRobot limits to what tires could grip.
+
+  They wait here, outside the field, until they are turned on.
+
+  Frame: x forward, y left, z up, origin on the floor under the middle, like perry.xml.
+  Everything here is an ESTIMATE of a typical robot. The bumpers are the same height as ours.
+-->
+<mujoco>
+  <default>
+    <default class="other_robot">
+      <!-- Hits the field, our robot (its intake too), fuel, and each other. Groups: see world-2026.xml -->
+      <geom type="box" contype="3" conaffinity="3" friction="0.3" mass="0" rgba="0.3 0.3 0.33 1"/>
+      <!-- Same size as our wheels. priority makes "no friction" (condim 1) win over the floor -->
+      <default class="foot">
+        <geom type="sphere" size="0.05136" contype="0" conaffinity="1" condim="1" priority="1" rgba="0.1 0.1 0.1 1"/>
+      </default>
+    </default>
+  </default>
+
+  <worldbody>
+    <!-- "sleep" lets MuJoCo stop simulating one that stands still, so waiting costs no time. OtherRobot wakes it -->
+    <replicate count="3" offset="0 2 0" sep="_">
+      <body name="other_robot" pos="-18.259 -4.0215 0" childclass="other_robot" sleep="allowed">
+        <freejoint name="other_robot"/>
+        <inertial pos="0 0 0.2" mass="60" diaginertia="4 4 7.5"/>
+        <geom name="otherRobot_bumpers" size="0.449 0.449 0.0365" pos="0 0 0.1115" rgba="0.8 0.1 0.1 1"/>
+        <geom name="otherRobot_frame" size="0.343 0.343 0.17" pos="0 0 0.318"/>
+        <!-- Shows which way is forward -->
+        <geom size="0.03 0.2 0.05" pos="0.33 0 0.44" contype="0" conaffinity="0" rgba="0.95 0.95 0.95 1"/>
+        <geom class="foot" pos="0.28 0.28 0.05136"/>
+        <geom class="foot" pos="0.28 -0.28 0.05136"/>
+        <geom class="foot" pos="-0.28 0.28 0.05136"/>
+        <geom class="foot" pos="-0.28 -0.28 0.05136"/>
+        <!-- The motors push here, where tires would touch the floor. The box is where weight on the feet is felt -->
+        <site name="tires_other_robot" type="box" size="0.4 0.4 0.04" rgba="0 0 0 0"/>
+      </body>
+    </replicate>
+  </worldbody>
+
+  <!-- Forces in N and torque in Nm, relative to the robot. MuJoCo adds _0, _1... to all these names too -->
+  <actuator>
+    <motor name="x_other_robot" site="tires_other_robot" gear="1 0 0 0 0 0"/>
+    <motor name="y_other_robot" site="tires_other_robot" gear="0 1 0 0 0 0"/>
+    <motor name="yaw_other_robot" site="tires_other_robot" gear="0 0 0 0 0 1"/>
+  </actuator>
+  <sensor>
+    <touch name="load_other_robot" site="tires_other_robot"/>
+  </sensor>
+</mujoco>

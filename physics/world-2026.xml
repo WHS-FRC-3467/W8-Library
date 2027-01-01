@@ -1,0 +1,66 @@
+<!--
+  What the simulation loads: this season's field, our robot, and the fuel.
+
+  Collision groups (contype and conaffinity are bit masks; two things collide if either one's contype
+  matches the other's conaffinity):
+    1 = field, 2 = robot, 8 = fuel, 16 = inside of the robot (PhysicsSim can turn this off).
+    Other robots use 1 and 2, so that they hit everything.
+-->
+<mujoco model="w8-2026">
+  <compiler angle="degree" autolimits="true"/>
+  <!--
+    density and viscosity are those of air, for drag on flying fuel.
+    The elliptic cone and impratio stop wheels from slowly creeping sideways.
+    timestep: motor controllers run at 1 kHz, so physics must too. At 0.002 the swerve steering buzzes,
+    which costs the wheels most of their grip.
+    sleep_tolerance: anything slower than about 2 cm/s stops being simulated until it is touched. This
+    matters most for speed: without it, hundreds of fuel keep creeping long after being disturbed.
+    Don't limit iterations to save time. With a full hopper, the solver then stops before it has worked out the
+    wheels' grip, and they slip.
+  -->
+  <option timestep="0.001" tolerance="1e-6" sleep_tolerance="0.02" cone="elliptic" impratio="10" density="1.2"
+          viscosity="1.8e-5">
+    <!-- Fuel that has stopped moving costs almost nothing until something touches it -->
+    <flag sleep="enable"/>
+  </option>
+  <size memory="200M"/>
+
+  <include file="field-2026.xml"/>
+  <include file="perry.xml"/>
+
+  <default>
+    <default class="fuel">
+      <!-- 5.91 in and 0.474 lb: FieldConstants. Rolling resistance and bounciness: ESTIMATE.
+           Only the ground gives rolling resistance (condim 6), because it takes longer to calculate -->
+      <geom type="sphere" size="0.075" mass="0.215" contype="8" conaffinity="27" condim="3"
+            friction="0.6 0.005 0.003" solref="0.02 0.4" fluidshape="ellipsoid" rgba="0.95 0.8 0.1 1"/>
+    </default>
+  </default>
+
+  <!-- 360 in a tight block in the middle, MEASURED from match videos (4 m long, a bit more here because the rows are
+       straight), 24 in each depot, and 96 waiting off the field: 48 to preload six robots, and 48 for the outposts -->
+  <worldbody>
+    <light type="directional" pos="0.041 -0.0215 12" dir="0.3 0.4 -1" diffuse="0.8 0.8 0.8"/>
+    <replicate count="12" offset="0.1525 0 0" sep="_">
+      <replicate count="30" offset="0 0.1525 0" sep="_">
+        <body name="fuel_middle" pos="-0.839 -2.2115 0.076"><freejoint name="fuel_middle"/><geom class="fuel"/></body>
+      </replicate>
+    </replicate>
+    <replicate count="4" offset="0.16 0 0" sep="_">
+      <replicate count="6" offset="0 0.165 0" sep="_">
+        <body name="fuel_red" pos="-8.169 1.516 0.076"><freejoint name="fuel_red"/><geom class="fuel"/></body>
+        <body name="fuel_blue" pos="7.689 -2.341 0.076"><freejoint name="fuel_blue"/><geom class="fuel"/></body>
+      </replicate>
+    </replicate>
+    <replicate count="96" offset="0 0.2 0" sep="_">
+      <body name="fuel_spare" pos="-12.759 -4.0215 0.076"><freejoint name="fuel_spare"/><geom class="fuel"/></body>
+    </replicate>
+  </worldbody>
+
+  <include file="other-robots.xml"/>
+
+  <visual>
+    <global offwidth="1920" offheight="1080"/>
+    <headlight ambient="0.5 0.5 0.5" diffuse="0.5 0.5 0.5"/>
+  </visual>
+</mujoco>

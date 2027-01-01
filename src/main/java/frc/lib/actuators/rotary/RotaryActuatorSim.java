@@ -321,6 +321,11 @@ public class RotaryActuatorSim<ConfigType> extends RotaryActuator<ConfigType> {
 
     @Override
     public void setEncoderPosition(Angle position) {
+        if (simMotorIO.isMovedByPhysics()) {
+            // Only changes what the encoder reads, as on the real robot
+            super.setEncoderPosition(position);
+            return;
+        }
         sim.setState(position.in(Radians), sim.getVelocity());
     }
 }

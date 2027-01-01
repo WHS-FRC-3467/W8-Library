@@ -19,6 +19,7 @@ import static org.wpilib.units.Units.*;
 
 import frc.lib.io.gyro.GyroIO;
 import frc.lib.io.gyro.GyroIOInputsAutoLogged;
+import frc.lib.physics.PhysicsWorld;
 import frc.lib.posestimator.SwerveOdometry.OdometryObservation;
 import frc.lib.swerve.Module;
 import frc.lib.swerve.PhoenixOdometryThread;
@@ -330,7 +331,8 @@ public class Drive implements Mechanism, AutoCloseable {
      *     the drivetrain is sufficiently angled; {@code false} otherwise.
      */
     public boolean isAngled() {
-        if (RobotBase.isSimulation()) {
+        // Without a physics simulation there is nothing to tilt the robot
+        if (RobotBase.isSimulation() && PhysicsWorld.active().isEmpty()) {
             return false;
         }
 

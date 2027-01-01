@@ -1,0 +1,28 @@
+<!--
+  The same as world-2026.xml, plus what is needed when fuel is really carried inside the robot
+  (-PphysicsHopper=real).
+
+  While fuel is inside the robot, one of these stands in for it (see Hopper.java). They differ from fuel in one way:
+  they can't turn. With a full hopper, how fuel turns is half of everything that has to be worked out together with
+  the wheels. Packed fuel can hardly turn anyway.
+
+  Hopper.java finds them by name, and needs these three joints in this order.
+-->
+<mujoco>
+  <include file="world-2026.xml"/>
+  <!--
+    world-2026.xml uses 10, which makes friction stiffer and stops wheels from slowly creeping sideways. But with fuel
+    inside, that takes the solver more than twice as many iterations, and the time that costs matters more.
+  -->
+  <option impratio="1"/>
+  <worldbody>
+    <replicate count="60" offset="0 0.2 0" sep="_">
+      <body name="held" pos="-16.259 -4.0215 0.076">
+        <joint name="held" type="slide" axis="1 0 0"/>
+        <joint name="held_y" type="slide" axis="0 1 0"/>
+        <joint name="held_z" type="slide" axis="0 0 1"/>
+        <geom class="fuel" condim="1"/>
+      </body>
+    </replicate>
+  </worldbody>
+</mujoco>

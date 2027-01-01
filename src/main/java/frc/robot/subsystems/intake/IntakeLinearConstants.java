@@ -45,7 +45,6 @@ import frc.robot.Constants;
 import frc.robot.Ports;
 import lombok.AccessLevel;
 import lombok.NoArgsConstructor;
-import org.wpilib.framework.RobotBase;
 import org.wpilib.math.geometry.Rotation3d;
 import org.wpilib.math.system.DCMotor;
 import org.wpilib.math.util.UnitConversions;
@@ -87,7 +86,7 @@ public class IntakeLinearConstants {
     public static final double GEARING = (42.0 / 12.0);
 
     public static final PID SLOT0_PID =
-            RobotBase.isSimulation() ? new PID(10.0, 0.0, 0.0) : new PID(30.0, 0.0, 0.0).withS(14.0);
+            !Constants.useRealTuning() ? new PID(10.0, 0.0, 0.0) : new PID(30.0, 0.0, 0.0).withS(14.0);
 
     // The number of motors in the motor group, equal to the leader + all followers
     private static final int NUM_MOTORS = 1;
@@ -121,7 +120,7 @@ public class IntakeLinearConstants {
 
         config.MotorOutput.NeutralMode = NeutralModeValue.Brake;
         config.MotorOutput.Inverted =
-                RobotBase.isSimulation() ? InvertedValue.CounterClockwise_Positive : InvertedValue.Clockwise_Positive;
+                !Constants.useRealTuning() ? InvertedValue.CounterClockwise_Positive : InvertedValue.Clockwise_Positive;
 
         config.SoftwareLimitSwitch.ForwardSoftLimitEnable = true;
         config.SoftwareLimitSwitch.ForwardSoftLimitThreshold =

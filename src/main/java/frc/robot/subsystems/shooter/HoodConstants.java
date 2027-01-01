@@ -30,11 +30,9 @@ import frc.lib.util.Device;
 import frc.lib.util.PID;
 import frc.robot.Constants;
 import frc.robot.Ports;
-import frc.robot.Robot;
 import java.util.Optional;
 import lombok.AccessLevel;
 import lombok.NoArgsConstructor;
-import org.wpilib.framework.RobotBase;
 import org.wpilib.math.system.DCMotor;
 import org.wpilib.units.Units;
 import org.wpilib.units.measure.Angle;
@@ -63,7 +61,7 @@ public class HoodConstants {
     public static final MomentOfInertia MOI = KilogramSquareMeters.of(0.01);
 
     private static PID getPID() {
-        if (RobotBase.isReal()) {
+        if (Constants.useRealTuning()) {
             return new PID(1000.0, 0.0, 60.0).withS(2.0).withG(12.0);
         } else {
             return new PID(1000.0, 0.0, 80.0);
@@ -104,7 +102,7 @@ public class HoodConstants {
         config.CurrentLimits.SupplyCurrentLowerLimit = 40.0;
         config.CurrentLimits.SupplyCurrentLowerTime = 0.1;
 
-        if (Robot.isReal()) {
+        if (Constants.useRealTuning()) {
             config.TorqueCurrent.PeakForwardTorqueCurrent = 80.0;
             config.TorqueCurrent.PeakReverseTorqueCurrent = -80.0;
         }

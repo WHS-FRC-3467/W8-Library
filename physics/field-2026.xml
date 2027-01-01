@@ -1,0 +1,82 @@
+<!--
+  The 2026 (Rebuilt) field: everything that is specific to one season's game.
+
+  Coordinates are WPILib 2027 field coordinates: the origin is the middle of the field, x points at the blue
+  alliance, y to the left when looking that way, and lengths are in meters. The blue half is the red half turned
+  by 180 degrees. Dimensions come from FieldConstants.java and the AndyMark AprilTag layout, except where
+  marked ESTIMATE.
+
+  Collision groups are explained in world-2026.xml.
+-->
+<mujoco>
+  <default>
+    <default class="field">
+      <geom type="box" contype="1" conaffinity="0" friction="0.4" rgba="0.75 0.77 0.8 1"/>
+      <!-- Each ramp is a half inch HDPE sheet at 15 degrees, so the bump starts with a small lip -->
+      <default class="ramp"><geom friction="0.6" condim="6" rgba="0.2 0.35 0.75 1"/></default>
+      <default class="clear"><geom rgba="0.7 0.8 0.9 0.25"/></default>
+      <default class="pipe"><geom type="capsule" size="0.021" rgba="0.8 0.6 0.2 1"/></default>
+    </default>
+  </default>
+
+  <asset>
+    <texture name="sky" type="skybox" builtin="gradient" rgb1="0.75 0.82 0.9" rgb2="0.35 0.42 0.5" width="256"
+             height="256"/>
+    <!-- 1 m squares, to make distances and speeds easier to see -->
+    <texture name="carpet" type="2d" builtin="checker" rgb1="0.42 0.44 0.47" rgb2="0.38 0.40 0.43" width="256"
+             height="256"/>
+    <material name="carpet" texture="carpet" texrepeat="0.5 0.5" texuniform="true"/>
+  </asset>
+
+  <worldbody>
+    <geom name="carpet" material="carpet" type="plane" size="14 8 0.1" pos="0 0 0" contype="1" conaffinity="0"
+          friction="1.0 0.005 0.0005" condim="6"/>
+
+    <!-- Guardrails, and the alliance walls -->
+    <geom name="guardrail_right" class="field" size="8.36 0.05 0.255" pos="0 -4.0715 0.255"/>
+    <geom name="guardrail_left" class="field" size="8.36 0.05 0.255" pos="0 4.0715 0.255"/>
+    <geom name="allianceWall_red" class="clear" size="0.05 4.12 1.0" pos="-8.309 0 1.0"/>
+    <geom name="allianceWall_blue" class="clear" size="0.05 4.12 1.0" pos="8.309 0 1.0"/>
+    <geom class="field" size="0.1 0.1 0.005" pos="0 0 -0.004" contype="0" conaffinity="0"/>
+  </worldbody>
+
+  <!-- The red alliance's half, and the same again for blue -->
+  <worldbody>
+    <frame>
+    <replicate count="2" euler="0 0 180" sep="_">
+      <body name="half">
+        <!-- Hub: solid up to the bottom of the funnel, then the funnel's four walls -->
+        <geom name="hub" class="field" size="0.597 0.597 0.7175" pos="-3.6475 0 0.7175" rgba="0.55 0.57 0.62 1"/>
+        <geom class="clear" size="0.0337 0.597 0.197" pos="-4.2108 0 1.632"/>
+        <geom class="clear" size="0.0337 0.597 0.197" pos="-3.0842 0 1.632"/>
+        <geom class="clear" size="0.5297 0.0337 0.197" pos="-3.6475 0.5633 1.632"/>
+        <geom class="clear" size="0.5297 0.0337 0.197" pos="-3.6475 -0.5633 1.632"/>
+
+        <!-- Bumps: two ramps that meet at the top, 6.513 in up. 73 in wide, 44.4 in deep -->
+        <geom name="bump_leftNear" class="ramp" size="0.2919 0.927 0.05" euler="0 -15 0" pos="-3.9165 1.524 0.0415"/>
+        <geom name="bump_leftFar" class="ramp" size="0.2919 0.927 0.05" euler="0 15 0" pos="-3.3785 1.524 0.0415"/>
+        <geom name="bump_rightNear" class="ramp" size="0.2919 0.927 0.05" euler="0 -15 0" pos="-3.9165 -1.524 0.0415"/>
+        <geom name="bump_rightFar" class="ramp" size="0.2919 0.927 0.05" euler="0 15 0" pos="-3.3785 -1.524 0.0415"/>
+
+        <!-- Trenches: a 12 in post beside each bump, holding up a beam 22.25 in above the carpet -->
+        <geom name="trench_leftPost" class="field" size="0.597 0.146 0.511" pos="-3.6475 2.597 0.511"/>
+        <geom name="trench_rightPost" class="field" size="0.597 0.146 0.511" pos="-3.6475 -2.597 0.511"/>
+        <geom name="trench_leftBeam" class="clear" size="0.597 0.639 0.2285" pos="-3.6475 3.382 0.7937"/>
+        <geom name="trench_rightBeam" class="clear" size="0.597 0.639 0.2285" pos="-3.6475 -3.382 0.7937"/>
+
+        <!-- Tower: two uprights with three rungs between and beyond them -->
+        <geom name="tower_leftUpright" class="field" size="0.044 0.019 0.916" pos="-7.1538 0.1374 0.916"/>
+        <geom name="tower_rightUpright" class="field" size="0.044 0.019 0.916" pos="-7.1538 -0.7199 0.916"/>
+        <geom name="tower_low" class="pipe" fromto="-7.1538 0.29 0.686 -7.1538 -0.872 0.686"/>
+        <geom name="tower_middle" class="pipe" fromto="-7.1538 0.29 1.143 -7.1538 -0.872 1.143"/>
+        <geom name="tower_high" class="pipe" fromto="-7.1538 0.29 1.600 -7.1538 -0.872 1.600"/>
+
+        <!-- Depot: low steel barriers around loose fuel against the alliance wall -->
+        <geom name="depot_front" class="field" size="0.013 0.533 0.0143" pos="-7.586 1.9286 0.0143"/>
+        <geom name="depot_left" class="field" size="0.343 0.013 0.0143" pos="-7.916 2.462 0.0143"/>
+        <geom name="depot_right" class="field" size="0.343 0.013 0.0143" pos="-7.916 1.3956 0.0143"/>
+      </body>
+    </replicate>
+    </frame>
+  </worldbody>
+</mujoco>

@@ -29,7 +29,6 @@ import frc.lib.util.Device;
 import frc.lib.util.PID;
 import frc.robot.Constants;
 import frc.robot.Ports;
-import frc.robot.Robot;
 import lombok.AccessLevel;
 import lombok.NoArgsConstructor;
 import org.wpilib.math.system.DCMotor;
@@ -82,12 +81,12 @@ public class IndexerConstants {
     public static TalonFXConfiguration getFXConfig() {
         TalonFXConfiguration config = new TalonFXConfiguration();
 
-        config.CurrentLimits.SupplyCurrentLimitEnable = Robot.isReal();
+        config.CurrentLimits.SupplyCurrentLimitEnable = Constants.useRealTuning();
         config.CurrentLimits.SupplyCurrentLimit = SUPPLY_CURRENT_LIMIT.in(Amps);
         config.CurrentLimits.SupplyCurrentLowerLimit = SUPPLY_CURRENT_LIMIT.in(Amps);
         config.CurrentLimits.SupplyCurrentLowerTime = 0.1;
 
-        if (Robot.isReal()) {
+        if (Constants.useRealTuning()) {
             config.TorqueCurrent.PeakForwardTorqueCurrent = 40.0;
             config.TorqueCurrent.PeakReverseTorqueCurrent = -40.0;
         }

@@ -20,6 +20,7 @@ import static org.wpilib.units.Units.Inches;
 import static org.wpilib.units.Units.Kilograms;
 import static org.wpilib.units.Units.Seconds;
 
+import frc.lib.physics.PhysicsWorld;
 import org.wpilib.framework.RobotBase;
 import org.wpilib.units.measure.Angle;
 import org.wpilib.units.measure.Distance;
@@ -34,6 +35,17 @@ import org.wpilib.units.measure.Time;
 public final class Constants {
     public static final Mode SIM_MODE = Mode.SIM;
     public static final Mode CURRENT_MODE = RobotBase.isReal() ? Mode.REAL : SIM_MODE;
+
+    /**
+     * Whether mechanisms should use the real robot's gains, limits and motor directions.
+     *
+     * <p>The separate simulation mechanisms have no friction and rough inertias, so they need gains
+     * of their own. A full physics simulation behaves enough like the robot to use the real ones,
+     * which means that tuning can be tried out in it.
+     */
+    public static boolean useRealTuning() {
+        return RobotBase.isReal() || PhysicsWorld.active().isPresent();
+    }
 
     public static final boolean TUNING_MODE = true;
     public static final Time LOOP_PERIOD = Seconds.of(1.0 / 50.0);

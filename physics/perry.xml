@@ -1,0 +1,284 @@
+<!--
+  The robot. To simulate a different robot, copy this file and change it. If its intake or shooter is
+  different, PhysicsSim.java must change too, because that is where fuel is taken in and launched.
+
+  How motors are connected: a <motor> with the same name as a MotorIOTalonFXSim is driven by that
+  motor. "gear" turns the motor's mechanism units into the joint's units:
+    hinge (arm, wheel, roller): 1
+    slide (elevator, extension): 1 / drum radius in meters
+  The joint's positive direction must be the mechanism's positive direction.
+
+  Frame: x forward, y left, z up, origin on the floor under the middle of the drivebase.
+  MEASURED = from the Perry model in ascope_assets, CODE = from a constant in robot code,
+  LOGS = fitted to logs of the real robot from five matches in 2026,
+  ESTIMATE = a guess that should be replaced by a measurement.
+
+  Joint properties, all measured at the mechanism:
+    frictionloss: torque or force needed to get it moving, and lost while it moves
+    damping: extra loss per rad/s or m/s
+    armature: inertia of the motor's rotor, multiplied by the gear ratio squared
+-->
+<mujoco>
+  <default>
+    <default class="robot">
+      <!-- Hits the field and game pieces -->
+      <geom contype="2" conaffinity="1" friction="0.3" mass="0" rgba="0.2 0.2 0.22 1"/>
+      <!--
+        Walls that hold fuel in. They are thicker than the real ones, on the outside, so that fuel can't be pushed
+        through. friction: ESTIMATE
+      -->
+      <default class="panel">
+        <geom type="box" friction="0.4" priority="1" solref="0.02 1" rgba="0.7 0.8 0.9 0.2"/>
+        <!--
+          Only exists for fuel, and only if fuel is really inside the robot (see PhysicsSim).
+          solref and solimp: how soft fuel is, about 2 N per mm (ESTIMATE). It matters: fuel gets squeezed between
+          the intake and the floor, and if it is hard, that lifts the wheels until they slip.
+        -->
+        <default class="inside">
+          <geom contype="16" conaffinity="0" solref="0.03 0.86" solimp="0.8 0.8 0.001"/>
+          <!--
+            Rollers that move fuel. Grip and softness are ESTIMATES, picked because fuel then moves about as fast as in
+            the LOGS. Each weighs 0.1 kg.
+          -->
+          <default class="grip">
+            <geom type="cylinder" euler="90 0 0" friction="1" mass="0.1" rgba="0.15 0.6 0.3 1"/>
+            <joint axis="0 1 0"/>
+          </default>
+        </default>
+      </default>
+      <default class="looks">
+        <geom contype="0" conaffinity="0" rgba="0.6 0.62 0.66 1"/>
+      </default>
+      <default class="bumper"><geom type="box" rgba="0.1 0.25 0.8 1"/></default>
+      <!-- Hits the field but not game pieces, which GamePieces takes in instead -->
+      <default class="intake"><geom contype="0" conaffinity="1" rgba="0.9 0.5 0.1 1"/></default>
+      <default class="wheel">
+        <!--
+          A sphere touches the ground at one point, like a narrow wheel, and rolls smoothly up ramps.
+          friction: grip is LOGS: how hard the robot sped up or slowed down, by its accelerometer, while all four wheels
+          slid. 0.74 to 0.87 depending on the match. priority makes the tread's friction win over the floor's. condim 4 adds resistance to turning on the spot.
+        -->
+        <geom type="sphere" size="0.05136" condim="4" friction="0.8 0.02 0.0001" priority="1"
+              contype="2" conaffinity="1" rgba="0.1 0.1 0.1 0"/>
+        <!-- frictionloss and damping: LOGS, driving at a steady speed -->
+        <joint axis="0 1 0" armature="0.0015" frictionloss="1.15" damping="0.0048"/>
+      </default>
+      <default class="tread">
+        <geom type="cylinder" size="0.05136 0.019" euler="90 0 0" contype="0" conaffinity="0"
+              rgba="0.08 0.08 0.08 1"/>
+      </default>
+      <!-- LOGS. The friction includes the tread scrubbing on the carpet -->
+      <default class="steer"><joint axis="0 0 1" armature="0.0025" frictionloss="0.7"/></default>
+      <default class="roller">
+        <geom type="cylinder" euler="90 0 0" contype="0" conaffinity="0" rgba="0.15 0.6 0.3 1"/>
+        <joint axis="0 1 0"/>
+      </default>
+    </default>
+  </default>
+
+  <worldbody>
+    <body name="robot" pos="-5.76 -2.42 0" childclass="robot">
+      <freejoint name="robot"/>
+      <!--
+        Everything that doesn't move. Total robot mass is 65 kg (CODE); this is what the moving parts
+        below leave over. LOGS suggest 72 kg, probably because the robot was carrying fuel. The center of mass is ESTIMATE
+        (logs can't tell; see MEASURING.md). Yaw inertia is about 8.5 kg m^2 in total
+        (CODE, from Choreo); logs can't confirm it. Roll and pitch inertia are ESTIMATE.
+      -->
+      <inertial pos="0.02 0 0.20" mass="50.3" diaginertia="4.0 4.0 7.0"/>
+
+      <!--
+        Bumpers, MEASURED: 0.898 m square outside, 0.686 m inside, top 0.148 m up. In the model of the
+        robot their bottom is 0.033 m up, but then it gets stuck on the bump, which the real one
+        doesn't: bumpers flex. With 0.075 m it crosses and tilts like in the LOGS.
+      -->
+      <geom class="bumper" size="0.053 0.449 0.0365" pos="0.396 0 0.1115"/>
+      <geom class="bumper" size="0.053 0.449 0.0365" pos="-0.396 0 0.1115"/>
+      <geom class="bumper" size="0.343 0.053 0.0365" pos="0 0.396 0.1115"/>
+      <geom class="bumper" size="0.343 0.053 0.0365" pos="0 -0.396 0.1115"/>
+      <!--
+        The part of the bumpers that fuel touches. It reaches lower than the ones above, because fuel can't go under the real
+        bumpers. friction: LOGS, picked so that the robot rides up on fuel about as often as the real one. With less, it
+        pushes fuel aside instead.
+      -->
+      <geom class="inside" friction="1.1" size="0.053 0.449 0.0575" pos="0.396 0 0.0905" rgba="0 0 0 0"/>
+      <geom class="inside" friction="1.1" size="0.053 0.449 0.0575" pos="-0.396 0 0.0905" rgba="0 0 0 0"/>
+      <geom class="inside" friction="1.1" size="0.343 0.053 0.0575" pos="0 0.396 0.0905" rgba="0 0 0 0"/>
+      <geom class="inside" friction="1.1" size="0.343 0.053 0.0575" pos="0 -0.396 0.0905" rgba="0 0 0 0"/>
+      <geom type="box" size="0.343 0.343 0.015" pos="0 0 0.093"/>
+
+      <!-- Hopper, MEASURED: sides, the wall behind the shooter, the net on top, and bars before the first roller -->
+      <geom class="panel" size="0.1745 0.02 0.2155" pos="-0.1395 0.325 0.3355"/>
+      <geom class="panel" size="0.1745 0.02 0.2155" pos="-0.1395 -0.325 0.3355"/>
+      <geom class="panel" size="0.014 0.305 0.083" pos="0.044 0 0.468"/>
+      <!-- Only touches fuel: it is thicker than the real one, and would hit the trench, which the real one fits under -->
+      <!-- The net gives way when pushed. How much is an ESTIMATE; if it is stiff, the intake pinches fuel against it -->
+      <geom class="inside" solref="0.15 1" size="0.18 0.305 0.01" pos="-0.134 0 0.561" rgba="0.7 0.8 0.9 0.08"/>
+      <geom class="panel" size="0.0235 0.34 0.038" pos="-0.3135 0 0.138"/>
+      <geom class="panel" size="0.007 0.34 0.0465" pos="-0.2636 0 0.1465"/>
+      <!-- Shooter side plates, MEASURED -->
+      <geom class="panel" size="0.1715 0.02 0.21" pos="0.1715 0.331 0.31"/>
+      <geom class="panel" size="0.1715 0.02 0.21" pos="0.1715 -0.331 0.31"/>
+
+      <!-- Swerve modules. Positions, wheel radius and steer inertia: CODE (TunerConstants) -->
+      <body name="FrontLeft" pos="0.2794 0.2794 0.05136">
+        <inertial pos="0 0 0.03" mass="0.5" diaginertia="0.001 0.001 0.001"/>
+        <joint name="FrontLeftSteer" class="steer"/>
+        <body>
+          <inertial pos="0 0 0" mass="0.25" diaginertia="0.0002 0.00033 0.0002"/>
+          <joint name="FrontLeftDrive" class="wheel"/>
+          <geom class="wheel"/><geom class="tread"/>
+        </body>
+      </body>
+      <body name="FrontRight" pos="0.2794 -0.2794 0.05136">
+        <inertial pos="0 0 0.03" mass="0.5" diaginertia="0.001 0.001 0.001"/>
+        <joint name="FrontRightSteer" class="steer"/>
+        <body>
+          <inertial pos="0 0 0" mass="0.25" diaginertia="0.0002 0.00033 0.0002"/>
+          <joint name="FrontRightDrive" class="wheel"/>
+          <geom class="wheel"/><geom class="tread"/>
+        </body>
+      </body>
+      <body name="BackLeft" pos="-0.2794 0.2794 0.05136">
+        <inertial pos="0 0 0.03" mass="0.5" diaginertia="0.001 0.001 0.001"/>
+        <joint name="BackLeftSteer" class="steer"/>
+        <body>
+          <inertial pos="0 0 0" mass="0.25" diaginertia="0.0002 0.00033 0.0002"/>
+          <joint name="BackLeftDrive" class="wheel"/>
+          <geom class="wheel"/><geom class="tread"/>
+        </body>
+      </body>
+      <body name="BackRight" pos="-0.2794 -0.2794 0.05136">
+        <inertial pos="0 0 0.03" mass="0.5" diaginertia="0.001 0.001 0.001"/>
+        <joint name="BackRightSteer" class="steer"/>
+        <body>
+          <inertial pos="0 0 0" mass="0.25" diaginertia="0.0002 0.00033 0.0002"/>
+          <joint name="BackRightDrive" class="wheel"/>
+          <geom class="wheel"/><geom class="tread"/>
+        </body>
+      </body>
+
+      <!--
+        Intake: slides out of the back, 8.3 degrees downward (CODE). Drum radius: CODE.
+        Roller positions: MEASURED. Body mass: ESTIMATE. Everything on the joint: LOGS. Something pulls
+        the real intake outward with about 51 N more than gravity does; the spring stands in for it.
+      -->
+      <body name="intake">
+        <inertial pos="-0.2 0 0.25" mass="3.9" diaginertia="0.2 0.1 0.2"/>
+        <joint name="intakeSlide" type="slide" axis="-0.98953 0 -0.14436" range="0.006 0.306" limited="true"
+               armature="4" frictionloss="55" damping="80" stiffness="5" springref="10.2"/>
+        <geom class="intake" type="cylinder" size="0.0264 0.296" euler="90 0 0" pos="-0.3144 0 0.2052"/>
+        <geom class="intake" type="cylinder" size="0.0201 0.296" euler="90 0 0" pos="-0.2886 0 0.2591"/>
+        <geom class="intake" type="box" size="0.12 0.005 0.03" pos="-0.22 0.325 0.23"/>
+        <geom class="intake" type="box" size="0.12 0.005 0.03" pos="-0.22 -0.325 0.23"/>
+        <geom class="intake" type="box" size="0.005 0.3 0.13" pos="-0.341 0 0.42" rgba="0.7 0.8 0.9 0.35"/>
+        <!--
+          What fuel touches, MEASURED except the bottom edge of the sides: sides, back, and a bar just above the floor. The bar lifts fuel up against the
+          roller; without it, fuel gets stuck in front of the bumper. On the real robot it folds away.
+          The sides end just higher than fuel on the floor. If they are lower, they drive up on it, and with the
+          intake this far behind the robot, that lifts the back wheels off the floor.
+        -->
+        <geom class="inside" size="0.168 0.02 0.174" pos="-0.173 0.355 0.378"/>
+        <geom class="inside" size="0.168 0.02 0.174" pos="-0.173 -0.355 0.378"/>
+        <geom class="inside" size="0.02 0.335 0.1515" pos="-0.361 0 0.4005"/>
+        <geom class="inside" type="capsule" size="0.006 0.33" euler="90 0 0" pos="-0.1925 0 0.0861" rgba="0.9 0.5 0.1 1"/>
+        <!-- These turn the other way from the rollers under the fuel, so their axes are flipped -->
+        <body name="intakeRoller" pos="-0.3144 0 0.2052">
+          <!-- LOGS -->
+          <inertial pos="0 0 0" mass="1" diaginertia="0.03 0.00116 0.03"/>
+          <joint name="intakeRoller" class="grip" axis="0 -1 0" frictionloss="0.1" damping="0.001"/>
+          <!-- Squeezes fuel against the floor. Softer than the others (ESTIMATE), so that it lifts the robot less -->
+          <geom class="grip" size="0.0264 0.296" solref="0.06 0.86"/>
+        </body>
+        <body pos="-0.2886 0 0.2591">
+          <joint name="intakeRollerUpper" class="grip" axis="0 -1 0"/><geom class="grip" size="0.0201 0.296"/>
+        </body>
+      </body>
+
+      <!--
+        Indexer and tower: MEASURED positions and sizes. Each set is geared together, so the motor turns the first one and
+        the <equality> section below turns the others. Inertia and friction of the first: LOGS, and stand for the whole set.
+        The indexer has five rollers in a ramp up to the tower, and five slower ones under the hopper.
+      -->
+      <body name="indexer" pos="0.1629 0 0.1884">
+        <inertial pos="0 0 0" mass="1" diaginertia="0.03 0.00105 0.03"/>
+        <joint name="indexer" class="grip" frictionloss="0.37" damping="0.0011"/><geom class="grip" size="0.0169 0.278"/>
+      </body>
+      <body pos="0.0406 0 0.1623"><joint name="ramp1" class="grip"/><geom class="grip" size="0.0169 0.278"/></body>
+      <body pos="0.1040 0 0.1647"><joint name="ramp2" class="grip"/><geom class="grip" size="0.0169 0.278"/></body>
+      <body pos="0.2105 0 0.2305"><joint name="ramp4" class="grip"/><geom class="grip" size="0.0169 0.278"/></body>
+      <body pos="0.2410 0 0.2862"><joint name="ramp5" class="grip"/><geom class="grip" size="0.0169 0.278"/></body>
+      <body pos="-0.2200 0 0.2115"><joint name="floor1" class="grip"/><geom class="grip" size="0.02 0.3"/></body>
+      <body pos="-0.1678 0 0.2096"><joint name="floor2" class="grip"/><geom class="grip" size="0.02 0.3"/></body>
+      <body pos="-0.1188 0 0.1965"><joint name="floor3" class="grip"/><geom class="grip" size="0.0254 0.3"/></body>
+      <body pos="-0.0683 0 0.1830"><joint name="floor4" class="grip"/><geom class="grip" size="0.0254 0.3"/></body>
+      <body pos="-0.0179 0 0.1695"><joint name="floor5" class="grip"/><geom class="grip" size="0.0254 0.3"/></body>
+
+      <!-- Two on the hopper side of the fuel, and two smaller and faster ones on the other side -->
+      <body name="tower" pos="0.0653 0 0.3463">
+        <inertial pos="0 0 0" mass="1" diaginertia="0.03 0.00138 0.03"/>
+        <joint name="tower" class="grip" axis="0 -1 0" frictionloss="0.6" damping="0.0015"/>
+        <geom class="grip" size="0.0264 0.278"/>
+      </body>
+      <body pos="0.0623 0 0.4085">
+        <joint name="towerBack2" class="grip" axis="0 -1 0"/><geom class="grip" size="0.0264 0.278"/>
+      </body>
+      <body pos="0.2510 0 0.3463"><joint name="towerFront1" class="grip"/><geom class="grip" size="0.0169 0.278"/></body>
+      <body pos="0.2486 0 0.3919"><joint name="towerFront2" class="grip"/><geom class="grip" size="0.0169 0.278"/></body>
+
+      <!-- Flywheel. Position and radius: MEASURED. The rest: LOGS -->
+      <body name="flywheel" pos="0.2794 0 0.4719">
+        <inertial pos="0 0 0" mass="2" diaginertia="0.05 0.0134 0.05"/>
+        <joint name="flywheel" class="roller" frictionloss="0.59" damping="0.0024"/>
+        <!-- fluidcoef: no extra drag from air, because the friction above already includes it -->
+        <geom class="grip" size="0.0516 0.2635" fluidshape="ellipsoid" fluidcoef="0 0 0 0 0" rgba="0.1 0.1 0.1 1"/>
+      </body>
+
+      <!-- Hood: turns about the flywheel's axis; positive is a flatter shot -->
+      <body name="hood" pos="0.28 0 0.47">
+        <inertial pos="-0.15 0 0.03" mass="1.5" diaginertia="0.03 0.01 0.03"/>
+        <!-- LOGS. The spring adds the nearly constant 7 Nm that pulls the real hood closed -->
+        <joint name="hood" axis="0 1 0" range="1.7 25.9" limited="true" armature="0.16" damping="1"
+               frictionloss="5" stiffness="0.7" springref="-565"/>
+        <geom class="grip" size="0.0262 0.26" pos="-0.2076 0 -0.0034"/>
+        <geom class="grip" size="0.0262 0.26" pos="-0.2006 0 0.0555"/>
+        <geom class="looks" type="box" size="0.10 0.004 0.03" pos="-0.12 0.285 0.02"/>
+        <geom class="looks" type="box" size="0.10 0.004 0.03" pos="-0.12 -0.285 0.02"/>
+      </body>
+    </body>
+  </worldbody>
+
+  <!-- Gears and belts: how fast each roller turns, compared to the one with the motor. Gear ratios: MEASURED -->
+  <equality>
+    <joint joint1="intakeRollerUpper" joint2="intakeRoller" polycoef="0 1.333 0 0 0" solref="0.004 1"/>
+    <joint joint1="ramp1" joint2="indexer" solref="0.004 1"/>
+    <joint joint1="ramp2" joint2="indexer" solref="0.004 1"/>
+    <joint joint1="ramp4" joint2="indexer" solref="0.004 1"/>
+    <joint joint1="ramp5" joint2="indexer" solref="0.004 1"/>
+    <joint joint1="floor1" joint2="indexer" polycoef="0 0.625 0 0 0" solref="0.004 1"/>
+    <joint joint1="floor2" joint2="indexer" polycoef="0 0.625 0 0 0" solref="0.004 1"/>
+    <joint joint1="floor3" joint2="indexer" polycoef="0 0.625 0 0 0" solref="0.004 1"/>
+    <joint joint1="floor4" joint2="indexer" polycoef="0 0.625 0 0 0" solref="0.004 1"/>
+    <joint joint1="floor5" joint2="indexer" polycoef="0 0.625 0 0 0" solref="0.004 1"/>
+    <joint joint1="towerBack2" joint2="tower" solref="0.004 1"/>
+    <joint joint1="towerFront1" joint2="tower" polycoef="0 1.762 0 0 0" solref="0.004 1"/>
+    <joint joint1="towerFront2" joint2="tower" polycoef="0 1.762 0 0 0" solref="0.004 1"/>
+  </equality>
+
+  <actuator>
+    <motor name="Drive/ModuleFrontLeft/Drive" joint="FrontLeftDrive"/>
+    <motor name="Drive/ModuleFrontLeft/Steer" joint="FrontLeftSteer"/>
+    <motor name="Drive/ModuleFrontRight/Drive" joint="FrontRightDrive"/>
+    <motor name="Drive/ModuleFrontRight/Steer" joint="FrontRightSteer"/>
+    <motor name="Drive/ModuleBackLeft/Drive" joint="BackLeftDrive"/>
+    <motor name="Drive/ModuleBackLeft/Steer" joint="BackLeftSteer"/>
+    <motor name="Drive/ModuleBackRight/Drive" joint="BackRightDrive"/>
+    <motor name="Drive/ModuleBackRight/Steer" joint="BackRightSteer"/>
+    <motor name="Intake Linear" joint="intakeSlide" gear="77.04"/>
+    <motor name="Intake Roller" joint="intakeRoller"/>
+    <motor name="Indexer" joint="indexer"/>
+    <motor name="Tower" joint="tower"/>
+    <motor name="Flywheel" joint="flywheel"/>
+    <motor name="Hood" joint="hood"/>
+  </actuator>
+</mujoco>

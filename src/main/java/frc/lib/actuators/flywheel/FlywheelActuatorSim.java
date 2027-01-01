@@ -271,6 +271,11 @@ public class FlywheelActuatorSim<ConfigType> extends FlywheelActuator<ConfigType
 
     @Override
     public void setEncoderPosition(Angle position) {
+        if (simIO.isMovedByPhysics()) {
+            // Only changes what the encoder reads, as on the real robot
+            super.setEncoderPosition(position);
+            return;
+        }
         simPosition = position;
     }
 }

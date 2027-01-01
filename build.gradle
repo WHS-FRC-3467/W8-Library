@@ -122,6 +122,11 @@ deployArtifact.configureApplication(application)
 wpi.java.configureApplication(application)
 wpi.java.configureTestTasks(test)
 
+// Full 3D physics simulation, only if asked for with -Pphysics. See physics/README.md
+if (project.hasProperty('physics')) {
+    apply from: 'physics/physics.gradle'
+}
+
 jar {
     from('src') { into 'backup/src' }
     from('vendordeps') { into 'backup/vendordeps' }
