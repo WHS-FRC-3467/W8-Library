@@ -17,22 +17,21 @@ package frc.lib.io.distancesensor;
 
 import com.ctre.phoenix6.BaseStatusSignal;
 import com.ctre.phoenix6.CANBus;
+import com.ctre.phoenix6.StatusCode;
 import com.ctre.phoenix6.StatusSignal;
 import com.ctre.phoenix6.configs.CANrangeConfiguration;
 import com.ctre.phoenix6.hardware.CANrange;
 import frc.lib.util.CANUpdateThread;
+import frc.lib.util.ConfigSender;
 import frc.lib.util.Device;
-import java.util.logging.Level;
-import java.util.logging.Logger;
 import org.wpilib.units.measure.Distance;
 
 /** A distance sensor implementation that uses a CANRange */
 public class DistanceSensorIOCANRange implements DistanceSensorIO {
-    private static final Logger LOGGER = Logger.getLogger(DistanceSensorIOCANRange.class.getName());
-
     private final CANrange CANRange;
 
     private final CANUpdateThread updateThread = new CANUpdateThread();
+    private final ConfigSender configSender;
 
     private final StatusSignal<Distance> distance;
     private final StatusSignal<Double> ambientSignal;
@@ -47,19 +46,26 @@ public class DistanceSensorIOCANRange implements DistanceSensorIO {
     public DistanceSensorIOCANRange(Device.CAN id, CANrangeConfiguration config) {
         CANRange = new CANrange(id.id(), new CANBus(id.bus()));
 
-        updateThread
-                .ctreCheckErrorAndRetry(() -> CANRange.getConfigurator().apply(config))
-                .exceptionally(ex -> {
-                    LOGGER.log(Level.SEVERE, ex.toString(), ex);
-                    return null;
-                });
+        CANrangeConfiguration ownConfig = config.clone(); // It can be sent much later
+        configSender = new ConfigSender(
+                "CANrange " + id.id() + " on " + id.bus(),
+                "Its distance may be wrong.",
+                updateThread,
+                () -> sendConfig(ownConfig));
+        configSender.send();
 
         ambientSignal = CANRange.getAmbientSignal();
         distance = CANRange.getDistance();
     }
 
+    /** Sends the config once. Tests replace this to make it fail. */
+    StatusCode sendConfig(CANrangeConfiguration config) {
+        return CANRange.getConfigurator().apply(config);
+    }
+
     @Override
     public void updateInputs(DistanceSensorInputs inputs) {
+        configSender.updateAlert();
         inputs.connected = BaseStatusSignal.refreshAll(ambientSignal, distance).isOK();
 
         if (!inputs.connected) {

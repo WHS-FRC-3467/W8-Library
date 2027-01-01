@@ -55,7 +55,7 @@ public class AutoConstants {
     public static final Rotation2d DEG_180 = new Rotation2d(Degrees.of(180.0));
 
     public static final Pose2d TRENCH_START = new Pose2d(-3.8, 3.4, DEG_90);
-    public static final Pose2d TRENCH_END = new Pose2d(-2.8, 3.4, DEG_90);
+    public static final Pose2d TRENCH_END = new Pose2d(-2.0, 3.4, DEG_90); // Clear of the trench, with room to turn
 
     public static final Pose2d BUMP_START = new Pose2d(-1.8, 1.4, DEG_180);
     public static final Pose2d BUMP_END = new Pose2d(-4.5, 1.4, DEG_180);

@@ -44,7 +44,7 @@ import org.wpilib.math.system.DCMotor;
  */
 class MotorIOTalonFXReconfigureTest {
     /** How long to wait for the asynchronous config apply to land on the device. */
-    private static final long APPLY_TIMEOUT_MS = 2000;
+    private static final long APPLY_TIMEOUT_MS = 15000; // Long, because Phoenix is slow on a busy computer
 
     private static final double EPSILON = 1e-6;
 

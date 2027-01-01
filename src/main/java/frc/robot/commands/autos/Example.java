@@ -14,7 +14,12 @@
  */
 package frc.robot.commands.autos;
 
+import static org.wpilib.units.Units.Degrees;
 import static org.wpilib.units.Units.Meters;
+import static org.wpilib.units.Units.MetersPerSecond;
+import static org.wpilib.units.Units.MetersPerSecondPerSecond;
+import static org.wpilib.units.Units.RotationsPerSecond;
+import static org.wpilib.units.Units.RotationsPerSecondPerSecond;
 
 import frc.lib.util.DriveToPoseBase;
 import frc.lib.util.DriveToPoseBase.DriveToPoseConfig;
@@ -24,8 +29,13 @@ import org.wpilib.command3.Command;
 
 public class Example implements AutoUtil.Auto {
 
-    private final AutoPoses poses =
-            AutoPoses.of(AutoConstants.TRENCH_START, AutoConstants.BUMP_END, AutoConstants.SHOOT);
+    // DriveToPose goes in straight lines, so there must be a pose at every corner around the field's obstacles
+    private final AutoPoses poses = AutoPoses.of(
+            AutoConstants.TRENCH_START,
+            AutoConstants.TRENCH_END,
+            AutoConstants.BUMP_START,
+            AutoConstants.BUMP_END,
+            AutoConstants.SHOOT);
 
     @Getter
     private final String name;
@@ -50,16 +60,24 @@ public class Example implements AutoUtil.Auto {
                     var poses = getPoses(); // Important that this is evaluated in the command body so it's run on the
                     // correct alliance no matter what
 
-                    // Creates an alternate configuration for use elsewhere, without clogging up the sequence to keep
-                    // things easy to read
-                    DriveToPoseConfig highToleranceConfig = AutoConstants.DEFAULT_DRIVE_TO_POSE_CONFIG.toBuilder()
-                            .linearTolerance(Meters.of(1.0))
+                    // Slow enough that the wheels don't slip, which would make the robot lose track of its position
+                    DriveToPoseConfig careful = AutoConstants.DEFAULT_DRIVE_TO_POSE_CONFIG.toBuilder()
+                            .linearTolerance(Meters.of(0.1))
+                            .angularTolerance(Degrees.of(5.0))
+                            .maxLinearVelocity(MetersPerSecond.of(2.5))
+                            .maxLinearAcceleration(MetersPerSecondPerSecond.of(3.0))
+                            .maxAngularVelocity(RotationsPerSecond.of(0.75))
+                            .maxAngularAcceleration(RotationsPerSecondPerSecond.of(1.5))
                             .build();
+                    // For poses on the way, which don't need to be reached exactly
+                    DriveToPoseConfig passing =
+                            careful.toBuilder().linearTolerance(Meters.of(0.25)).build();
 
-                    // Waits for a DtP command with the default configuration to complete before moving on
-                    c.await(controller.driveToPose(poses.get(1)));
-                    // Creates a DtP command with a modified configuration, then waits for it to complete
-                    c.await(controller.driveToPose(poses.get(2), highToleranceConfig));
+                    // Waits for each DtP command to complete before moving on
+                    c.await(controller.driveToPose(poses.get(1), passing)); // Out through the trench
+                    c.await(controller.driveToPose(poses.get(2), careful)); // Lines up with the bump
+                    c.await(controller.driveToPose(poses.get(3), passing)); // Back over the bump
+                    c.await(controller.driveToPose(poses.get(4), careful));
                 })
                 .named(name);
     }
