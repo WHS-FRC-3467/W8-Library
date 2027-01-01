@@ -156,11 +156,10 @@ class DriveSimTest {
         }
 
         assertFalse(scheduler.isScheduledOrRunning(command), "auto never finished");
-        // The last leg of the example uses a 1 m linear tolerance
         assertEquals(
                 0.0,
                 estimator.getEstimatedPose().getTranslation().getDistance(last.getTranslation()),
-                1.1,
+                0.3,
                 "auto did not end near its last pose");
     }
 
