@@ -96,7 +96,7 @@ public class MotorIOTalonFX implements MotorIO<TalonFXConfiguration> {
      * Current limits sent along with every control request, overriding the configured ones. This one
      * object is shared by all of the requests below, so changing it changes all of them.
      */
-    private final FDCurrentLimitsParams dynamicCurrentLimits = new FDCurrentLimitsParams();
+    protected final FDCurrentLimitsParams dynamicCurrentLimits = new FDCurrentLimitsParams();
 
     // Preconfigured control objects reused for efficiency
     protected final CoastOut coastControl = new CoastOut();
@@ -129,7 +129,7 @@ public class MotorIOTalonFX implements MotorIO<TalonFXConfiguration> {
     /** Held while changing or copying the config, because the update thread copies it when it sends it. */
     private final Object configLock = new Object();
 
-    private volatile TalonFXConfiguration currentConfig;
+    protected volatile TalonFXConfiguration currentConfig;
     private int configVersion = 1; // Goes up with every change that has to be sent
     private final AtomicIntegerArray sentConfigVersions; // What the leader, and then each follower, has
 

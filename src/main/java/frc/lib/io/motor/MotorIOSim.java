@@ -51,4 +51,12 @@ public interface MotorIOSim<ConfigType> extends MotorIO<ConfigType> {
      * @param acceleration The new mechanism acceleration (in mechanism-space)
      */
     public default void setMechanismAcceleration(AngularAcceleration acceleration) {}
+
+    /**
+     * Returns whether a {@link frc.lib.physics.PhysicsWorld} is moving this motor's mechanism. If so,
+     * the setters above do nothing, because the 3D model decides how the mechanism moves.
+     */
+    public default boolean isMovedByPhysics() {
+        return false;
+    }
 }

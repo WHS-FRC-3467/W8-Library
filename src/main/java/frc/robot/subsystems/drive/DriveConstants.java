@@ -25,7 +25,9 @@ import com.ctre.phoenix6.configs.MountPoseConfigs;
 import com.ctre.phoenix6.configs.Pigeon2Configuration;
 import com.ctre.phoenix6.configs.SlotConfigs;
 import frc.lib.io.gyro.GyroIO;
+import frc.lib.io.gyro.GyroIOPhysicsSim;
 import frc.lib.io.gyro.GyroIOPigeon2;
+import frc.lib.physics.PhysicsWorld;
 import frc.lib.swerve.ModuleFactory;
 import frc.lib.swerve.PhoenixOdometryThread;
 import frc.lib.util.Device;
@@ -104,7 +106,9 @@ public class DriveConstants {
             }
             case SIM ->
                 new Drive(
-                        new GyroIO() {},
+                        PhysicsWorld.active()
+                                .<GyroIO>map(world -> new GyroIOPhysicsSim(world, world.getGyro()))
+                                .orElseGet(() -> new GyroIO() {}),
                         Optional.empty(),
                         modules.sim("FrontLeft", TunerConstants.FrontLeft),
                         modules.sim("FrontRight", TunerConstants.FrontRight),

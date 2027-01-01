@@ -21,8 +21,9 @@ import static org.wpilib.units.Units.Milliseconds;
 import frc.lib.io.vision.VisionIO;
 import frc.lib.io.vision.VisionIOPhotonVision;
 import frc.lib.io.vision.VisionIOPhotonVisionSim;
-import frc.lib.sensors.AprilTagCamera;
+import frc.lib.physics.PhysicsWorld;
 import frc.lib.sensors.AprilTagCamera.CameraProperties;
+import frc.lib.sensors.AprilTagCamera;
 import frc.robot.Constants;
 import frc.robot.FieldConstants.AprilTagLayoutType;
 import frc.robot.GlobalPoseEstimator;
@@ -350,6 +351,9 @@ public class VisionConstants {
                 new VisionSubsystem(frontLeftCamera, leftCamera, rightCamera, frontRightCamera);
             }
             case SIM -> {
+                if (PhysicsWorld.active().isPresent()) {
+                    return; // It has its own cameras, and these would see old places because they don't use its clock
+                }
                 var frontLeftCamera = new AprilTagCamera(FRONT_LEFT, getFrontLeftIOSim(), fieldLayout);
                 var leftCamera = new AprilTagCamera(LEFT, getLeftIOSim(), fieldLayout);
                 var rightCamera = new AprilTagCamera(RIGHT, getRightIOSim(), fieldLayout);

@@ -25,6 +25,7 @@ import frc.lib.util.BatteryModel;
 import frc.lib.util.PowerProfiler;
 import frc.robot.Constants.Mode;
 import frc.robot.generated.TunerConstants;
+import java.util.Optional;
 import org.littletonrobotics.junction.LogFileUtil;
 import org.littletonrobotics.junction.LoggedRobot;
 import org.littletonrobotics.junction.Logger;
@@ -46,6 +47,8 @@ public class Robot extends LoggedRobot {
 
     private final PowerProfiler powerProfiler = PowerProfiler.getInstance();
     private final RobotContainer robotContainer;
+    // Only present when simulating with -Pphysics
+    private final Optional<PhysicsSim> physicsSim;
 
     public Robot() {
         super(Constants.LOOP_PERIOD.in(Seconds));
@@ -114,9 +117,17 @@ public class Robot extends LoggedRobot {
             }
         }
 
+        // Must exist before any motors do
+        physicsSim = Constants.CURRENT_MODE == Mode.SIM ? PhysicsSim.createIfRequested() : Optional.empty();
+
         // Instantiate our RobotContainer. This will perform all our button bindings,
         // and put our autonomous chooser on the dashboard.
         robotContainer = new RobotContainer();
+
+        physicsSim.ifPresent(sim -> {
+            GlobalPoseEstimator.getInstance().resetPose(PhysicsSim.CLEAR_PLACE);
+            sim.start(PhysicsSim.CLEAR_PLACE);
+        });
     }
 
     /** This function is called periodically during all modes. */
@@ -134,8 +145,8 @@ public class Robot extends LoggedRobot {
         Scheduler.getDefault().run();
 
         // Simulate the loaded battery voltage after all subsystems have contributed their current
-        // draws
-        if (Constants.CURRENT_MODE == Mode.SIM) {
+        // draws. Physics has its own battery.
+        if (Constants.CURRENT_MODE == Mode.SIM && physicsSim.isEmpty()) {
             BatteryModel.setSimulatedBatteryLoadedVoltage();
         }
 
@@ -192,5 +203,7 @@ public class Robot extends LoggedRobot {
 
     /** This function is called periodically whilst in simulation. */
     @Override
-    public void simulationPeriodic() {}
+    public void simulationPeriodic() {
+        physicsSim.ifPresent(PhysicsSim::log);
+    }
 }

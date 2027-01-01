@@ -28,10 +28,8 @@ import frc.lib.util.Device;
 import frc.lib.util.PID;
 import frc.robot.Constants;
 import frc.robot.Ports;
-import frc.robot.Robot;
 import lombok.AccessLevel;
 import lombok.NoArgsConstructor;
-import org.wpilib.framework.RobotBase;
 import org.wpilib.math.system.DCMotor;
 import org.wpilib.units.measure.AngularAcceleration;
 import org.wpilib.units.measure.AngularVelocity;
@@ -55,7 +53,7 @@ public class FlywheelConstants {
     public static final MomentOfInertia MOI = KilogramSquareMeters.of(0.001);
 
     private static PID getPID() {
-        if (RobotBase.isReal()) {
+        if (Constants.useRealTuning()) {
             return new PID(16.0, 0.0, 0.0).withS(5.5).withA(0.8); // Flywheel tunings
             // return new PID(20.0, 0.0, 0.0).withS(3).withA(0.47).withV(.11); // No flywheel tuning
         } else {
@@ -111,7 +109,7 @@ public class FlywheelConstants {
 
         config.Feedback.SensorToMechanismRatio = GEARING;
 
-        if (Robot.isReal()) {
+        if (Constants.useRealTuning()) {
             config.TorqueCurrent.PeakForwardTorqueCurrent = 80.0;
             config.TorqueCurrent.PeakReverseTorqueCurrent = -80.0;
         }

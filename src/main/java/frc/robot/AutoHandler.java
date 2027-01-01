@@ -15,14 +15,19 @@
 
 package frc.robot;
 
+import frc.lib.physics.PhysicsWorld;
 import frc.robot.commands.autos.AutoUtil;
 import frc.robot.commands.autos.Example;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import org.littletonrobotics.junction.Logger;
 import org.wpilib.command3.Command;
 import org.wpilib.command3.Scheduler;
 import org.wpilib.driverstation.Alliance;
 import org.wpilib.driverstation.MatchState;
+import org.wpilib.framework.RobotBase;
 import org.wpilib.math.geometry.Pose2d;
 import org.wpilib.tunable.Selectable;
 import org.wpilib.tunable.Tunables;
@@ -35,6 +40,7 @@ public class AutoHandler {
     private AutoUtil.Auto selectedAuto = null;
     private Command selectedAutoCommand = null;
 
+    private final Map<String, AutoUtil.Auto> autos = new LinkedHashMap<>();
     private Optional<Alliance> lastAlliance = Optional.empty();
 
     /** Schedules the auto to run if an auto has been selected */
@@ -44,7 +50,12 @@ public class AutoHandler {
                 cacheAutoCommand();
             }
 
-            GlobalPoseEstimator.getInstance().resetPose(selectedAuto.getPoses().first());
+            Pose2d startingPose = selectedAuto.getPoses().first();
+            GlobalPoseEstimator.getInstance().resetPose(startingPose);
+            // In a physics simulation, also put the robot there
+            if (RobotBase.isSimulation()) {
+                PhysicsWorld.active().ifPresent(world -> world.setRobotPose(startingPose));
+            }
             Scheduler.getDefault().schedule(selectedAutoCommand);
         }
     }
@@ -77,8 +88,28 @@ public class AutoHandler {
     }
 
     private void addAutos() {
-        AutoUtil.addToChooser(autoChooser, new Example("ExampleLeft", false));
-        AutoUtil.addToChooser(autoChooser, new Example("ExampleRight", true));
+        addAuto(new Example("ExampleLeft", false));
+        addAuto(new Example("ExampleRight", true));
+    }
+
+    private void addAuto(AutoUtil.Auto auto) {
+        AutoUtil.addToChooser(autoChooser, auto);
+        autos.put(auto.getName(), auto);
+    }
+
+    /** Returns the names of all autos, in the order they were added. */
+    public List<String> getAutoNames() {
+        return List.copyOf(autos.keySet());
+    }
+
+    /** Selects an auto without the dashboard, for testing. */
+    public void select(String name) {
+        onChange(autos.get(name));
+    }
+
+    /** Returns whether the auto is still running. */
+    public boolean isAutoRunning() {
+        return selectedAutoCommand != null && Scheduler.getDefault().isScheduledOrRunning(selectedAutoCommand);
     }
 
     private void onChange(AutoUtil.Auto auto) {
